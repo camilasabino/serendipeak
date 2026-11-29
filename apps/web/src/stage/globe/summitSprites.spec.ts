@@ -126,14 +126,26 @@ describe('SummitSprites', () => {
 		expect(await sprites.pill('Toubkal', '4,167 m', 1, 300)).toBe(full);
 	});
 
-	it('draws the disc at once with room for its halo', () => {
+	it('draws the disc at once with room for its outline and shadow', () => {
 		const sprites = new SummitSprites(new FakeHost());
 		const disc = sprites.disc(1);
+		const { radius, ringWidth, haloWidth } = SUMMIT_MARKER_STYLE.summit.disc;
 
 		expect(disc.width).toBe(disc.height);
-		expect(disc.width).toBeGreaterThanOrEqual(2 * (7 + 2 + 1.5) * SUMMIT_MARKER_STYLE.disc.scale);
-		expect(disc.width).toBeLessThan(sprites.disc(1, 1).width);
+		expect(disc.width).toBeGreaterThanOrEqual(2 * (radius + ringWidth + haloWidth));
 		expect(disc.bottomInset).toBe(0);
+	});
+
+	it('draws the presented summit pill apart from the atlas pill, and once per request', async () => {
+		const sprites = new SummitSprites(new FakeHost());
+
+		const summit = await sprites.summitPill('Toubkal', '4,167 m', 1, 300);
+		const atlas = await sprites.pill('Toubkal', '4,167 m', 1, 300);
+
+		expect(summit.height).toBeLessThan(atlas.height);
+		expect(summit.image).not.toBe(atlas.image);
+		expect(await sprites.summitPill('Toubkal', '4,167 m', 1, 300)).toBe(summit);
+		expect(summit.bottomInset).toBeGreaterThan(0);
 	});
 
 	it('draws the atlas dot in two states, each once per density, the emphasized one with its glow', () => {

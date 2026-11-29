@@ -1,8 +1,10 @@
 import { ATLAS_MARKER_STYLE } from './atlasMarkers';
 import {
 	SUMMIT_MARKER_STYLE,
+	layoutPresentedPill,
 	layoutSummitPill,
 	pillGeometry,
+	presentedPillGeometry,
 	type AtlasDotState,
 	type AtlasSpriteSource,
 	type PillLayout,
@@ -37,7 +39,7 @@ const browserHost: SpriteHost = {
 	}
 };
 
-const { colors, disc, pill } = SUMMIT_MARKER_STYLE;
+const { colors, summit, pill } = SUMMIT_MARKER_STYLE;
 
 function nameFont(): string {
 	return `${pill.name.weight} ${pill.name.sizePixels}px ${pill.name.family}`;
@@ -60,6 +62,16 @@ function textStyle(context: CanvasRenderingContext2D, part: PillText): void {
 	context.textAlign = 'left';
 }
 
+function presentedTextStyle(context: CanvasRenderingContext2D, part: PillText): void {
+	const { name, elevation } = summit.pill;
+	const text = part === 'name' ? name : elevation;
+	context.font = `${text.weight} ${text.sizePixels}px ${pill.elevation.family}`;
+	context.fontStretch = 'normal';
+	context.letterSpacing = '0px';
+	context.textBaseline = 'alphabetic';
+	context.textAlign = 'left';
+}
+
 function withAlpha(hex: string, alpha: number): string {
 	const value = Number.parseInt(hex.slice(1), 16);
 
@@ -71,11 +83,15 @@ function roundedRectangle(
 	x: number,
 	y: number,
 	width: number,
-	height: number
+	height: number,
+	cornerRadius?: number,
+	continuePath = false
 ): void {
-	const radius = Math.min(width, height) / 2;
+	const radius = cornerRadius ?? Math.min(width, height) / 2;
 
-	context.beginPath();
+	if (!continuePath) {
+		context.beginPath();
+	}
 	context.moveTo(x + radius, y);
 	context.arcTo(x + width, y, x + width, y + height, radius);
 	context.arcTo(x + width, y + height, x, y + height, radius);
@@ -97,14 +113,14 @@ export class SummitSprites implements SummitSpriteSource, AtlasSpriteSource {
 
 	constructor(private readonly host: SpriteHost = browserHost) {}
 
-	disc(ratio: number, scale: number = disc.scale): SummitSprite {
-		const key = `${ratio}@${scale}`;
+	disc(ratio: number): SummitSprite {
+		const key = `${ratio}`;
 		const cached = this.discs.get(key);
 		if (cached) {
 			return cached;
 		}
 
-		const sprite = this.drawDisc(ratio, scale);
+		const sprite = this.drawDisc(ratio);
 		this.discs.set(key, sprite);
 		evictOldest(this.discs);
 
@@ -149,21 +165,50 @@ export class SummitSprites implements SummitSpriteSource, AtlasSpriteSource {
 		return drawn;
 	}
 
-	private drawDisc(ratio: number, scale: number): SummitSprite {
-		const radius = disc.radius * scale;
-		const ringWidth = disc.ringWidth * scale;
-		const reach = radius + ringWidth + disc.haloWidth * scale;
-		const size = Math.ceil(reach * 2 + 2);
+	/** The presented summit's pill, drawn as the topographic map draws it. */
+	summitPill(
+		name: string,
+		elevation: string,
+		ratio: number,
+		maxContentWidth: number
+	): Promise<SummitSprite> {
+		const key = `summit\u0000${ratio}\u0000${maxContentWidth}\u0000${elevation}\u0000${name}`;
+		const cached = this.pills.get(key);
+		if (cached) {
+			this.pills.delete(key);
+			this.pills.set(key, cached);
+			return cached;
+		}
+
+		const drawn = this.drawSummitPill(name, elevation, ratio, maxContentWidth);
+		this.pills.set(key, drawn);
+		evictOldest(this.pills);
+		drawn.catch(() => this.pills.delete(key));
+
+		return drawn;
+	}
+
+	private drawDisc(ratio: number): SummitSprite {
+		const { radius, ringWidth, haloWidth, shadow } = summit.disc;
+		const outline = radius + ringWidth + haloWidth;
+		const room = shadow.blur + shadow.offsetY;
+		const size = Math.ceil((outline + room) * 2 + 2);
 		const { canvas, context } = this.surface(size, size, ratio);
 		const center = size / 2;
-		const circle = (radius: number, fill: string) => {
+		const circle = (circleRadius: number, fill: string) => {
 			context.beginPath();
-			context.arc(center, center, radius, 0, Math.PI * 2);
+			context.arc(center, center, circleRadius, 0, Math.PI * 2);
 			context.fillStyle = fill;
 			context.fill();
 		};
 
-		circle(reach, withAlpha(colors.basalt, disc.haloAlpha));
+		context.save();
+		context.shadowColor = `rgb(0 0 0 / ${shadow.alpha})`;
+		context.shadowBlur = shadow.blur;
+		context.shadowOffsetY = shadow.offsetY;
+		circle(outline, colors.basalt);
+		context.restore();
+
 		circle(radius + ringWidth, colors.snow);
 		circle(radius, colors.copper);
 
@@ -194,7 +239,7 @@ export class SummitSprites implements SummitSpriteSource, AtlasSpriteSource {
 		if (emphasized) {
 			circle(reach, withAlpha(colors.snow, dot.glowAlpha));
 		}
-		circle(halo, withAlpha(colors.basalt, disc.haloAlpha));
+		circle(halo, withAlpha(colors.basalt, 0.85));
 		circle(radius + dot.ringWidth, colors.snow);
 		circle(radius, dot.fill);
 
@@ -229,6 +274,43 @@ export class SummitSprites implements SummitSpriteSource, AtlasSpriteSource {
 		);
 		const { canvas, context } = this.surface(layout.imageWidth, layout.imageHeight, ratio);
 		paintPill(context, layout, elevation, scale);
+
+		return {
+			image: canvas.toDataURL('image/png'),
+			width: layout.imageWidth,
+			height: layout.imageHeight,
+			bottomInset: layout.padding.bottom
+		};
+	}
+
+	private async drawSummitPill(
+		name: string,
+		elevation: string,
+		ratio: number,
+		maxContentWidth: number
+	): Promise<SummitSprite> {
+		const { name: nameStyle, elevation: elevationStyle } = summit.pill;
+		const family = firstFamily(pill.elevation.family);
+		await this.host.loadFaces(
+			[
+				`${nameStyle.weight} ${nameStyle.sizePixels}px ${family}`,
+				`${elevationStyle.weight} ${elevationStyle.sizePixels}px ${family}`
+			],
+			`${name} ${elevation}`
+		);
+
+		const probe = this.surface(1, 1, 1).context;
+		const layout = layoutPresentedPill(
+			(text, part) => {
+				presentedTextStyle(probe, part);
+				return probe.measureText(text).width;
+			},
+			name,
+			elevation,
+			maxContentWidth
+		);
+		const { canvas, context } = this.surface(layout.imageWidth, layout.imageHeight, ratio);
+		paintPresentedPill(context, layout, elevation);
 
 		return {
 			image: canvas.toDataURL('image/png'),
@@ -286,6 +368,63 @@ function paintPill(
 	textStyle(context, 'elevation');
 	context.fillStyle = colors.copper;
 	context.fillText(elevation, layout.elevationX, middle);
+}
+
+function paintPresentedPill(
+	context: CanvasRenderingContext2D,
+	layout: PillLayout,
+	elevation: string
+): void {
+	const { padding, pillWidth } = layout;
+	const { radius, backgroundAlpha, ringAlpha, shadow, borderWidth } = summit.pill;
+	const { height, lineHeight, insetTop } = presentedPillGeometry();
+	const outline = (inset: number) => {
+		roundedRectangle(
+			context,
+			padding.left + inset,
+			padding.top + inset,
+			pillWidth - 2 * inset,
+			height - 2 * inset,
+			Math.max(radius - inset, 0)
+		);
+	};
+
+	// A CSS box-shadow is not drawn under its box, which here is translucent: clip the box out.
+	context.save();
+	context.beginPath();
+	context.rect(0, 0, layout.imageWidth, layout.imageHeight);
+	roundedRectangle(context, padding.left, padding.top, pillWidth, height, radius, true);
+	context.clip('evenodd');
+	context.shadowColor = `rgb(0 0 0 / ${shadow.alpha})`;
+	context.shadowBlur = shadow.blur;
+	context.shadowOffsetY = shadow.offsetY;
+	outline(0);
+	context.fillStyle = colors.basalt;
+	context.fill();
+	context.restore();
+
+	outline(0);
+	context.fillStyle = withAlpha(colors.basalt, backgroundAlpha);
+	context.fill();
+
+	outline(borderWidth / 2);
+	context.lineWidth = borderWidth;
+	context.strokeStyle = withAlpha(colors.snow, ringAlpha);
+	context.stroke();
+
+	// Both runs share one baseline, as the map's baseline-aligned row does.
+	presentedTextStyle(context, 'name');
+	const metrics = context.measureText('M');
+	const ascent = metrics.fontBoundingBoxAscent ?? summit.pill.name.sizePixels * 0.8;
+	const descent = metrics.fontBoundingBoxDescent ?? summit.pill.name.sizePixels * 0.2;
+	const baseline = padding.top + insetTop + lineHeight / 2 + (ascent - descent) / 2;
+
+	context.fillStyle = colors.snow;
+	context.fillText(layout.name, layout.nameX, baseline);
+
+	presentedTextStyle(context, 'elevation');
+	context.fillStyle = colors.copper;
+	context.fillText(elevation, layout.elevationX, baseline);
 }
 
 function evictOldest<K>(cache: Map<K, unknown>): void {

@@ -11,7 +11,7 @@ import {
 	SUMMIT_MARKER_STYLE,
 	renderRatio,
 	rootFontPixels,
-	summitPillMaxContentWidth,
+	presentedPillMaxContentWidth,
 	type SummitMarker,
 	type SummitMarkerDisplay,
 	type SummitSpriteSource
@@ -165,11 +165,7 @@ export class SummitMarkers implements SummitMarkerDisplay {
 	private drawPill({ marker, position }: { marker: SummitMarker; position: Cartesian3 }): void {
 		this.generation += 1;
 		const { canvas } = this.viewer.scene;
-		const maxContentWidth = summitPillMaxContentWidth(
-			canvas.clientWidth,
-			rootFontPixels(),
-			SUMMIT_MARKER_STYLE.pill.summitScale
-		);
+		const maxContentWidth = presentedPillMaxContentWidth(canvas.clientWidth, rootFontPixels());
 
 		void this.showPill(
 			marker.name,
@@ -191,13 +187,7 @@ export class SummitMarkers implements SummitMarkerDisplay {
 	): Promise<void> {
 		let sprite;
 		try {
-			sprite = await this.sprites.pill(
-				name,
-				elevation,
-				ratio,
-				maxContentWidth,
-				SUMMIT_MARKER_STYLE.pill.summitScale
-			);
+			sprite = await this.sprites.summitPill(name, elevation, ratio, maxContentWidth);
 		} catch {
 			// The page names the mountain in text, so the stage keeps the disc alone rather than fail.
 			return;

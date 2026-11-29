@@ -2,7 +2,7 @@ import * as cesium from 'cesium';
 import { describe, expect, it } from 'vitest';
 import {
 	SUMMIT_MARKER_STYLE,
-	summitPillMaxContentWidth,
+	presentedPillMaxContentWidth,
 	type SummitSprite,
 	type SummitSpriteSource
 } from '../marker';
@@ -31,7 +31,7 @@ class FakeSprites implements SummitSpriteSource {
 		return { image: `disc@${ratio}`, width: 21, height: 21, bottomInset: 0 };
 	}
 
-	pill(
+	summitPill(
 		name: string,
 		elevation: string,
 		ratio: number,
@@ -158,7 +158,7 @@ describe('SummitMarkers', () => {
 				name: 'Matterhorn',
 				elevation: '4,478 m',
 				ratio: 2,
-				maxContentWidth: SUMMIT_MARKER_STYLE.pill.maxContentWidth
+				maxContentWidth: SUMMIT_MARKER_STYLE.summit.pill.maxContentWidth
 			}
 		]);
 		expect(viewer.entities.getById('summit-marker')!.billboard!.image!.getValue(NOW)).toBe(
@@ -171,11 +171,9 @@ describe('SummitMarkers', () => {
 
 		markers.show(SUMMIT);
 
-		expect(sprites.pillRequests[0]!.maxContentWidth).toBe(
-			summitPillMaxContentWidth(320, 16, SUMMIT_MARKER_STYLE.pill.summitScale)
-		);
+		expect(sprites.pillRequests[0]!.maxContentWidth).toBe(presentedPillMaxContentWidth(320, 16));
 		expect(sprites.pillRequests[0]!.maxContentWidth).toBeLessThan(
-			SUMMIT_MARKER_STYLE.pill.maxContentWidth
+			SUMMIT_MARKER_STYLE.summit.pill.maxContentWidth
 		);
 	});
 

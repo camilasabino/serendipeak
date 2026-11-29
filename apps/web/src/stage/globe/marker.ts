@@ -26,8 +26,20 @@ export interface SummitSprite {
 /** The atlas dot at rest, or emphasized by a pointer or by its row in the list. */
 export type AtlasDotState = 'rest' | 'emphasized';
 
+/** What the presented summit draws with: the disc and pill of the topographic map's marker. */
 export interface SummitSpriteSource {
-	disc(ratio: number, scale?: number): SummitSprite;
+	disc(ratio: number): SummitSprite;
+	summitPill(
+		name: string,
+		elevation: string,
+		ratio: number,
+		maxContentWidth: number
+	): Promise<SummitSprite>;
+}
+
+/** What the atlas draws with: its dot in two states and its labelled pill. */
+export interface AtlasSpriteSource {
+	dot(state: AtlasDotState, ratio: number): SummitSprite;
 	pill(
 		name: string,
 		elevation: string,
@@ -35,12 +47,6 @@ export interface SummitSpriteSource {
 		maxContentWidth: number,
 		scale?: number
 	): Promise<SummitSprite>;
-}
-
-/** What the atlas draws with: its dot in two states, and the same pill as the summit. */
-export interface AtlasSpriteSource {
-	dot(state: AtlasDotState, ratio: number): SummitSprite;
-	pill: SummitSpriteSource['pill'];
 }
 
 /** The dark plate under every atlas label, so names read over snow as well as over rock. */
@@ -57,24 +63,45 @@ export const MARKER_LABEL_PLATE = {
  */
 export const SUMMIT_MARKER_STYLE = {
 	maxDistanceMeters: 300_000,
-	/** From the summit to the bottom edge of the pill. */
-	labelOffsetPixels: 12,
+	/**
+	 * From the summit to the bottom edge of the summit pill: the map offsets its pill 6 px from the
+	 * disc's padding box, which is inside the ring, so 5 + 6.
+	 */
+	labelOffsetPixels: 11,
 	colors: {
 		basalt: '#110f0e',
 		snow: '#f3eee8',
 		copper: '#df9a66'
 	},
-	disc: {
-		/** The summit disc is drawn at this fraction of the reference size; the atlas dot is not scaled. */
-		scale: 0.75,
-		radius: 7,
-		ringWidth: 2,
-		haloWidth: 1.5,
-		haloAlpha: 0.85
+	/**
+	 * The presented summit, as the topographic map draws it (topo/maplibre/SummitMarker.module.css,
+	 * at a 16 px root): a 14 px copper disc inside a 2 px snow ring and a 1 px basalt outline, under
+	 * a small dark plate holding the name and the elevation on one baseline.
+	 */
+	summit: {
+		disc: {
+			radius: 5,
+			ringWidth: 2,
+			haloWidth: 1,
+			shadow: { blur: 6, offsetY: 2, alpha: 0.6 }
+		},
+		pill: {
+			paddingX: 8.8,
+			paddingY: 4.8,
+			gap: 6.4,
+			borderWidth: 1,
+			radius: 6,
+			lineHeightEm: 1.1,
+			backgroundAlpha: 0.88,
+			ringAlpha: 0.14,
+			shadow: { blur: 6, offsetY: 2, alpha: 0.5 },
+			maxContentWidth: 300,
+			minContentWidth: 140,
+			name: { weight: 600, sizePixels: 13 },
+			elevation: { weight: 400, sizePixels: 12 }
+		}
 	},
 	pill: {
-		/** The summit pill's height, padding and gap relative to the atlas pill; its type is not scaled. */
-		summitScale: 0.81,
 		height: 42,
 		paddingLeft: 12.8,
 		paddingRight: 14.4,
@@ -129,20 +156,66 @@ export const CONTROL_GUTTER_REM = 3.75;
  * The widest name-and-elevation run a pill may hold on a stage `stageWidth` pixels wide. The pill is
  * centred on the summit, so it stays between the control columns instead of running under them.
  */
-export function summitPillMaxContentWidth(
-	stageWidth: number,
-	rootFontPixels = 16,
-	scale = 1
-): number {
+export function summitPillMaxContentWidth(stageWidth: number, rootFontPixels = 16): number {
 	const { maxContentWidth, minContentWidth } = SUMMIT_MARKER_STYLE.pill;
-	const { paddingLeft, paddingRight } = pillGeometry(scale);
+	const { paddingLeft, paddingRight } = pillGeometry();
+
+	return fitToControls(
+		stageWidth,
+		rootFontPixels,
+		paddingLeft + paddingRight,
+		maxContentWidth,
+		minContentWidth
+	);
+}
+
+/** The same bound for the presented summit's pill, which is narrower in its padding. */
+export function presentedPillMaxContentWidth(stageWidth: number, rootFontPixels = 16): number {
+	const { paddingX, maxContentWidth, minContentWidth } = SUMMIT_MARKER_STYLE.summit.pill;
+
+	return fitToControls(
+		stageWidth,
+		rootFontPixels,
+		2 * paddingX + 2 * SUMMIT_MARKER_STYLE.summit.pill.borderWidth,
+		maxContentWidth,
+		minContentWidth
+	);
+}
+
+function fitToControls(
+	stageWidth: number,
+	rootFontPixels: number,
+	chrome: number,
+	maxContentWidth: number,
+	minContentWidth: number
+): number {
 	if (!(stageWidth > 0)) {
 		return maxContentWidth;
 	}
 
-	const clear = stageWidth - 2 * CONTROL_GUTTER_REM * rootFontPixels - paddingLeft - paddingRight;
+	const clear = stageWidth - 2 * CONTROL_GUTTER_REM * rootFontPixels - chrome;
 
 	return Math.floor(Math.min(maxContentWidth, Math.max(minContentWidth, clear)));
+}
+
+/** The presented summit's pill box: its text line, padding and border, in CSS pixels. */
+export function presentedPillGeometry() {
+	const { paddingX, paddingY, borderWidth, lineHeightEm, name } = SUMMIT_MARKER_STYLE.summit.pill;
+
+	return {
+		height: name.sizePixels * lineHeightEm + 2 * (paddingY + borderWidth),
+		lineHeight: name.sizePixels * lineHeightEm,
+		paddingLeft: paddingX + borderWidth,
+		paddingRight: paddingX + borderWidth,
+		insetTop: paddingY + borderWidth
+	};
+}
+
+/** Radius of the presented summit's disc with its ring and outline. */
+export function presentedDiscRadius(): number {
+	const { radius, ringWidth, haloWidth } = SUMMIT_MARKER_STYLE.summit.disc;
+
+	return radius + ringWidth + haloWidth;
 }
 
 /**
@@ -155,13 +228,11 @@ export function summitMarkerFootprint(
 	stageWidth: number,
 	rootFontPixels = 16
 ): ScreenBox {
-	const { disc, pill, labelOffsetPixels } = SUMMIT_MARKER_STYLE;
-	const { height, paddingLeft, paddingRight } = pillGeometry(pill.summitScale);
+	const { labelOffsetPixels } = SUMMIT_MARKER_STYLE;
+	const { height, paddingLeft, paddingRight } = presentedPillGeometry();
 	const pillWidth =
-		summitPillMaxContentWidth(stageWidth, rootFontPixels, pill.summitScale) +
-		paddingLeft +
-		paddingRight;
-	const discRadius = (disc.radius + disc.ringWidth + disc.haloWidth) * disc.scale;
+		presentedPillMaxContentWidth(stageWidth, rootFontPixels) + paddingLeft + paddingRight;
+	const discRadius = presentedDiscRadius();
 	const halfWidth = Math.max(pillWidth / 2, discRadius);
 
 	return {
@@ -233,6 +304,39 @@ export function layoutSummitPill(
 	const padding = {
 		left: side,
 		right: side,
+		top: Math.max(shadow.blur - shadow.offsetY, 0),
+		bottom: shadow.blur + shadow.offsetY
+	};
+
+	return {
+		name: shown,
+		pillWidth,
+		imageWidth: pillWidth + padding.left + padding.right,
+		imageHeight: height + padding.top + padding.bottom,
+		padding,
+		nameX: padding.left + paddingLeft,
+		elevationX: padding.left + paddingLeft + nameWidth + gap
+	};
+}
+
+/** The presented summit's pill, laid out as the topographic map's flex row of name and elevation. */
+export function layoutPresentedPill(
+	measure: MeasurePillText,
+	name: string,
+	elevation: string,
+	maxContentWidth: number = SUMMIT_MARKER_STYLE.summit.pill.maxContentWidth
+): PillLayout {
+	const { gap, shadow } = SUMMIT_MARKER_STYLE.summit.pill;
+	const { height, paddingLeft, paddingRight } = presentedPillGeometry();
+	const elevationWidth = measure(elevation, 'elevation');
+	const shown = fitText(name, maxContentWidth - elevationWidth - gap, (text) =>
+		measure(text, 'name')
+	);
+	const nameWidth = measure(shown, 'name');
+	const pillWidth = Math.ceil(paddingLeft + nameWidth + gap + elevationWidth + paddingRight);
+	const padding = {
+		left: shadow.blur,
+		right: shadow.blur,
 		top: Math.max(shadow.blur - shadow.offsetY, 0),
 		bottom: shadow.blur + shadow.offsetY
 	};
