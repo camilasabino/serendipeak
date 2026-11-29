@@ -703,11 +703,17 @@ describe('navigation guide on the topographic map', () => {
 
 		expect(actions(guide.mouse.rows)).toEqual(['Move', 'Zoom', 'Open']);
 		expect(guide.mouse.rows[0]!.description).toBe('Drag the map');
-		expect(actions(guide.touch.rows)).toEqual(['Move', 'Zoom', 'Open']);
+		expect(actions(guide.touch.rows)).toEqual(['Move', 'Zoom', 'One finger', 'Open']);
 		expect(guide.touch.rows[0]).toMatchObject({
 			icon: 'drag-two',
 			description: 'Drag with two fingers'
 		});
+		expect(guide.touch.rows[2]!.description).toMatch(
+			/^Scrolls the page.*Move the map with one finger.*again to scroll$/
+		);
+		expect(guide.touch.note).toBe(
+			'In fullscreen, or on a wider screen, one finger moves the map directly.'
+		);
 		expect(descriptions(TOPO).join('\n')).not.toMatch(
 			/\b(tilt|rotate|turn|twist|orbit|globe|pitch)\b/i
 		);

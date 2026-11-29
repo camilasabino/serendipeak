@@ -42,8 +42,18 @@ class FakeScene implements TopoMapScene {
 		return { x: longitude, y: latitude };
 	}
 
+	size() {
+		return { width: 800, height: 500 };
+	}
+
 	occupied() {
 		return [{ left: 1, top: 2, right: 3, bottom: 4 }];
+	}
+
+	oneFinger: boolean[] = [];
+
+	setOneFingerPan(enabled: boolean): void {
+		this.oneFinger.push(enabled);
 	}
 
 	returnToSummit(): void {
@@ -406,5 +416,29 @@ describe('sameTopoPlace', () => {
 	it('tells another mountain by its coordinates', () => {
 		expect(sameTopoPlace(ACONCAGUA, { ...ACONCAGUA, latitude: -49.27 })).toBe(false);
 		expect(sameTopoPlace(ACONCAGUA, { ...ACONCAGUA, longitude: -72.94 })).toBe(false);
+	});
+});
+
+describe('TopoMapSession one-finger pan', () => {
+	it('hands the choice to a scene that arrives after it was made', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		session.setOneFingerPan(true);
+		await factory.resolve();
+
+		expect(factory.scenes[0]!.oneFinger).toEqual([true]);
+	});
+
+	it('passes each change on once and asks nothing of a scene left as it opened', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		await factory.resolve();
+
+		session.setOneFingerPan(false);
+		session.setOneFingerPan(true);
+		session.setOneFingerPan(true);
+		session.setOneFingerPan(false);
+
+		expect(factory.scenes[0]!.oneFinger).toEqual([true, false]);
 	});
 });

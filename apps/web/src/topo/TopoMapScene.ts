@@ -33,8 +33,15 @@ export interface TopoMapScene {
 	setUnitSystem(system: UnitSystem): void;
 	/** Where a geographic position falls on the map as it is shown now. */
 	project(latitude: number, longitude: number): MapPoint;
+	/** The map's size in CSS pixels. */
+	size(): { width: number; height: number };
 	/** What the summit marker and the provider's required credits cover now, in map pixels. */
 	occupied(): readonly ScreenBox[];
+	/**
+	 * Lets one finger move the map where it would scroll the page; two fingers always do. A no-op
+	 * wherever one finger moves the map already.
+	 */
+	setOneFingerPan(enabled: boolean): void;
 	/** Puts the map back on the summit, facing north, at the zoom it opened with for the map size. */
 	returnToSummit(): void;
 	zoom(direction: TopoZoomDirection): void;

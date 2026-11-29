@@ -17,6 +17,9 @@ export const TOPO_RETRY_LABEL = 'Try again';
 export const TOPO_EXIT_LABEL = 'Back to 3D terrain';
 export const TOPO_TWO_FINGER_HINT = 'Use two fingers to move the map';
 
+export const TOPO_ONE_FINGER_ON_LABEL = 'Move the map with one finger';
+export const TOPO_ONE_FINGER_OFF_LABEL = 'Scroll the page with one finger';
+
 export const TOPO_ZOOM_GROUP_LABEL = 'Map zoom';
 export const TOPO_ZOOM_IN_LABEL = 'Zoom in on the map';
 export const TOPO_ZOOM_OUT_LABEL = 'Zoom out on the map';

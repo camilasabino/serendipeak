@@ -25,6 +25,8 @@ function obstacleScope(layer: HTMLElement): ParentNode {
 interface NearbyIndicatorsProps {
 	mountains: readonly NearbyMountain[];
 	sightings: SightingFeed;
+	/** Boxes the stage's own renderer keeps covered, relative to the stage, read at each layout; keep it stable. */
+	reserved?: () => readonly ScreenBox[];
 }
 
 /** The summits the stage follows for these mountains, in the same order. */
@@ -50,7 +52,7 @@ export function sightedSummitsOf(mountains: readonly NearbyMountain[]): SightedS
  * sighting, so a moving camera re-renders nothing. The layer lets every pointer through except on
  * the marks, so the globe stays draggable. It is a labelled group only while it holds a mark.
  */
-export function NearbyIndicators({ mountains, sightings }: NearbyIndicatorsProps) {
+export function NearbyIndicators({ mountains, sightings, reserved }: NearbyIndicatorsProps) {
 	const system = useUnitSystem();
 	const layerRef = useRef<HTMLDivElement>(null);
 	const slugs = mountains.map((mountain) => mountain.slug).join('\n');
@@ -62,7 +64,7 @@ export function NearbyIndicators({ mountains, sightings }: NearbyIndicatorsProps
 			return;
 		}
 
-		const surface = domSurface(layer);
+		const surface = domSurface(layer, reserved);
 		const layout = new IndicatorLayout(slugs.split('\n'), surface);
 		const unsubscribe = sightings.subscribe((reading) => layout.update(reading));
 		// Labels change size with the unit, the fonts and the reader's text size.
@@ -80,7 +82,7 @@ export function NearbyIndicators({ mountains, sightings }: NearbyIndicatorsProps
 			unsubscribe();
 			layout.release();
 		};
-	}, [slugs, sightings]);
+	}, [slugs, sightings, reserved]);
 
 	if (mountains.length === 0) {
 		return null;
@@ -129,7 +131,10 @@ interface Parts {
 	label: HTMLElement;
 }
 
-function domSurface(layer: HTMLElement): IndicatorSurface & { parts: HTMLElement[] } {
+function domSurface(
+	layer: HTMLElement,
+	reserved: (() => readonly ScreenBox[]) | undefined
+): IndicatorSurface & { parts: HTMLElement[] } {
 	const marks = new Map<string, Parts>();
 	const parts: HTMLElement[] = [];
 	for (const mark of layer.querySelectorAll<HTMLElement>('[data-nearby-slug]')) {
@@ -159,8 +164,12 @@ function domSurface(layer: HTMLElement): IndicatorSurface & { parts: HTMLElement
 		},
 		obstacles() {
 			const origin = layer.getBoundingClientRect();
-			const boxes: ScreenBox[] = [];
+			const boxes: ScreenBox[] = [...(reserved?.() ?? [])];
 			for (const element of obstacleScope(layer).querySelectorAll(OBSTACLE_SELECTOR)) {
+				// The other view's controls stay laid out beneath this one, hidden by visibility.
+				if (element.checkVisibility?.({ visibilityProperty: true }) === false) {
+					continue;
+				}
 				const rect = element.getBoundingClientRect();
 				if (rect.width > 0 && rect.height > 0) {
 					boxes.push({

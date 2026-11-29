@@ -37,6 +37,7 @@ export class TopoMapSession {
 	private scene: TopoMapScene | undefined;
 	private summit: TopoSummit;
 	private summitShown = true;
+	private oneFinger = false;
 	private unitSystem: UnitSystem;
 	private status: TopoMapStatus = 'loading';
 
@@ -71,6 +72,14 @@ export class TopoMapSession {
 		this.scene?.setUnitSystem(system);
 	}
 
+	setOneFingerPan(enabled: boolean): void {
+		if (this.oneFinger === enabled) {
+			return;
+		}
+		this.oneFinger = enabled;
+		this.scene?.setOneFingerPan(enabled);
+	}
+
 	returnToSummit(): void {
 		this.scene?.returnToSummit();
 	}
@@ -82,6 +91,10 @@ export class TopoMapSession {
 	/** Undefined while there is no scene to ask. */
 	project(latitude: number, longitude: number): MapPoint | undefined {
 		return this.scene?.project(latitude, longitude);
+	}
+
+	size(): { width: number; height: number } | undefined {
+		return this.scene?.size();
 	}
 
 	occupied(): readonly ScreenBox[] {
@@ -134,6 +147,9 @@ export class TopoMapSession {
 		}
 		if (!this.summitShown) {
 			scene.setSummitShown(false);
+		}
+		if (this.oneFinger) {
+			scene.setOneFingerPan(true);
 		}
 		this.viewChanged();
 	}

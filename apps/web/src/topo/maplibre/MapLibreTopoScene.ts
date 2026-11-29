@@ -5,6 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ScreenBox } from '../../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../../units/unitSystem';
 import { MAP_ZOOM_MAX, MAP_ZOOM_MIN, summitZoom } from '../summitView';
+import { SCROLLING_PAGE_QUERY } from '../pageScroll';
 import { summitMarkerLabel, TOPO_CANVAS_LABEL, TOPO_TWO_FINGER_HINT } from '../topoCopy';
 import { scaleMaxWidthPx } from '../topoScale';
 import {
@@ -31,10 +32,8 @@ const MAPTERHORN_CREDIT = '<a href="https://mapterhorn.com/attribution">&copy; M
 // rewrites to a build path; this hands it the worker the bundler emitted instead.
 const WORKER_URL = new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).href;
 
-// One-finger drags scroll the page wherever the stage sits in the page's flow: on touch screens
-// below the split layout's breakpoint (56rem in StageLayout.module.css). Two fingers move the map.
-// In fullscreen there is no page to scroll, so one finger moves the map there too.
-const SCROLLING_PAGE_QUERY = '(pointer: coarse) and (max-width: 55.99rem)';
+// Where one finger scrolls the page, two move the map. In fullscreen there is no page to scroll, so
+// one finger moves the map there too, and so it does while the reader has asked for that.
 
 // The controls MapLibre stacks in the bottom corners: the provider's logo and copyright line, then
 // the scale and the north arrow above them.
@@ -84,6 +83,7 @@ class MapLibreTopoScene implements TopoMapScene {
 	private readonly events: TopoSceneEvents;
 	private summit: TopoSummit;
 	private summitShown = true;
+	private oneFinger = false;
 	private destroyed = false;
 	// Until the reader moves the map, it keeps the summit view for whatever size the stage takes: the
 	// container can still be unstyled when the map is built, and phones rotate.
@@ -183,6 +183,10 @@ class MapLibreTopoScene implements TopoMapScene {
 		return { x, y };
 	}
 
+	size(): { width: number; height: number } {
+		return sizeOf(this.map.getContainer());
+	}
+
 	occupied(): readonly ScreenBox[] {
 		if (this.destroyed) {
 			return [];
@@ -197,6 +201,14 @@ class MapLibreTopoScene implements TopoMapScene {
 		}
 
 		return boxes;
+	}
+
+	setOneFingerPan(enabled: boolean): void {
+		if (this.destroyed || this.oneFinger === enabled) {
+			return;
+		}
+		this.oneFinger = enabled;
+		this.onGestureContextChange();
 	}
 
 	returnToSummit(): void {
@@ -265,7 +277,11 @@ class MapLibreTopoScene implements TopoMapScene {
 	}
 
 	private cooperative(container: HTMLElement): boolean {
-		return this.scrollingPage.matches && !document.fullscreenElement?.contains(container);
+		return (
+			this.scrollingPage.matches &&
+			!this.oneFinger &&
+			!document.fullscreenElement?.contains(container)
+		);
 	}
 
 	private listen(events: TopoSceneEvents): void {

@@ -108,6 +108,12 @@ function topoGestureRows(tab: 'mouse' | 'touch', openable: boolean): readonly Gu
 	return [
 		{ icon: 'drag-two', action: 'Move', description: 'Drag with two fingers' },
 		{ icon: 'pinch', action: 'Zoom', description: 'Pinch, or double-tap' },
+		{
+			icon: 'drag-one',
+			action: 'One finger',
+			description:
+				'Scrolls the page. “Move the map with one finger” lets it move the map; press the button again to scroll'
+		},
 		...(openable
 			? [{ icon: 'open' as const, action: 'Open', description: 'Tap a nearby summit' }]
 			: [])
@@ -229,7 +235,7 @@ export function navigationGuide(context: NavigationHelpContext): Record<GuideTab
 			mouse: { rows: gestureRows('mouse', context) },
 			touch: {
 				rows: gestureRows('touch', context),
-				note: 'In fullscreen, or on a wider screen, one finger moves the map too.'
+				note: 'In fullscreen, or on a wider screen, one finger moves the map directly.'
 			},
 			controls: {
 				rows: controlRows(context),

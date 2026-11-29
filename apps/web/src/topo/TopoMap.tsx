@@ -13,6 +13,8 @@ import { useUnitSystem } from '../units/UnitPreferenceContext';
 import type { CreateTopoMapScene, TopoSummit } from './TopoMapScene';
 import { TopoFailure } from './TopoFailure';
 import styles from './TopoMap.module.css';
+import { OneFingerControl } from './OneFingerControl';
+import { useTouchScrollsPage } from './pageScroll';
 import { TopoMapSession, type TopoMapStatus } from './TopoMapSession';
 import { TopoNearbyMarkers, type TopoMapView } from './TopoNearbyMarkers';
 import {
@@ -63,10 +65,18 @@ export function TopoMap({
 	const [status, setStatus] = useState<TopoMapStatus>('loading');
 	const [attempt, setAttempt] = useState(0);
 	const [helpOpen, setHelpOpen] = useState(false);
+	const [oneFinger, setOneFinger] = useState(false);
+	// Only where a finger would scroll the page is there anything to choose; fullscreen, and a layout
+	// beside the page, always let one finger move the map.
+	const offersOneFinger = useTouchScrollsPage() && !fullscreen.active;
+	if (oneFinger && !offersOneFinger) {
+		setOneFinger(false);
+	}
 	// Marks over the map mount only once it is ready, and a new attempt unmounts them first, so the
 	// session they reach through this is always the one that drew the map they are laid over.
 	const [view] = useState<TopoMapView>(() => ({
 		project: (latitude, longitude) => sessionRef.current?.project(latitude, longitude),
+		size: () => sessionRef.current?.size(),
 		occupied: () => sessionRef.current?.occupied() ?? [],
 		subscribeView: (listener) => sessionRef.current?.subscribeView(listener) ?? (() => undefined)
 	}));
@@ -90,6 +100,23 @@ export function TopoMap({
 		unitSystemRef.current = unitSystem;
 		sessionRef.current?.setUnitSystem(unitSystem);
 	}, [unitSystem]);
+
+	// A map left behind by scrolling would keep every finger that lands on it, so the page's own
+	// scrolling returns once it is out of sight.
+	useEffect(() => {
+		const container = containerRef.current;
+		if (!oneFinger || !container) {
+			return;
+		}
+		const observer = new IntersectionObserver(([entry]) => {
+			if (entry && !entry.isIntersecting) {
+				setOneFinger(false);
+			}
+		});
+		observer.observe(container);
+
+		return () => observer.disconnect();
+	}, [oneFinger, attempt]);
 
 	useEffect(() => {
 		markersShownRef.current = markersShown;
@@ -116,6 +143,10 @@ export function TopoMap({
 			sessionRef.current = undefined;
 		};
 	}, [createScene, attempt]);
+
+	useEffect(() => {
+		sessionRef.current?.setOneFingerPan(oneFinger);
+	}, [oneFinger, attempt]);
 
 	const retry = () => {
 		setStatus('loading');
@@ -167,6 +198,12 @@ export function TopoMap({
 								shown={markerToggle.shown}
 								onToggle={markerToggle.onToggle}
 							/>
+							{offersOneFinger && (
+								<OneFingerControl
+									active={oneFinger}
+									onToggle={() => setOneFinger((active) => !active)}
+								/>
+							)}
 							{fullscreen.supported && (
 								<FullscreenControl active={fullscreen.active} onToggle={fullscreen.toggle} />
 							)}
