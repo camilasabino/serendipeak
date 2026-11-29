@@ -1,0 +1,52 @@
+import { Component, type ReactNode } from 'react';
+import { TopoFailure } from './TopoFailure';
+
+/** Carries the loader's own reload, the one recovery that can bring a failed chunk back. */
+export class TopoChunkLoadError extends Error {
+	constructor(
+		cause: unknown,
+		readonly reload: (() => void) | undefined
+	) {
+		super('The topographic map code failed to load.', { cause });
+		this.name = 'TopoChunkLoadError';
+	}
+}
+
+interface TopoBoundaryProps {
+	onExit: () => void;
+	children: ReactNode;
+}
+
+interface TopoBoundaryState {
+	failed: { reload: (() => void) | undefined } | undefined;
+}
+
+/**
+ * Keeps a map failure inside the map layer: the 3D stage, which lives under its own boundary, and
+ * the page around it never see it, and the way back to 3D stays offered.
+ */
+export class TopoBoundary extends Component<TopoBoundaryProps, TopoBoundaryState> {
+	state: TopoBoundaryState = { failed: undefined };
+
+	static getDerivedStateFromError(error: unknown): TopoBoundaryState {
+		return { failed: { reload: error instanceof TopoChunkLoadError ? error.reload : undefined } };
+	}
+
+	componentDidCatch(error: unknown): void {
+		console.error('The topographic map failed', error);
+	}
+
+	// An arrow property because it is handed to a button as a detached callback.
+	readonly retry = (): void => {
+		this.state.failed?.reload?.();
+		this.setState({ failed: undefined });
+	};
+
+	render(): ReactNode {
+		if (this.state.failed) {
+			return <TopoFailure onRetry={this.retry} onExit={this.props.onExit} />;
+		}
+
+		return this.props.children;
+	}
+}

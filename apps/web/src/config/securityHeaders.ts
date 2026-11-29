@@ -40,6 +40,17 @@ const ION_ORIGINS = [
 	'https://*.virtualearth.net'
 ];
 
+// The topographic map: Maptoolkit's style, vector and raster tiles, sprites and glyphs, and the
+// Mapterhorn terrain its style draws hillshading and relief from. Fetched only once the reader
+// opens the map; MapLibre's worker is a same-origin module, covered by worker-src 'self'.
+const TOPO_MAP_ORIGINS = [
+	'https://styles.maptoolkit.org',
+	'https://tiles.maptoolkit.org',
+	'https://icons.maptoolkit.org',
+	'https://fonts.maptoolkit.org',
+	'https://tiles.mapterhorn.com'
+];
+
 function originOf(url: string | undefined): string | undefined {
 	try {
 		return url ? new URL(url).origin : undefined;
@@ -53,7 +64,9 @@ function originOf(url: string | undefined): string | undefined {
 // per-build hash support; dropping it needs per-request nonces, which makes every page dynamic.
 // Style needs it because Cesium positions its widgets with style attributes.
 export function reportOnlyPolicy(apiBaseUrl: string | undefined): string {
-	const connect = ["'self'", originOf(apiBaseUrl), ...ION_ORIGINS].filter(Boolean).join(' ');
+	const connect = ["'self'", originOf(apiBaseUrl), ...ION_ORIGINS, ...TOPO_MAP_ORIGINS]
+		.filter(Boolean)
+		.join(' ');
 
 	return [
 		"default-src 'self'",

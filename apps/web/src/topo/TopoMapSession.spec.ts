@@ -1,0 +1,361 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type {
+	CreateTopoMapScene,
+	MapPoint,
+	TopoMapScene,
+	TopoSceneRequest,
+	TopoSummit,
+	TopoZoomDirection
+} from './TopoMapScene';
+import { sameTopoPlace } from './TopoMapScene';
+import { TopoMapSession, type TopoMapStatus } from './TopoMapSession';
+
+const ACONCAGUA: TopoSummit = {
+	name: 'Aconcagua',
+	latitude: -32.6531,
+	longitude: -70.012,
+	elevationText: '6,961 m'
+};
+
+class FakeScene implements TopoMapScene {
+	readonly summits: TopoSummit[] = [];
+	readonly shown: boolean[] = [];
+	readonly zooms: TopoZoomDirection[] = [];
+	returns = 0;
+	destroyed = 0;
+
+	setSummit(summit: TopoSummit): void {
+		this.summits.push(summit);
+	}
+
+	setSummitShown(shown: boolean): void {
+		this.shown.push(shown);
+	}
+
+	project(latitude: number, longitude: number): MapPoint {
+		return { x: longitude, y: latitude };
+	}
+
+	occupied() {
+		return [{ left: 1, top: 2, right: 3, bottom: 4 }];
+	}
+
+	returnToSummit(): void {
+		this.returns += 1;
+	}
+
+	zoom(direction: TopoZoomDirection): void {
+		this.zooms.push(direction);
+	}
+
+	destroy(): void {
+		this.destroyed += 1;
+	}
+}
+
+/** Hands out a scene per request, resolved or rejected when the test says so. */
+class FakeFactory {
+	readonly requests: TopoSceneRequest[] = [];
+	readonly scenes: FakeScene[] = [];
+	private readonly pending: { resolve: () => void; reject: (error: unknown) => void }[] = [];
+
+	readonly create: CreateTopoMapScene = (request) => {
+		this.requests.push(request);
+		const scene = new FakeScene();
+		this.scenes.push(scene);
+
+		return new Promise((resolve, reject) => {
+			this.pending.push({ resolve: () => resolve(scene), reject });
+		});
+	};
+
+	async resolve(index = 0): Promise<void> {
+		this.pending[index]!.resolve();
+		await flush();
+	}
+
+	async reject(error: unknown, index = 0): Promise<void> {
+		this.pending[index]!.reject(error);
+		await flush();
+	}
+}
+
+function flush(): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function start(factory: FakeFactory, summit = ACONCAGUA) {
+	const statuses: TopoMapStatus[] = [];
+	const container = {} as HTMLElement;
+	const session = new TopoMapSession({
+		container,
+		summit,
+		createScene: factory.create,
+		onStatus: (status) => statuses.push(status)
+	});
+
+	return { session, statuses, container };
+}
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+describe('TopoMapSession', () => {
+	it('asks for one scene in its container, at the summit it was given', () => {
+		const factory = new FakeFactory();
+		const { container } = start(factory);
+
+		expect(factory.requests).toHaveLength(1);
+		expect(factory.requests[0]!.container).toBe(container);
+		expect(factory.requests[0]!.summit).toEqual(ACONCAGUA);
+		expect(factory.requests[0]!.signal.aborted).toBe(false);
+	});
+
+	it('reports ready when the scene draws, once', async () => {
+		const factory = new FakeFactory();
+		const { statuses } = start(factory);
+		await factory.resolve();
+
+		factory.requests[0]!.events.onReady();
+		factory.requests[0]!.events.onReady();
+
+		expect(statuses).toEqual(['ready']);
+	});
+
+	it('forwards the map controls to the scene once it exists, and ignores them before', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		session.zoom('in');
+		session.returnToSummit();
+		await factory.resolve();
+
+		session.zoom('out');
+		session.returnToSummit();
+
+		expect(factory.scenes[0]!.zooms).toEqual(['out']);
+		expect(factory.scenes[0]!.returns).toBe(1);
+	});
+
+	it('destroys its scene on dispose and aborts the request', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		await factory.resolve();
+
+		session.dispose();
+		session.dispose();
+
+		expect(factory.scenes[0]!.destroyed).toBe(1);
+		expect(factory.requests[0]!.signal.aborted).toBe(true);
+	});
+
+	it('destroys a scene that arrives after dispose, as after a quick switch back to 3D', async () => {
+		const factory = new FakeFactory();
+		const { session, statuses } = start(factory);
+
+		session.dispose();
+		await factory.resolve();
+		factory.requests[0]!.events.onReady();
+
+		expect(factory.scenes[0]!.destroyed).toBe(1);
+		expect(statuses).toEqual([]);
+	});
+
+	it('leaves one live scene when a first session is disposed at once, as Strict Mode does', async () => {
+		const factory = new FakeFactory();
+		const first = start(factory);
+		first.session.dispose();
+		start(factory);
+
+		await factory.resolve(0);
+		await factory.resolve(1);
+
+		expect(factory.scenes.map((scene) => scene.destroyed)).toEqual([1, 0]);
+	});
+
+	it('fails when the scene cannot be created, and says why in the console', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const factory = new FakeFactory();
+		const { statuses } = start(factory);
+
+		await factory.reject(new Error('WebGL unavailable'));
+
+		expect(statuses).toEqual(['failed']);
+		expect(error).toHaveBeenCalledOnce();
+	});
+
+	it('stays quiet about a creation abandoned by dispose', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const factory = new FakeFactory();
+		const { session, statuses } = start(factory);
+
+		session.dispose();
+		await factory.reject(new DOMException('Aborted', 'AbortError'));
+
+		expect(statuses).toEqual([]);
+		expect(error).not.toHaveBeenCalled();
+	});
+
+	it('releases a scene that fails, and never reports ready after', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const factory = new FakeFactory();
+		const { statuses } = start(factory);
+		await factory.resolve();
+		const { events } = factory.requests[0]!;
+
+		events.onFailure(new Error('style unreachable'));
+		events.onFailure(new Error('again'));
+		events.onReady();
+
+		expect(statuses).toEqual(['failed']);
+		expect(factory.scenes[0]!.destroyed).toBe(1);
+	});
+
+	it('destroys a scene whose failure is heard before it is handed back', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const factory = new FakeFactory();
+		const { statuses } = start(factory);
+
+		factory.requests[0]!.events.onFailure(new Error('style unreachable'));
+		await factory.resolve();
+
+		expect(statuses).toEqual(['failed']);
+		expect(factory.scenes[0]!.destroyed).toBe(1);
+	});
+
+	it('applies a summit worded again while the scene was being created', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		const imperial = { ...ACONCAGUA, elevationText: '22,838 ft' };
+
+		session.setSummit(imperial);
+		await factory.resolve();
+
+		expect(factory.scenes[0]!.summits).toEqual([imperial]);
+	});
+
+	it('forwards a changed summit to a live scene, and skips an unchanged one', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		await factory.resolve();
+		const imperial = { ...ACONCAGUA, elevationText: '22,838 ft' };
+
+		session.setSummit({ ...ACONCAGUA });
+		session.setSummit(imperial);
+
+		expect(factory.scenes[0]!.summits).toEqual([imperial]);
+	});
+});
+
+describe('TopoMapSession markers and view', () => {
+	it('keeps the summit hidden on a scene that arrives after the reader hid the markers', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		session.setSummitShown(false);
+		await factory.resolve();
+
+		session.setSummitShown(false);
+		session.setSummitShown(true);
+
+		expect(factory.scenes[0]!.shown).toEqual([false, true]);
+	});
+
+	it('asks nothing of a scene left shown, as it is drawn', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		session.setSummitShown(true);
+		await factory.resolve();
+
+		expect(factory.scenes[0]!.shown).toEqual([]);
+	});
+
+	it('answers where places fall only once there is a scene to ask', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+
+		expect(session.project(-49.3, -73)).toBeUndefined();
+		expect(session.occupied()).toEqual([]);
+
+		await factory.resolve();
+
+		expect(session.project(-49.3, -73)).toEqual({ x: -73, y: -49.3 });
+		expect(session.occupied()).toHaveLength(1);
+	});
+
+	it('tells its view listeners when the scene arrives and whenever its view changes', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		const heard = vi.fn();
+		const unsubscribe = session.subscribeView(heard);
+		await factory.resolve();
+		factory.requests[0]!.events.onViewChange();
+
+		expect(heard).toHaveBeenCalledTimes(2);
+
+		unsubscribe();
+		factory.requests[0]!.events.onViewChange();
+
+		expect(heard).toHaveBeenCalledTimes(2);
+	});
+
+	it('stays silent once disposed, so marks never chase a map that is gone', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		const heard = vi.fn();
+		session.subscribeView(heard);
+		await factory.resolve();
+		heard.mockClear();
+
+		session.dispose();
+		factory.requests[0]!.events.onViewChange();
+
+		expect(heard).not.toHaveBeenCalled();
+		expect(session.project(0, 0)).toBeUndefined();
+	});
+});
+
+describe('moving the session to another mountain', () => {
+	const FITZ_ROY: TopoSummit = {
+		name: 'Fitz Roy',
+		latitude: -49.2714,
+		longitude: -72.9406,
+		elevationText: '3,405 m'
+	};
+
+	it('hands a live scene each destination in order, the last one standing, on the one scene', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		await factory.resolve();
+
+		session.setSummit(FITZ_ROY);
+		session.setSummit(ACONCAGUA);
+		session.setSummit(FITZ_ROY);
+
+		expect(factory.scenes).toHaveLength(1);
+		expect(factory.scenes[0]!.summits).toEqual([FITZ_ROY, ACONCAGUA, FITZ_ROY]);
+		expect(factory.scenes[0]!.destroyed).toBe(0);
+	});
+
+	it('opens a scene that arrives late on the latest destination only', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+
+		session.setSummit(FITZ_ROY);
+		session.setSummit(ACONCAGUA);
+		session.setSummit(FITZ_ROY);
+		await factory.resolve();
+
+		expect(factory.scenes[0]!.summits).toEqual([FITZ_ROY]);
+	});
+});
+
+describe('sameTopoPlace', () => {
+	it('keeps a place through a change of unit or wording', () => {
+		expect(sameTopoPlace(ACONCAGUA, { ...ACONCAGUA, elevationText: '22,838 ft' })).toBe(true);
+	});
+
+	it('tells another mountain by its coordinates', () => {
+		expect(sameTopoPlace(ACONCAGUA, { ...ACONCAGUA, latitude: -49.27 })).toBe(false);
+		expect(sameTopoPlace(ACONCAGUA, { ...ACONCAGUA, longitude: -72.94 })).toBe(false);
+	});
+});

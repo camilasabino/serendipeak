@@ -9,6 +9,28 @@
 	outline-offset: -4px;
 }
 
+/* Its own stacking context, so nothing the 3D stage raises can rise above the overlay. Hidden by
+   visibility, not display: the canvas keeps its size, and with it the camera's framing. Marks that
+   set their own visibility stay beneath the map layer, which is opaque. */
+.terrain {
+	position: absolute;
+	z-index: 0;
+	inset: 0;
+}
+
+.terrain[data-hidden] {
+	visibility: hidden;
+}
+
+/* First in the document, so the mode switch is reached before the stage it changes; drawn above
+   it. Pointers pass through except on what it holds, so the globe stays draggable beneath. */
+.overlay {
+	position: absolute;
+	z-index: 1;
+	inset: 0;
+	pointer-events: none;
+}
+
 .loader {
 	position: absolute;
 	inset: 0;

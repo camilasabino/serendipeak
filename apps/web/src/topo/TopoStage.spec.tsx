@@ -1,0 +1,69 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { Mountain } from '../api/contract';
+import { contractFixture } from '../api/test-support/contractFixtures';
+import type { MarkerToggle } from '../stage/controls/StageControls';
+import type { StageFullscreen } from '../stage/useStageFullscreen';
+import type { StageMode } from './stageMode';
+import { TopoStage, topoSummitOf } from './TopoStage';
+
+const mountain = contractFixture('mountain-complete.json') as Mountain;
+
+const SHOWN: MarkerToggle = { shown: true, onToggle: () => undefined };
+const FULLSCREEN: StageFullscreen = { supported: true, active: false, toggle: () => undefined };
+
+function render(mode: StageMode): string {
+	return renderToStaticMarkup(
+		<TopoStage
+			mountain={mountain}
+			nearby={[]}
+			mode={mode}
+			onModeChange={() => undefined}
+			markerToggle={SHOWN}
+			fullscreen={FULLSCREEN}
+		/>
+	);
+}
+
+describe('topoSummitOf', () => {
+	it('marks the authoritative coordinates of the mountain', () => {
+		const summit = topoSummitOf(mountain, 'metric');
+
+		expect(summit.name).toBe(mountain.name);
+		expect(summit.latitude).toBe(mountain.coordinates.latitude);
+		expect(summit.longitude).toBe(mountain.coordinates.longitude);
+	});
+
+	it('words the elevation in the reader’s unit system', () => {
+		expect(topoSummitOf({ ...mountain, elevationMeters: 6961 }, 'metric').elevationText).toBe(
+			'6,961 m'
+		);
+		expect(topoSummitOf({ ...mountain, elevationMeters: 6961 }, 'imperial').elevationText).toBe(
+			'22,838 ft'
+		);
+	});
+});
+
+describe('TopoStage', () => {
+	it('offers only the switch while the 3D stage is shown: no map is built or fetched', () => {
+		const html = render('terrain');
+
+		expect(html).toContain('aria-label="Stage view"');
+		expect(html).not.toMatch(/Loading the topographic map|maplibre|maptoolkit/i);
+	});
+
+	it('lays the map over the stage when it is chosen, never rendering it on the server', () => {
+		const html = render('topo');
+
+		expect(html).toContain('Loading the topographic map...');
+		expect(html).not.toMatch(/<canvas|maplibregl/);
+	});
+
+	it('keeps the switch first, so it is reached before the map it controls', () => {
+		const html = render('topo');
+
+		expect(html.indexOf('aria-label="Stage view"')).toBeLessThan(
+			html.indexOf('Loading the topographic map')
+		);
+	});
+});

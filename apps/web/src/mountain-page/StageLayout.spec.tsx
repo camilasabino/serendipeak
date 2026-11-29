@@ -55,7 +55,9 @@ describe.each([
 		expect(textsOf(html, 'button')).toEqual([
 			'Copy link',
 			'View photo fullscreen',
-			'Explore another'
+			'Explore another',
+			'3D',
+			'Topo'
 		]);
 		expect(html).not.toMatch(/role="alert"|cesium/i);
 	});
@@ -100,5 +102,22 @@ describe('StageLayout with nearby mountains', () => {
 
 		expect(html.match(/href="\/mountains\/cerro-el-plata"/g)).toHaveLength(1);
 		expect(html).not.toContain(NEARBY_INDICATORS_LABEL);
+	});
+});
+
+describe.each([
+	['a permalink', { kind: 'mountain', mountain } as const],
+	['the daily page', { kind: 'daily', daily } as const]
+])('StageLayout view switch on %s', (_name, model) => {
+	const html = render(model);
+
+	it('opens in 3D, with the topographic map one press away', () => {
+		expect(html).toMatch(/aria-pressed="true"[^>]*aria-label="3D terrain"/);
+		expect(html).toMatch(/aria-pressed="false"[^>]*aria-label="Topo map"/);
+	});
+
+	it('builds no map with the page: the renderer loads only when the map is chosen', () => {
+		expect(html).not.toMatch(/maplibre|maptoolkit|Loading the topographic map/i);
+		expect(html).not.toMatch(/inert|data-hidden/);
 	});
 });

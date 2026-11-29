@@ -683,3 +683,77 @@ describe('StageControls mountain orbit', () => {
 		expect(render(store.getSnapshot(), UNSUPPORTED, undefined, toggle)).toBe('');
 	});
 });
+
+describe('navigation guide on the topographic map', () => {
+	const TOPO: NavigationHelpContext = {
+		kind: 'topo',
+		markersHidden: false,
+		nearby: true,
+		fullscreen: true
+	};
+	const actions = (rows: readonly { action: string }[]) => rows.map((row) => row.action);
+	const descriptions = (context: NavigationHelpContext) =>
+		Object.values(navigationGuide(context)).flatMap(({ rows, note }) => [
+			...rows.map((row) => `${row.action} ${row.description}`),
+			note ?? ''
+		]);
+
+	it('explains panning and zooming a flat map, with no globe gestures', () => {
+		const guide = navigationGuide(TOPO);
+
+		expect(actions(guide.mouse.rows)).toEqual(['Move', 'Zoom', 'Open']);
+		expect(guide.mouse.rows[0]!.description).toBe('Drag the map');
+		expect(actions(guide.touch.rows)).toEqual(['Move', 'Zoom', 'Open']);
+		expect(guide.touch.rows[0]).toMatchObject({
+			icon: 'drag-two',
+			description: 'Drag with two fingers'
+		});
+		expect(descriptions(TOPO).join('\n')).not.toMatch(
+			/\b(tilt|rotate|turn|twist|orbit|globe|pitch)\b/i
+		);
+	});
+
+	it('lists the map controls, the keyboard and Return to the summit', () => {
+		const { controls } = navigationGuide(TOPO);
+
+		expect(actions(controls.rows)).toEqual([
+			'+ and −',
+			'Return to the summit',
+			'Markers',
+			'Fullscreen',
+			'Keyboard'
+		]);
+		expect(controls.rows.at(-1)).toMatchObject({ icon: 'keys' });
+		expect(controls.rows.at(-1)!.description).toMatch(/Arrow keys move, \+ and − zoom/);
+	});
+
+	it('describes the markers switch by the summit and nearby markers it takes away', () => {
+		const markers = (markersHidden: boolean) =>
+			navigationGuide({ ...TOPO, markersHidden }).controls.rows.find(
+				(row) => row.action === 'Markers'
+			);
+
+		expect(markers(false)!.description).toBe('Hide the summit and nearby markers');
+		expect(markers(true)!.description).toBe('Show the summit and nearby markers');
+		expect(navigationGuide({ ...TOPO, markersHidden: true }).controls.note).toBe(
+			'Markers are hidden. The map keeps its own names and trails.'
+		);
+	});
+
+	it('offers opening a neighbour only while one is marked', () => {
+		for (const context of [
+			{ ...TOPO, nearby: false },
+			{ ...TOPO, markersHidden: true }
+		]) {
+			const guide = navigationGuide(context);
+			expect(actions(guide.mouse.rows)).not.toContain('Open');
+			expect(actions(guide.touch.rows)).not.toContain('Open');
+		}
+	});
+
+	it('drops fullscreen where the browser cannot provide it', () => {
+		expect(actions(navigationGuide({ ...TOPO, fullscreen: false }).controls.rows)).not.toContain(
+			'Fullscreen'
+		);
+	});
+});

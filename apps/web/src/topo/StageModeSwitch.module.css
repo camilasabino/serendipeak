@@ -1,0 +1,80 @@
+/* Top centre, between the zoom column and the toolbar, on the chip the stage's controls wear so it
+   reads over snow and forest alike. One capsule, two full-height 44 px segments. */
+.group {
+	position: absolute;
+	z-index: 2;
+	top: 0.6rem;
+	left: 50%;
+	display: inline-flex;
+	box-sizing: border-box;
+	height: 2.75rem;
+	padding: 3px;
+	border: 1px solid var(--sp-chip-rule);
+	border-radius: 999px;
+	background: var(--sp-chip);
+	box-shadow: 0 2px 8px -2px rgb(0 0 0 / 50%);
+	transform: translateX(-50%);
+	pointer-events: auto;
+}
+
+.option {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	min-width: 2.75rem;
+	padding: 0 0.75rem;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--sp-chip-text);
+	font-family: var(--sp-face-ui);
+	font-size: 0.8125rem;
+	font-stretch: var(--sp-stretch-nav);
+	font-weight: 500;
+	letter-spacing: 0.04em;
+	line-height: 1;
+	cursor: pointer;
+	transition:
+		background-color var(--sp-duration-short) var(--sp-ease-out),
+		color var(--sp-duration-short) var(--sp-ease-out);
+}
+
+/* The segment is shorter than the capsule by its padding; this restores the full 44 px hit area. */
+.option::after {
+	content: '';
+	position: absolute;
+	inset: -3px 0;
+}
+
+.option:hover:not([aria-pressed='true']) {
+	background: var(--sp-state-hover);
+}
+
+/* Opaque basalt under copper, as on the stage buttons: copper only holds its contrast on a surface
+   that does not let the terrain through. */
+.option[aria-pressed='true'] {
+	background: var(--sp-surface-base);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sp-copper) 55%, transparent);
+	color: var(--sp-copper-light);
+	cursor: default;
+}
+
+.option:focus-visible {
+	outline: 2px solid var(--sp-snow);
+	outline-offset: 2px;
+	box-shadow: 0 0 0 5px var(--sp-surface-base);
+}
+
+/* The help panel opens across the top of a narrow stage, from either view, and the switch is drawn
+   above both views; it steps aside while the panel is open rather than cut through it. */
+:global([data-stage]:has([data-navigation-help]:not([hidden]))) .group {
+	visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.option {
+		transition: none;
+	}
+}

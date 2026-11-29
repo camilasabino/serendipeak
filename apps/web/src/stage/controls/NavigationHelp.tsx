@@ -148,6 +148,7 @@ export function NavigationHelp({
 				tabIndex={-1}
 				hidden={!open}
 				className={styles.panel}
+				data-navigation-help=""
 			>
 				<div className={styles.header}>
 					<h2 id={titleId} className={styles.title}>

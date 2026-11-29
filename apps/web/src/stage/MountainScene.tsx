@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
+import { useImperativeHandle, type ReactNode, type Ref } from 'react';
 import { readCesiumConfig } from '../config/readPublicConfig';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import { cesiumSceneFactory } from './cesiumSceneFactory';
@@ -16,7 +16,7 @@ import type { PresentationObserver } from './SceneSession';
 import type { SceneStore } from './SceneStore';
 import { SceneStatus } from './SceneStatus';
 import { useStage } from './useStage';
-import { useStageFullscreen } from './useStageFullscreen';
+import type { StageFullscreen } from './useStageFullscreen';
 
 // Next inlines NEXT_PUBLIC_* only for literal reads, so each variable is named here.
 const CESIUM_CONFIG = readCesiumConfig({
@@ -47,6 +47,8 @@ interface MountainSceneProps {
 	summitMarkerVisible?: boolean;
 	/** The reader's switch for every marker on the globe, drawn or not: it stays while they are away. */
 	markerToggle?: MarkerToggle;
+	/** The whole stage's fullscreen, owned by the page so the map laid over the globe shares it. */
+	fullscreen: StageFullscreen;
 	/** Offers the reader an orbit around the presented mountain; never shown on the atlas. */
 	mountainOrbit?: boolean;
 	/** Summits near the presented mountain, followed relative to the camera; none off a mountain. */
@@ -69,6 +71,7 @@ export default function MountainScene({
 	markers,
 	summitMarkerVisible = true,
 	markerToggle,
+	fullscreen,
 	mountainOrbit = false,
 	nearbySummits,
 	onSightings,
@@ -109,18 +112,10 @@ export default function MountainScene({
 		resetView,
 		highlightMarker
 	]);
-	const stageRef = useRef<HTMLDivElement>(null);
-	const fullscreen = useStageFullscreen(stageRef);
 	const { state } = snapshot;
 
 	return (
-		<div
-			ref={stageRef}
-			className={styles.scene}
-			// The page's stage anchor lies outside the fullscreen element and cannot hold focus there,
-			// so a surface closing inside fullscreen hands focus to this element instead.
-			tabIndex={fullscreen.active ? -1 : undefined}
-		>
+		<div className={styles.scene}>
 			<div ref={viewportRef} className={styles.viewport} />
 			<StageControls
 				snapshot={snapshot}

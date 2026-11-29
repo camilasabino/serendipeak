@@ -1,0 +1,94 @@
+.map {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	container-type: inline-size;
+	background: var(--sp-surface-base);
+}
+
+/* `.map` outranks MapLibre's `.maplibregl-map { position: relative }`, which can load after this
+   stylesheet and would leave the container without a height. */
+.map .canvas {
+	position: absolute;
+	inset: 0;
+}
+
+.map .canvas :global(.maplibregl-canvas:focus-visible) {
+	outline: 2px solid var(--sp-focus);
+	outline-offset: -4px;
+}
+
+.loading {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--sp-space-5);
+	background: var(--sp-surface-base);
+	color: var(--sp-text-muted);
+	font-family: var(--sp-face-ui);
+	font-size: var(--sp-text-ui);
+	text-align: center;
+}
+
+.loading p {
+	margin: 0;
+}
+
+.failure {
+	z-index: 3;
+	background: var(--sp-surface-base);
+	pointer-events: auto;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0 var(--sp-space-3);
+}
+
+/* The way back is the quieter action, so Try again keeps the copper. */
+.exit {
+	border: 1px solid var(--sp-divider-control);
+	background: transparent;
+	color: var(--sp-text);
+}
+
+.exit:hover {
+	border-color: var(--sp-state-accent);
+	background: var(--sp-surface-raised);
+}
+
+/* The provider's credit: its logo and its copyright line, expanded at every width and never under
+   a control. The line keeps clear of the logo on a narrow stage by wrapping instead of collapsing.
+   Only colour, surface and wrapping change; every link stays as the provider writes it. */
+.map .canvas :global(.maplibregl-ctrl-bottom-right) {
+	max-width: calc(100% - 7.5rem);
+}
+
+.map .canvas :global(.maplibregl-ctrl-attrib) {
+	border-radius: 6px 0 0;
+	background: var(--sp-chip);
+	color: var(--sp-chip-text);
+	font-family: var(--sp-face-ui);
+	font-size: 0.75rem;
+	line-height: 1.4;
+}
+
+.map .canvas :global(.maplibregl-ctrl-attrib a) {
+	color: var(--sp-chip-text);
+}
+
+.map .canvas :global(.maplibregl-ctrl-attrib a:focus-visible) {
+	outline: 2px solid var(--sp-focus-ring);
+	outline-offset: 1px;
+}
+
+.map .canvas :global(.maplibregl-cooperative-gesture-screen) {
+	background: color-mix(in srgb, var(--sp-basalt) 72%, transparent);
+	color: var(--sp-snow);
+	font-family: var(--sp-face-ui);
+	font-size: 1rem;
+}

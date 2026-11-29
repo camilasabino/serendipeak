@@ -74,10 +74,14 @@ test.describe('@webgl @lifecycle stage boot', () => {
 		const offset = Math.abs(heading - ACONCAGUA.camera.headingDegrees);
 		expect(Math.min(offset, 360 - offset)).toBeLessThan(5);
 		await expect(page.locator('[data-stage]').getByRole('button')).toHaveText([
+			'3D',
+			'Topo',
 			'Zoom in',
 			'Zoom out',
 			'How to navigate',
 			'Reset view',
+			'Start mountain orbit',
+			'Hide mountain markers',
 			'Enter fullscreen'
 		]);
 	});

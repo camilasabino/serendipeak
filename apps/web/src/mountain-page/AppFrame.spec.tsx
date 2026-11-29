@@ -31,6 +31,8 @@ function accessibleNameOf({ attributes, text }: Anchor): string {
 
 // Search, the menu button the narrow header shows, and the two unit buttons.
 const HEADER_BUTTONS = ['Search mountains', 'Menu', 'm', 'ft'];
+// The stage's switch between the 3D terrain and the topographic map, on every mountain page.
+const STAGE_VIEW_BUTTONS = ['3D', 'Topo'];
 
 const permalink: PageModel = { kind: 'mountain', mountain };
 const dailyModel: PageModel = { kind: 'daily', daily };
@@ -89,7 +91,7 @@ describe('AppFrame header', () => {
 		const header = html.match(/<header[\s\S]*<\/header>/)?.[0] ?? '';
 
 		expect(textsOf(header, 'button')).toEqual(HEADER_BUTTONS);
-		expect(textsOf(html, 'button')).toEqual(HEADER_BUTTONS);
+		expect(textsOf(html, 'button')).toEqual([...HEADER_BUTTONS, ...STAGE_VIEW_BUTTONS]);
 		expect(html).not.toContain('Explore');
 	});
 
@@ -110,7 +112,7 @@ describe('AppFrame header', () => {
 	it('keeps Explore out of the header on the daily page', () => {
 		const html = render({ model: dailyModel });
 
-		expect(textsOf(html, 'button')).toEqual(HEADER_BUTTONS);
+		expect(textsOf(html, 'button')).toEqual([...HEADER_BUTTONS, ...STAGE_VIEW_BUTTONS]);
 		expect(html).not.toContain('Explore');
 	});
 
@@ -229,5 +231,20 @@ describe('AppFrame footer', () => {
 
 	it('names the icon-only GitHub link', () => {
 		expect(html).toContain('aria-label="GitHub"');
+	});
+});
+
+describe('AppFrame stage views', () => {
+	it.each([
+		['a permalink', { model: permalink }],
+		['the daily page', { model: dailyModel }]
+	])('offers the topographic map on %s', (_name, pageProps) => {
+		expect(render(pageProps)).toContain('aria-label="Stage view"');
+	});
+
+	it('never offers it on the atlas, whose stage presents no mountain', () => {
+		const html = render({ model: { kind: 'atlas', mountains: [] } }, '/atlas');
+
+		expect(html).not.toMatch(/Stage view|Topo map/);
 	});
 });

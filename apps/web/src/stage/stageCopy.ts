@@ -57,7 +57,8 @@ export type GuideIcon =
 	| 'rotation'
 	| 'markers'
 	| 'orbit'
-	| 'fullscreen';
+	| 'fullscreen'
+	| 'keys';
 
 export interface GuideRow {
 	icon: GuideIcon;
@@ -73,13 +74,15 @@ export interface GuideContent {
 
 /**
  * What the guide may describe: the atlas explains its rotation and overview, a mountain its orbit
- * and starting view, and neither mentions the other's controls. The buttons listed are those the
- * stage shows now. Both explain the markers switch, each in its own words, wherever the stage
- * offers one: `markersHidden` is absent where it does not.
+ * and starting view, the topographic map its flat, north-up gestures, and none mentions another's
+ * controls. The buttons listed are those the stage shows now. Each explains the markers switch in
+ * its own words wherever the stage offers one: `markersHidden` is absent where it does not. On the
+ * map, `nearby` says whether any neighbouring summit is marked there to be opened.
  */
 export type NavigationHelpContext =
 	| { kind: 'atlas'; markersHidden?: boolean; rotation: boolean; fullscreen: boolean }
-	| { kind: 'mountain'; markersHidden?: boolean; orbit: boolean; fullscreen: boolean };
+	| { kind: 'mountain'; markersHidden?: boolean; orbit: boolean; fullscreen: boolean }
+	| { kind: 'topo'; markersHidden?: boolean; nearby: boolean; fullscreen: boolean };
 
 const FULLSCREEN_ROW: GuideRow = {
 	icon: 'fullscreen',
@@ -89,9 +92,34 @@ const FULLSCREEN_ROW: GuideRow = {
 
 const ZOOM_ROW: GuideRow = { icon: 'zoom', action: '+ and −', description: 'Zoom one step' };
 
+// The map's own bindings: MapLibre's pan and zoom, with rotation and tilt switched off. Where the
+// map sits in a page that scrolls, one finger scrolls the page, so two fingers always move the map.
+function topoGestureRows(tab: 'mouse' | 'touch', openable: boolean): readonly GuideRow[] {
+	if (tab === 'mouse') {
+		return [
+			{ icon: 'move', action: 'Move', description: 'Drag the map' },
+			{ icon: 'scroll', action: 'Zoom', description: 'Scroll, or double-click' },
+			...(openable
+				? [{ icon: 'open' as const, action: 'Open', description: 'Click a nearby summit' }]
+				: [])
+		];
+	}
+
+	return [
+		{ icon: 'drag-two', action: 'Move', description: 'Drag with two fingers' },
+		{ icon: 'pinch', action: 'Zoom', description: 'Pinch, or double-tap' },
+		...(openable
+			? [{ icon: 'open' as const, action: 'Open', description: 'Tap a nearby summit' }]
+			: [])
+	];
+}
+
 // Each gesture is a camera binding this stage actually has: Cesium's defaults, plus a trackpad
 // pinch, which browsers report as Ctrl and the wheel.
 function gestureRows(tab: 'mouse' | 'touch', context: NavigationHelpContext): readonly GuideRow[] {
+	if (context.kind === 'topo') {
+		return topoGestureRows(tab, context.nearby && context.markersHidden !== true);
+	}
 	const openable = context.kind === 'atlas' && context.markersHidden !== true;
 	if (tab === 'mouse') {
 		return [
@@ -116,6 +144,30 @@ function gestureRows(tab: 'mouse' | 'touch', context: NavigationHelpContext): re
 }
 
 function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
+	if (context.kind === 'topo') {
+		return [
+			ZOOM_ROW,
+			{ icon: 'reset', action: 'Return to the summit', description: 'Back to the starting view' },
+			...(context.markersHidden === undefined
+				? []
+				: [
+						{
+							icon: 'markers' as const,
+							action: 'Markers',
+							description: context.markersHidden
+								? 'Show the summit and nearby markers'
+								: 'Hide the summit and nearby markers'
+						}
+					]),
+			...(context.fullscreen ? [FULLSCREEN_ROW] : []),
+			{
+				icon: 'keys',
+				action: 'Keyboard',
+				description: 'Arrow keys move, + and − zoom, once the map has focus'
+			}
+		];
+	}
+
 	if (context.kind === 'mountain') {
 		return [
 			ZOOM_ROW,
@@ -172,6 +224,23 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 }
 
 export function navigationGuide(context: NavigationHelpContext): Record<GuideTab, GuideContent> {
+	if (context.kind === 'topo') {
+		return {
+			mouse: { rows: gestureRows('mouse', context) },
+			touch: {
+				rows: gestureRows('touch', context),
+				note: 'In fullscreen, or on a wider screen, one finger moves the map too.'
+			},
+			controls: {
+				rows: controlRows(context),
+				note:
+					context.markersHidden === true
+						? 'Markers are hidden. The map keeps its own names and trails.'
+						: undefined
+			}
+		};
+	}
+
 	const gestureNote =
 		context.kind === 'atlas' && context.markersHidden !== true
 			? 'Where points overlap, a short list opens.'

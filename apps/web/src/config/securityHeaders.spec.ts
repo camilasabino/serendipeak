@@ -53,6 +53,22 @@ describe('report-only policy', () => {
 		expect(policy).toContain("connect-src 'self' https://api.example.dev https://api.cesium.com");
 	});
 
+	it('allows the topographic map hosts by exact origin, with no wildcard', () => {
+		const connect =
+			policy.split('; ').find((directive) => directive.startsWith('connect-src')) ?? '';
+
+		for (const origin of [
+			'https://styles.maptoolkit.org',
+			'https://tiles.maptoolkit.org',
+			'https://icons.maptoolkit.org',
+			'https://fonts.maptoolkit.org',
+			'https://tiles.mapterhorn.com'
+		]) {
+			expect(connect.split(' ')).toContain(origin);
+		}
+		expect(connect).not.toMatch(/maptoolkit\.org\/|\*\.maptoolkit|\*\.mapterhorn/);
+	});
+
 	it('survives a missing or malformed API origin', () => {
 		expect(reportOnlyPolicy(undefined)).toContain("connect-src 'self' https://api.cesium.com");
 		expect(reportOnlyPolicy('nonsense')).toContain("connect-src 'self' https://api.cesium.com");

@@ -76,7 +76,13 @@ const GLYPHS: Record<GuideIconName, ReactNode> = {
 			<path d="M4.2 11 6.5 12.2 5 14.3" />
 		</>
 	),
-	fullscreen: <path d="M3.5 9V3.5H9M20.5 9V3.5H15M3.5 15v5.5H9M20.5 15v5.5H15" />
+	fullscreen: <path d="M3.5 9V3.5H9M20.5 9V3.5H15M3.5 15v5.5H9M20.5 15v5.5H15" />,
+	keys: (
+		<>
+			<rect x="2.5" y="6" width="19" height="12" rx="2" />
+			<path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7.5 14h9" />
+		</>
+	)
 };
 
 export function GuideIcon({ name, className }: { name: GuideIconName; className?: string }) {

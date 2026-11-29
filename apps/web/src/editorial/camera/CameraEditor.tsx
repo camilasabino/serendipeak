@@ -7,6 +7,7 @@ import { SceneStore } from '../../stage/SceneStore';
 import { StageBoundary } from '../../stage/StageBoundary';
 import { STAGE_FILL_MIN_ASPECT, STAGE_REFERENCE_ASPECT } from '../../stage/globe/terrainCamera';
 import { useTransitionCoordinator } from '../../stage/TransitionCoordinatorContext';
+import { useStageFullscreen } from '../../stage/useStageFullscreen';
 import styles from './CameraEditor.module.css';
 import { CameraPanel, type PanelState } from './CameraPanel';
 import { mountainStudioUrl, saveDestination } from './handoff';
@@ -24,6 +25,8 @@ export function CameraEditor({ request, studioBaseUrl }: CameraEditorProps) {
 	const [store] = useState(() => new SceneStore());
 	const coordinator = useTransitionCoordinator();
 	const controller = useRef<StageController>(null);
+	const stageRef = useRef<HTMLDivElement>(null);
+	const fullscreen = useStageFullscreen(stageRef);
 	const { state, settled } = useSyncExternalStore(
 		store.subscribe,
 		store.getSnapshot,
@@ -68,13 +71,19 @@ export function CameraEditor({ request, studioBaseUrl }: CameraEditorProps) {
 			}
 		>
 			<div className={styles.workspace}>
-				<StageShell store={store} label={revealLabel(false)} className={styles.frame}>
+				<StageShell
+					ref={stageRef}
+					store={store}
+					label={revealLabel(false)}
+					className={styles.frame}
+				>
 					<StageBoundary store={store}>
 						<LazyMountainScene
 							store={store}
 							target={target}
 							observer={coordinator}
 							controllerRef={controller}
+							fullscreen={fullscreen}
 						/>
 					</StageBoundary>
 				</StageShell>

@@ -41,4 +41,34 @@ describe('StageShell', () => {
 
 		expect(html).toMatch(/<div[^>]*tabindex="-1"[^>]*data-stage=""/);
 	});
+
+	it('lays the overlay first, outside the 3D stage it does not depend on', () => {
+		const html = renderToStaticMarkup(
+			<StageShell store={new SceneStore()} label="Revealing..." overlay={<p>switch</p>}>
+				<p>scene</p>
+			</StageShell>
+		);
+
+		expect(html.indexOf('switch')).toBeLessThan(html.indexOf('scene'));
+		expect(html.indexOf('switch')).toBeLessThan(html.indexOf('role="status"'));
+	});
+
+	it('keeps the hidden 3D stage mounted, but unseen, unreachable and silent', () => {
+		const html = renderToStaticMarkup(
+			<StageShell store={new SceneStore()} label="Revealing..." overlay={<p>map</p>} terrainHidden>
+				<p>scene</p>
+			</StageShell>
+		);
+
+		expect(html).toContain('<p>scene</p>');
+		expect(html).toMatch(
+			/<div[^>]*inert=""[^>]*aria-hidden="true"[^>]*data-hidden=""[^>]*><p>scene/
+		);
+	});
+
+	it('shows the 3D stage untouched unless told otherwise', () => {
+		const html = render(new SceneStore());
+
+		expect(html).toMatch(/<div class="[^"]*terrain[^"]*"><p>scene/);
+	});
 });

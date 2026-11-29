@@ -1,0 +1,198 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { NearbyMountain } from '../nearby/findNearbyMountains';
+import { FullscreenControl } from '../stage/controls/FullscreenControl';
+import { MarkerVisibilityControl } from '../stage/controls/MarkerVisibilityControl';
+import { NavigationHelp } from '../stage/controls/NavigationHelp';
+import buttonStyles from '../stage/controls/StageButton.module.css';
+import type { MarkerToggle } from '../stage/controls/StageControls';
+import controlStyles from '../stage/controls/StageControls.module.css';
+import { Tooltip, TooltipSuppressionProvider } from '../stage/controls/Tooltip';
+import type { NavigationHelpContext } from '../stage/stageCopy';
+import type { StageFullscreen } from '../stage/useStageFullscreen';
+import type { CreateTopoMapScene, TopoSummit } from './TopoMapScene';
+import { TopoFailure } from './TopoFailure';
+import styles from './TopoMap.module.css';
+import { TopoMapSession, type TopoMapStatus } from './TopoMapSession';
+import { TopoNearbyMarkers, type TopoMapView } from './TopoNearbyMarkers';
+import {
+	TOPO_LOADING_MESSAGE,
+	TOPO_RESET_LABEL,
+	TOPO_ZOOM_GROUP_LABEL,
+	TOPO_ZOOM_IN_LABEL,
+	TOPO_ZOOM_OUT_LABEL,
+	topoRegionLabel
+} from './topoCopy';
+
+export interface TopoMapProps {
+	summit: TopoSummit;
+	/** The presented mountain's neighbours, marked where the map shows them. */
+	nearby: readonly NearbyMountain[];
+	/** The stage's one switch for its markers, shared with the 3D stage. */
+	markerToggle: MarkerToggle;
+	/** The stage's one fullscreen, shared with the 3D stage. */
+	fullscreen: StageFullscreen;
+	/** Leaves the map for the 3D stage. */
+	onExit: () => void;
+}
+
+interface TopoMapViewProps extends TopoMapProps {
+	createScene: CreateTopoMapScene;
+}
+
+/**
+ * The topographic map of the presented summit, inside the stage. Each attempt is one session over
+ * the same container: Try again after a failure starts a new one, and unmounting disposes of it.
+ * Its controls are the 3D stage's, in the same places, less what only a globe has.
+ */
+export function TopoMap({
+	summit,
+	nearby,
+	markerToggle,
+	fullscreen,
+	onExit,
+	createScene
+}: TopoMapViewProps) {
+	const containerRef = useRef<HTMLDivElement>(null);
+	const sessionRef = useRef<TopoMapSession | undefined>(undefined);
+	const summitRef = useRef(summit);
+	const markersShown = markerToggle.shown;
+	const markersShownRef = useRef(markersShown);
+	const [status, setStatus] = useState<TopoMapStatus>('loading');
+	const [attempt, setAttempt] = useState(0);
+	const [helpOpen, setHelpOpen] = useState(false);
+	// Marks over the map mount only once it is ready, and a new attempt unmounts them first, so the
+	// session they reach through this is always the one that drew the map they are laid over.
+	const [view] = useState<TopoMapView>(() => ({
+		project: (latitude, longitude) => sessionRef.current?.project(latitude, longitude),
+		occupied: () => sessionRef.current?.occupied() ?? [],
+		subscribeView: (listener) => sessionRef.current?.subscribeView(listener) ?? (() => undefined)
+	}));
+	const offersNearby = nearby.length > 0;
+	const helpContext = useMemo<NavigationHelpContext>(
+		() => ({
+			kind: 'topo',
+			markersHidden: !markersShown,
+			nearby: offersNearby,
+			fullscreen: fullscreen.supported
+		}),
+		[markersShown, offersNearby, fullscreen.supported]
+	);
+
+	useEffect(() => {
+		summitRef.current = summit;
+		sessionRef.current?.setSummit(summit);
+	}, [summit]);
+
+	useEffect(() => {
+		markersShownRef.current = markersShown;
+		sessionRef.current?.setSummitShown(markersShown);
+	}, [markersShown]);
+
+	useEffect(() => {
+		const container = containerRef.current;
+		if (!container) {
+			return;
+		}
+		const session = new TopoMapSession({
+			container,
+			summit: summitRef.current,
+			createScene,
+			onStatus: setStatus
+		});
+		session.setSummitShown(markersShownRef.current);
+		sessionRef.current = session;
+
+		return () => {
+			session.dispose();
+			sessionRef.current = undefined;
+		};
+	}, [createScene, attempt]);
+
+	const retry = () => {
+		setStatus('loading');
+		setAttempt((count) => count + 1);
+	};
+	const ready = status === 'ready';
+
+	return (
+		<div className={styles.map} role="region" aria-label={topoRegionLabel(summit.name)}>
+			<div key={attempt} ref={containerRef} className={styles.canvas} />
+			{ready && (
+				<>
+					{markersShown && offersNearby && <TopoNearbyMarkers mountains={nearby} view={view} />}
+					<TooltipSuppressionProvider value={helpOpen}>
+						<div className={controlStyles.navigation}>
+							<div
+								role="group"
+								aria-label={TOPO_ZOOM_GROUP_LABEL}
+								className={buttonStyles.group}
+								data-stage-obstacle=""
+							>
+								<MapButton
+									label={TOPO_ZOOM_IN_LABEL}
+									side="end"
+									onPress={() => sessionRef.current?.zoom('in')}
+								>
+									<path d="M12 5v14M5 12h14" />
+								</MapButton>
+								<MapButton
+									label={TOPO_ZOOM_OUT_LABEL}
+									side="end"
+									onPress={() => sessionRef.current?.zoom('out')}
+								>
+									<path d="M5 12h14" />
+								</MapButton>
+							</div>
+							<NavigationHelp context={helpContext} onOpenChange={setHelpOpen} />
+						</div>
+						<div className={controlStyles.toolbar} data-stage-obstacle="">
+							<MapButton
+								label={TOPO_RESET_LABEL}
+								side="start"
+								onPress={() => sessionRef.current?.returnToSummit()}
+							>
+								<circle cx="12" cy="12" r="5" />
+								<path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" />
+							</MapButton>
+							<MarkerVisibilityControl
+								shown={markerToggle.shown}
+								onToggle={markerToggle.onToggle}
+							/>
+							{fullscreen.supported && (
+								<FullscreenControl active={fullscreen.active} onToggle={fullscreen.toggle} />
+							)}
+						</div>
+					</TooltipSuppressionProvider>
+				</>
+			)}
+			{status === 'failed' ? (
+				<TopoFailure onRetry={retry} onExit={onExit} />
+			) : (
+				// Kept mounted until a failure: a live region inserted already filled is not reliably read.
+				<div role="status" className={status === 'loading' ? styles.loading : undefined}>
+					{status === 'loading' && <p>{TOPO_LOADING_MESSAGE}</p>}
+				</div>
+			)}
+		</div>
+	);
+}
+
+interface MapButtonProps {
+	label: string;
+	side: 'start' | 'end';
+	onPress: () => void;
+	children: ReactNode;
+}
+
+function MapButton({ label, side, onPress, children }: MapButtonProps) {
+	return (
+		<Tooltip text={label} side={side}>
+			<button type="button" className={buttonStyles.button} onClick={onPress}>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					{children}
+				</svg>
+				<span className={buttonStyles.spoken}>{label}</span>
+			</button>
+		</Tooltip>
+	);
+}

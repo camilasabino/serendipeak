@@ -16,6 +16,12 @@ export const NEARBY_INDICATORS_LABEL = 'Nearby mountains on the stage';
 /** Stage elements a mark must keep clear of carry this attribute. */
 const OBSTACLE_SELECTOR = '[data-stage-obstacle]';
 
+// The whole stage, which also holds controls laid over the scene, such as the mode switch, and is
+// also what fills the screen in fullscreen.
+function obstacleScope(layer: HTMLElement): ParentNode {
+	return layer.closest('[data-stage]') ?? layer.parentElement ?? layer;
+}
+
 interface NearbyIndicatorsProps {
 	mountains: readonly NearbyMountain[];
 	sightings: SightingFeed;
@@ -154,7 +160,7 @@ function domSurface(layer: HTMLElement): IndicatorSurface & { parts: HTMLElement
 		obstacles() {
 			const origin = layer.getBoundingClientRect();
 			const boxes: ScreenBox[] = [];
-			for (const element of layer.parentElement?.querySelectorAll(OBSTACLE_SELECTOR) ?? []) {
+			for (const element of obstacleScope(layer).querySelectorAll(OBSTACLE_SELECTOR)) {
 				const rect = element.getBoundingClientRect();
 				if (rect.width > 0 && rect.height > 0) {
 					boxes.push({

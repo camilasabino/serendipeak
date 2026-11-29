@@ -14,9 +14,12 @@ import type { StageController } from '../stage/MountainScene';
 import { SceneStore } from '../stage/SceneStore';
 import { StageBoundary } from '../stage/StageBoundary';
 import { useTransitionCoordinator } from '../stage/TransitionCoordinatorContext';
+import { useStageFullscreen } from '../stage/useStageFullscreen';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import { NearbyIndicators, sightedSummitsOf } from '../nearby/NearbyIndicators';
 import { SightingFeed } from '../nearby/SightingFeed';
+import { useStageMode } from '../topo/stageMode';
+import { TopoStage } from '../topo/TopoStage';
 import { useOnUnitSystemChange } from '../units/UnitPreferenceContext';
 import { LazyMountainScene } from './LazyMountainScene';
 import { revealLabel } from './pageCopy';
@@ -55,6 +58,10 @@ export function StageLayout({ model, nearby = NO_NEARBY, children }: StageLayout
 	const [openContinents] = useState(() => new Set<string>());
 	const [atlasView] = useState(() => new AtlasViewStore());
 	const controller = useRef<StageController>(null);
+	// The whole stage fills the screen, the map and its switch with the globe, so a reader can change
+	// views without leaving fullscreen; both views' controls drive this one state.
+	const stageRef = useRef<HTMLDivElement>(null);
+	const fullscreen = useStageFullscreen(stageRef);
 	// Bound to whichever scene the stage hosts now; before the scene exists, or while it is being
 	// rebuilt, an emphasis is simply not drawn.
 	const [markerHighlight] = useState<MarkerHighlight>(() => ({
@@ -63,7 +70,10 @@ export function StageLayout({ model, nearby = NO_NEARBY, children }: StageLayout
 	// Elevation bands are native to a unit, so the reader's own switch clears them wherever they are.
 	useOnUnitSystemChange(() => atlasView.clearElevationForUnits());
 	const onAtlas = model.kind === 'atlas';
-	const target = onAtlas ? undefined : toSceneTarget(mountainOf(model));
+	const presented = onAtlas ? undefined : mountainOf(model);
+	const target = presented && toSceneTarget(presented);
+	// The map is the mountain's alternative view, never the atlas's.
+	const [stageMode, setStageMode] = useStageMode(presented !== undefined);
 	const mountains = onAtlas ? model.mountains : NO_MOUNTAINS;
 	const { matches, view } = useAtlasBrowse(atlasView, mountains);
 	// The scene reconciles the markers it holds with these, so a mountain the filters leave out is
@@ -105,9 +115,23 @@ export function StageLayout({ model, nearby = NO_NEARBY, children }: StageLayout
 					<main className={`${styles.layout} ${onAtlas ? styles.atlas : styles.mountain}`}>
 						{children}
 						<StageShell
+							ref={stageRef}
 							store={store}
 							label={onAtlas ? ATLAS_STAGE_LABEL : revealLabel(model.kind === 'daily')}
 							className={styles.stage}
+							terrainHidden={stageMode === 'topo'}
+							overlay={
+								presented && (
+									<TopoStage
+										mountain={presented}
+										nearby={nearby}
+										mode={stageMode}
+										onModeChange={setStageMode}
+										markerToggle={markerToggle}
+										fullscreen={fullscreen}
+									/>
+								)
+							}
 						>
 							<StageBoundary store={store}>
 								<LazyMountainScene
@@ -117,6 +141,7 @@ export function StageLayout({ model, nearby = NO_NEARBY, children }: StageLayout
 									markers={drawnMarkers}
 									summitMarkerVisible={!markersHidden}
 									markerToggle={markerToggle}
+									fullscreen={fullscreen}
 									mountainOrbit
 									nearbySummits={nearbySummits}
 									onSightings={sightings.publish}

@@ -1,0 +1,27 @@
+export const STAGE_MODE_GROUP_LABEL = 'Stage view';
+export const TERRAIN_MODE_TEXT = '3D';
+export const TERRAIN_MODE_LABEL = '3D terrain';
+export const TOPO_MODE_TEXT = 'Topo';
+export const TOPO_MODE_LABEL = 'Topo map';
+
+export function topoRegionLabel(mountainName: string): string {
+	return `Topographic map around ${mountainName}`;
+}
+
+export const TOPO_CANVAS_LABEL =
+	'Topographic map. Use the arrow keys to pan and plus or minus to zoom.';
+export const TOPO_LOADING_MESSAGE = 'Loading the topographic map...';
+export const TOPO_FAILURE_MESSAGE = 'The topographic map could not be loaded.';
+export const TOPO_FAILURE_HINT = 'The 3D terrain and the mountain details are still available.';
+export const TOPO_RETRY_LABEL = 'Try again';
+export const TOPO_EXIT_LABEL = 'Back to 3D terrain';
+export const TOPO_TWO_FINGER_HINT = 'Use two fingers to move the map';
+
+export const TOPO_ZOOM_GROUP_LABEL = 'Map zoom';
+export const TOPO_ZOOM_IN_LABEL = 'Zoom in on the map';
+export const TOPO_ZOOM_OUT_LABEL = 'Zoom out on the map';
+export const TOPO_RESET_LABEL = 'Return to the summit';
+
+export function summitMarkerLabel(mountainName: string, elevationText: string): string {
+	return `${mountainName} summit, ${elevationText}`;
+}

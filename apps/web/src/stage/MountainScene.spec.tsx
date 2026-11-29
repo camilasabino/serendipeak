@@ -5,6 +5,7 @@ import { SceneStore } from './SceneStore';
 import { TransitionCoordinator } from './TransitionCoordinator';
 import MountainScene from './MountainScene';
 import type { SceneTarget } from './globe/camera';
+import type { StageFullscreen } from './useStageFullscreen';
 
 const TARGET: SceneTarget = {
 	slug: 'aconcagua',
@@ -14,6 +15,8 @@ const TARGET: SceneTarget = {
 	elevationMeters: 6961
 };
 
+const NO_FULLSCREEN: StageFullscreen = { supported: false, active: false, toggle: () => {} };
+
 function render(state?: SceneState): string {
 	const store = new SceneStore();
 	if (state) {
@@ -21,7 +24,12 @@ function render(state?: SceneState): string {
 	}
 
 	return renderToStaticMarkup(
-		<MountainScene store={store} target={TARGET} observer={new TransitionCoordinator()} />
+		<MountainScene
+			store={store}
+			target={TARGET}
+			observer={new TransitionCoordinator()}
+			fullscreen={NO_FULLSCREEN}
+		/>
 	);
 }
 
@@ -60,6 +68,7 @@ describe('MountainScene markup', () => {
 					store={store}
 					target={TARGET}
 					observer={new TransitionCoordinator()}
+					fullscreen={NO_FULLSCREEN}
 					mountainOrbit={mountainOrbit}
 				/>
 			);
@@ -83,7 +92,12 @@ describe('MountainScene markup', () => {
 		store.setState({ status: 'ready' });
 		store.setOrientation({ viewHeadingDegrees: 10 });
 		const html = renderToStaticMarkup(
-			<MountainScene store={store} target={TARGET} observer={new TransitionCoordinator()} />
+			<MountainScene
+				store={store}
+				target={TARGET}
+				observer={new TransitionCoordinator()}
+				fullscreen={NO_FULLSCREEN}
+			/>
 		);
 
 		expect(html).toMatch(/<div[^>]*><div[^>]*><\/div>.*Reset view/s);
