@@ -3,8 +3,10 @@ import '@maptoolkit/maplibre-logo-control/style.css';
 import { Map as MapLibreMap, Marker, setWorkerUrl, type ErrorEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ScreenBox } from '../../stage/globe/atlasMarkers';
+import type { UnitSystem } from '../../units/unitSystem';
 import { MAP_ZOOM_MAX, MAP_ZOOM_MIN, summitZoom } from '../summitView';
 import { summitMarkerLabel, TOPO_CANVAS_LABEL, TOPO_TWO_FINGER_HINT } from '../topoCopy';
+import { scaleMaxWidthPx } from '../topoScale';
 import {
 	sameTopoPlace,
 	type CreateTopoMapScene,
@@ -14,6 +16,8 @@ import {
 	type TopoSummit,
 	type TopoZoomDirection
 } from '../TopoMapScene';
+import { NorthIndicator } from './NorthIndicator';
+import { ScaleControl } from './ScaleControl';
 import styles from './SummitMarker.module.css';
 
 // The Maptoolkit Community style. Its terms require the tile, glyph and sprite references to stay
@@ -32,8 +36,10 @@ const WORKER_URL = new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.met
 // In fullscreen there is no page to scroll, so one finger moves the map there too.
 const SCROLLING_PAGE_QUERY = '(pointer: coarse) and (max-width: 55.99rem)';
 
-// The corners MapLibre keeps the provider's logo and copyright line in.
-const CREDIT_CORNERS = '.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right';
+// The controls MapLibre stacks in the bottom corners: the provider's logo and copyright line, then
+// the scale and the north arrow above them.
+const CORNER_CONTROLS =
+	'.maplibregl-ctrl-bottom-left > .maplibregl-ctrl, .maplibregl-ctrl-bottom-right > .maplibregl-ctrl';
 
 const ZOOM_STEP = 1;
 
@@ -72,6 +78,7 @@ function labelSummit(marker: SummitElement, summit: TopoSummit): void {
 class MapLibreTopoScene implements TopoMapScene {
 	private readonly map: MapLibreMap;
 	private readonly marker: Marker;
+	private readonly scale: ScaleControl;
 	private readonly markerElement = summitElement();
 	private readonly scrollingPage: MediaQueryList;
 	private readonly events: TopoSceneEvents;
@@ -82,7 +89,12 @@ class MapLibreTopoScene implements TopoMapScene {
 	// container can still be unstyled when the map is built, and phones rotate.
 	private followingSummit = true;
 
-	constructor(container: HTMLElement, summit: TopoSummit, events: TopoSceneEvents) {
+	constructor(
+		container: HTMLElement,
+		summit: TopoSummit,
+		unitSystem: UnitSystem,
+		events: TopoSceneEvents
+	) {
 		this.summit = summit;
 		this.events = events;
 		this.scrollingPage = matchMedia(SCROLLING_PAGE_QUERY);
@@ -106,9 +118,15 @@ class MapLibreTopoScene implements TopoMapScene {
 				'CooperativeGesturesHandler.MobileHelpText': TOPO_TWO_FINGER_HINT
 			}
 		});
+		this.scale = new ScaleControl(unitSystem, scaleMaxWidthPx(container.clientWidth));
+		// Each corner stacks the control added last on top: the logo and the credit stay at the
+		// edge, and the scale and the north arrow sit above them.
+		this.map.addControl(new LogoControl(), 'bottom-left');
+		this.map.addControl(this.scale, 'bottom-left');
+		this.map.addControl(new NorthIndicator(), 'bottom-right');
+
 		this.map.touchZoomRotate.disableRotation();
 		this.map.keyboard.disableRotation();
-		this.map.addControl(new LogoControl(), 'bottom-left');
 
 		labelSummit(this.markerElement, summit);
 		this.marker = new Marker({ element: this.markerElement.root, anchor: 'center' })
@@ -151,6 +169,14 @@ class MapLibreTopoScene implements TopoMapScene {
 		this.events.onViewChange();
 	}
 
+	setUnitSystem(system: UnitSystem): void {
+		if (this.destroyed) {
+			return;
+		}
+		this.scale.setUnitSystem(system);
+		this.events.onViewChange();
+	}
+
 	project(latitude: number, longitude: number): MapPoint {
 		const { x, y } = this.map.project([longitude, latitude]);
 
@@ -163,8 +189,8 @@ class MapLibreTopoScene implements TopoMapScene {
 		}
 		const container = this.map.getContainer();
 		const origin = container.getBoundingClientRect();
-		const boxes = [...container.querySelectorAll(CREDIT_CORNERS)].map((corner) =>
-			relativeBox(corner.getBoundingClientRect(), origin)
+		const boxes = [...container.querySelectorAll(CORNER_CONTROLS)].map((control) =>
+			relativeBox(control.getBoundingClientRect(), origin, marginsOf(control))
 		);
 		if (this.summitShown) {
 			boxes.push(...this.summitBoxes());
@@ -244,6 +270,7 @@ class MapLibreTopoScene implements TopoMapScene {
 
 	private listen(events: TopoSceneEvents): void {
 		this.map.on('resize', () => {
+			this.scale.setMaxWidth(scaleMaxWidthPx(this.map.getContainer().clientWidth));
 			if (this.followingSummit) this.map.jumpTo(this.summitView());
 			events.onViewChange();
 		});
@@ -279,12 +306,31 @@ class MapLibreTopoScene implements TopoMapScene {
 	};
 }
 
-function relativeBox(rect: DOMRect, origin: DOMRect): ScreenBox {
+interface Margins {
+	left: number;
+	top: number;
+	right: number;
+	bottom: number;
+}
+
+// MapLibre spaces its corner controls with margins, and the scale's chip is drawn in its own.
+function marginsOf(control: Element): Margins {
+	const style = getComputedStyle(control);
+
 	return {
-		left: rect.left - origin.left,
-		top: rect.top - origin.top,
-		right: rect.right - origin.left,
-		bottom: rect.bottom - origin.top
+		left: Number.parseFloat(style.marginLeft) || 0,
+		top: Number.parseFloat(style.marginTop) || 0,
+		right: Number.parseFloat(style.marginRight) || 0,
+		bottom: Number.parseFloat(style.marginBottom) || 0
+	};
+}
+
+function relativeBox(rect: DOMRect, origin: DOMRect, margins: Margins): ScreenBox {
+	return {
+		left: rect.left - margins.left - origin.left,
+		top: rect.top - margins.top - origin.top,
+		right: rect.right + margins.right - origin.left,
+		bottom: rect.bottom + margins.bottom - origin.top
 	};
 }
 
@@ -295,11 +341,12 @@ function sizeOf(element: HTMLElement): { width: number; height: number } {
 export const createMapLibreTopoScene: CreateTopoMapScene = async ({
 	container,
 	summit,
+	unitSystem,
 	events,
 	signal
 }) => {
 	signal.throwIfAborted();
 	setWorkerUrl(WORKER_URL);
 
-	return new MapLibreTopoScene(container, summit, events);
+	return new MapLibreTopoScene(container, summit, unitSystem, events);
 };

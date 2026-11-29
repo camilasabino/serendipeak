@@ -1,4 +1,5 @@
 import type { ScreenBox } from '../stage/globe/atlasMarkers';
+import type { UnitSystem } from '../units/unitSystem';
 import {
 	sameTopoSummit,
 	type CreateTopoMapScene,
@@ -13,6 +14,7 @@ export type TopoMapStatus = 'loading' | 'ready' | 'failed';
 export interface TopoMapSessionOptions {
 	container: HTMLElement;
 	summit: TopoSummit;
+	unitSystem: UnitSystem;
 	createScene: CreateTopoMapScene;
 	onStatus: (status: TopoMapStatus) => void;
 }
@@ -35,10 +37,12 @@ export class TopoMapSession {
 	private scene: TopoMapScene | undefined;
 	private summit: TopoSummit;
 	private summitShown = true;
+	private unitSystem: UnitSystem;
 	private status: TopoMapStatus = 'loading';
 
-	constructor({ container, summit, createScene, onStatus }: TopoMapSessionOptions) {
+	constructor({ container, summit, unitSystem, createScene, onStatus }: TopoMapSessionOptions) {
 		this.summit = summit;
+		this.unitSystem = unitSystem;
 		this.onStatus = onStatus;
 		void this.start(container, createScene);
 	}
@@ -57,6 +61,14 @@ export class TopoMapSession {
 		}
 		this.summitShown = shown;
 		this.scene?.setSummitShown(shown);
+	}
+
+	setUnitSystem(system: UnitSystem): void {
+		if (this.unitSystem === system) {
+			return;
+		}
+		this.unitSystem = system;
+		this.scene?.setUnitSystem(system);
 	}
 
 	returnToSummit(): void {
@@ -90,11 +102,13 @@ export class TopoMapSession {
 
 	private async start(container: HTMLElement, createScene: CreateTopoMapScene): Promise<void> {
 		const requested = this.summit;
+		const requestedUnits = this.unitSystem;
 		let scene: TopoMapScene;
 		try {
 			scene = await createScene({
 				container,
 				summit: requested,
+				unitSystem: requestedUnits,
 				signal: this.abort.signal,
 				events: {
 					onReady: () => this.report('ready'),
@@ -114,6 +128,9 @@ export class TopoMapSession {
 		this.scene = scene;
 		if (!sameTopoSummit(requested, this.summit)) {
 			scene.setSummit(this.summit);
+		}
+		if (requestedUnits !== this.unitSystem) {
+			scene.setUnitSystem(this.unitSystem);
 		}
 		if (!this.summitShown) {
 			scene.setSummitShown(false);

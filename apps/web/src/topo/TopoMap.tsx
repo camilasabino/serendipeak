@@ -9,6 +9,7 @@ import controlStyles from '../stage/controls/StageControls.module.css';
 import { Tooltip, TooltipSuppressionProvider } from '../stage/controls/Tooltip';
 import type { NavigationHelpContext } from '../stage/stageCopy';
 import type { StageFullscreen } from '../stage/useStageFullscreen';
+import { useUnitSystem } from '../units/UnitPreferenceContext';
 import type { CreateTopoMapScene, TopoSummit } from './TopoMapScene';
 import { TopoFailure } from './TopoFailure';
 import styles from './TopoMap.module.css';
@@ -55,6 +56,8 @@ export function TopoMap({
 	const containerRef = useRef<HTMLDivElement>(null);
 	const sessionRef = useRef<TopoMapSession | undefined>(undefined);
 	const summitRef = useRef(summit);
+	const unitSystem = useUnitSystem();
+	const unitSystemRef = useRef(unitSystem);
 	const markersShown = markerToggle.shown;
 	const markersShownRef = useRef(markersShown);
 	const [status, setStatus] = useState<TopoMapStatus>('loading');
@@ -84,6 +87,11 @@ export function TopoMap({
 	}, [summit]);
 
 	useEffect(() => {
+		unitSystemRef.current = unitSystem;
+		sessionRef.current?.setUnitSystem(unitSystem);
+	}, [unitSystem]);
+
+	useEffect(() => {
 		markersShownRef.current = markersShown;
 		sessionRef.current?.setSummitShown(markersShown);
 	}, [markersShown]);
@@ -96,6 +104,7 @@ export function TopoMap({
 		const session = new TopoMapSession({
 			container,
 			summit: summitRef.current,
+			unitSystem: unitSystemRef.current,
 			createScene,
 			onStatus: setStatus
 		});

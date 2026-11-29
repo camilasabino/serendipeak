@@ -1,4 +1,5 @@
 import type { ScreenBox } from '../stage/globe/atlasMarkers';
+import type { UnitSystem } from '../units/unitSystem';
 
 /** The presented mountain as the map marks it. */
 export interface TopoSummit {
@@ -28,11 +29,13 @@ export interface TopoMapScene {
 	setSummit(summit: TopoSummit): void;
 	/** Draws or takes away the summit marker; the map, its own labels and its camera are untouched. */
 	setSummitShown(shown: boolean): void;
+	/** Rewords the scale in the reader's units at once; the map's camera stays where it is. */
+	setUnitSystem(system: UnitSystem): void;
 	/** Where a geographic position falls on the map as it is shown now. */
 	project(latitude: number, longitude: number): MapPoint;
 	/** What the summit marker and the provider's required credits cover now, in map pixels. */
 	occupied(): readonly ScreenBox[];
-	/** Puts the map back on the summit at the zoom it opened with for the current map size. */
+	/** Puts the map back on the summit, facing north, at the zoom it opened with for the map size. */
 	returnToSummit(): void;
 	zoom(direction: TopoZoomDirection): void;
 	/** Idempotent. After it returns the scene holds no renderer, listener or worker reference. */
@@ -51,6 +54,7 @@ export interface TopoSceneEvents {
 export interface TopoSceneRequest {
 	container: HTMLElement;
 	summit: TopoSummit;
+	unitSystem: UnitSystem;
 	events: TopoSceneEvents;
 	/** Aborted when the map is no longer wanted; a scene created after that is never handed back. */
 	signal: AbortSignal;

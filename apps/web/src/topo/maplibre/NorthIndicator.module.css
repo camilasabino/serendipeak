@@ -1,0 +1,25 @@
+/* Bottom right of the map, stacked above the provider's credit by MapLibre's own corner flow, so the
+   credit stays whole however far its line wraps. It lets every pointer event through. */
+:global(.maplibregl-ctrl-bottom-right) .north:global(.maplibregl-ctrl) {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.15rem;
+	margin: 0 0.75rem 0.4rem 0;
+	padding: 0.3rem 0.4rem;
+	border-radius: 0.5rem;
+	background: color-mix(in srgb, var(--sp-surface-base) 72%, transparent);
+	color: var(--sp-chip-text);
+	font-family: var(--sp-face-ui);
+	font-size: 0.6875rem;
+	font-weight: 600;
+	line-height: 1;
+	letter-spacing: 0.04em;
+	pointer-events: none;
+}
+
+.north .arrow {
+	width: 0.6rem;
+	height: 0.8rem;
+	fill: var(--sp-copper);
+}

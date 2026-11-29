@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { UnitSystem } from '../units/unitSystem';
 import type {
 	CreateTopoMapScene,
 	MapPoint,
@@ -20,6 +21,7 @@ const ACONCAGUA: TopoSummit = {
 class FakeScene implements TopoMapScene {
 	readonly summits: TopoSummit[] = [];
 	readonly shown: boolean[] = [];
+	readonly units: UnitSystem[] = [];
 	readonly zooms: TopoZoomDirection[] = [];
 	returns = 0;
 	destroyed = 0;
@@ -30,6 +32,10 @@ class FakeScene implements TopoMapScene {
 
 	setSummitShown(shown: boolean): void {
 		this.shown.push(shown);
+	}
+
+	setUnitSystem(system: UnitSystem): void {
+		this.units.push(system);
 	}
 
 	project(latitude: number, longitude: number): MapPoint {
@@ -84,12 +90,13 @@ function flush(): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-function start(factory: FakeFactory, summit = ACONCAGUA) {
+function start(factory: FakeFactory, summit = ACONCAGUA, unitSystem: UnitSystem = 'metric') {
 	const statuses: TopoMapStatus[] = [];
 	const container = {} as HTMLElement;
 	const session = new TopoMapSession({
 		container,
 		summit,
+		unitSystem,
 		createScene: factory.create,
 		onStatus: (status) => statuses.push(status)
 	});
@@ -244,6 +251,48 @@ describe('TopoMapSession', () => {
 		session.setSummit(imperial);
 
 		expect(factory.scenes[0]!.summits).toEqual([imperial]);
+	});
+});
+
+describe('TopoMapSession units', () => {
+	it("opens the scene in the reader's units", () => {
+		const factory = new FakeFactory();
+		start(factory, ACONCAGUA, 'imperial');
+
+		expect(factory.requests[0]!.unitSystem).toBe('imperial');
+	});
+
+	it('rewords the scale of a scene already drawn, and only for a real change', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		await factory.resolve();
+
+		session.setUnitSystem('metric');
+		session.setUnitSystem('imperial');
+		session.setUnitSystem('imperial');
+		session.setUnitSystem('metric');
+
+		expect(factory.scenes[0]!.units).toEqual(['imperial', 'metric']);
+	});
+
+	it('catches a scene that arrives after the units changed up to date', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		session.setUnitSystem('imperial');
+		await factory.resolve();
+
+		expect(factory.requests[0]!.unitSystem).toBe('metric');
+		expect(factory.scenes[0]!.units).toEqual(['imperial']);
+	});
+
+	it('leaves a scene that opened in the right units alone', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory, ACONCAGUA, 'imperial');
+		session.setUnitSystem('metric');
+		session.setUnitSystem('imperial');
+		await factory.resolve();
+
+		expect(factory.scenes[0]!.units).toEqual([]);
 	});
 });
 

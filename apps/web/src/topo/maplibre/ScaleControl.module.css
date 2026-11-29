@@ -1,0 +1,51 @@
+/* MapLibre's scale control as the 3D stage's scale bar: the reading above a bracket whose width is the
+   distance, on the same chip. MapLibre sets the element's width to the bar's length, so the element
+   is the bracket and the chip is drawn around it, out in the control's margin, without resizing it. */
+:global(.maplibregl-ctrl-bottom-left) .scale:global(.maplibregl-ctrl-scale) {
+	--chip-pad-x: 0.45rem;
+	--chip-pad-top: 0.2rem;
+	--chip-pad-bottom: 0.3rem;
+	--bracket-height: 8px;
+
+	position: relative;
+	isolation: isolate;
+	box-sizing: border-box;
+	margin: 0 0 0.75rem 0.75rem;
+	padding: 0 0 calc(var(--bracket-height) + 0.15rem);
+	border: 0;
+	background: none;
+	pointer-events: none;
+	color: var(--sp-chip-text);
+	font-family: var(--sp-face-ui);
+	font-size: 0.75rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0.03em;
+	line-height: 1;
+}
+
+.scale::before {
+	content: '';
+	position: absolute;
+	z-index: -1;
+	inset: calc(-1 * var(--chip-pad-top)) calc(-1 * var(--chip-pad-x))
+		calc(-1 * var(--chip-pad-bottom));
+	border-radius: 6px;
+	background: var(--sp-chip);
+}
+
+/* The bracket: a casing of the stage's surface under a rule of the chip's text colour. */
+.scale::after {
+	content: '';
+	position: absolute;
+	inset: auto 0 0;
+	height: var(--bracket-height);
+	background:
+		linear-gradient(var(--sp-chip-text), var(--sp-chip-text)) left bottom / 2px 100% no-repeat,
+		linear-gradient(var(--sp-chip-text), var(--sp-chip-text)) right bottom / 2px 100% no-repeat,
+		linear-gradient(var(--sp-chip-text), var(--sp-chip-text)) left bottom / 100% 2px no-repeat,
+		linear-gradient(var(--sp-surface-base), var(--sp-surface-base)) left bottom / 3px 100% no-repeat,
+		linear-gradient(var(--sp-surface-base), var(--sp-surface-base)) right bottom / 3px 100%
+			no-repeat,
+		linear-gradient(var(--sp-surface-base), var(--sp-surface-base)) left bottom / 100% 3px no-repeat;
+}
