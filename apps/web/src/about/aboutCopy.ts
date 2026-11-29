@@ -5,13 +5,13 @@ export const ABOUT_LINK_LABEL = 'About';
 
 export const ABOUT_TITLE = 'About SerendiPeak — Our Story';
 export const ABOUT_DESCRIPTION =
-	'SerendiPeak is a personal project for discovering mountains, built by Camila Sabino: real photography, interactive 3D terrain and a new peak every day.';
+	'SerendiPeak is a personal project by Camila Sabino for discovering mountains: a new peak every day, real photography, 3D terrain and topographic maps.';
 
 export const ABOUT_EYEBROW = 'About SerendiPeak';
 export const ABOUT_HEADING = SITE_TAGLINE;
 export const ABOUT_LEDE_PARAGRAPHS: readonly string[] = [
 	"From familiar summits to places you've never heard of, there's a whole world of mountains to discover.",
-	'SerendiPeak brings a different mountain into focus every day. Explore its landscape in 3D, see real photographs, and discover where it rises. Then follow your curiosity to mountains across the globe.'
+	'SerendiPeak brings a different mountain into focus every day. Explore its landscape in 3D or on a topographic map, see real photographs, and discover where it rises. Then follow your curiosity to mountains across the globe.'
 ];
 export const TODAY_ACTION_LABEL = "See today's mountain";
 export const ATLAS_ACTION_LABEL = 'Explore the atlas';
@@ -26,12 +26,12 @@ export const EXPERIENCE_BLOCKS: readonly Feature[] = [
 	{
 		name: 'One mountain each day',
 		description:
-			'Every day, SerendiPeak features a different mountain, the same one for everyone. Spend a moment with it, or travel to another whenever you feel like it.'
+			'Every day, SerendiPeak features a different mountain, the same one for everyone. Spend a moment with it, look back at earlier discoveries, or travel to another whenever you feel like it.'
 	},
 	{
 		name: 'See the landscape differently',
 		description:
-			'Start from a viewpoint chosen for each mountain, move around its terrain in 3D, then circle the summit in a full 360° orbit.'
+			'Start from a viewpoint chosen for each mountain and move through its terrain in 3D, even circling the summit. Then switch to a topographic map to read its contours, relief and glaciers from above. Either way, a mountain points to others nearby, so one discovery leads to the next.'
 	},
 	{
 		name: "A world beyond today's mountain",

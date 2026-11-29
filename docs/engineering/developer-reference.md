@@ -546,6 +546,15 @@ Cesium is imported only under `src/stage/globe/cesium/`, behind the framework-fr
 - **Reduced motion.** With `prefers-reduced-motion: reduce` the scene moves directly to the destination instead of flying, the atlas globe does not rotate and the mountain orbit is not offered (so their controls are absent). The preference is read from the browser through `matchMedia`.
 - **Failure states.** A missing ion token, a scene that cannot start or a failed imagery layer is reported in the stage's status region; the editorial content around the stage keeps working. `npm run test:nogl` covers these states without WebGL.
 
+### Topographic map
+
+The stage has a second view of the same mountain, a topographic map, chosen with the **3D / Topo** switch (`src/topo/`). MapLibre GL JS is imported only under `src/topo/maplibre/`, behind the framework-free `TopoMapScene` interface, as Cesium is behind `GlobeScene`. The style is Maptoolkit Hiking, loaded as published; its relief terrain comes from Mapterhorn. Licensing conditions and the origins the browser fetches are in the README's [Topographic map provider](../../README.md#topographic-map-provider).
+
+- **Mode.** `useStageMode` (in `StageLayout`) holds the choice. It starts in 3D, survives navigation between mountains, and returns to 3D on the atlas, which has no map.
+- **Independent lifecycle.** The map code is a lazy chunk fetched on first use. The map is created on demand and destroyed when the reader returns to 3D. The Cesium viewer is never disposed by the switch: its layer stays mounted at full size, hidden and inert, so its camera survives. A provider failure shows its own notice with a way back to 3D and does not affect the globe.
+- **Content.** Summit marker, nearby-mountain markers (the same set as the 3D scene), fullscreen, zoom, return to the summit, marker visibility and a navigation guide. The map offers no routes or navigation.
+- **Attribution.** The Maptoolkit logo and the expanded `© Maptoolkit © OpenStreetMap` and `© Mapterhorn` line stay visible at every width.
+
 #### Site header
 
 The header shows Search, the Today, Atlas and About links and the unit selector. When the row does not fit, the links and the unit selector move behind a **Menu** disclosure button (`HeaderMenu`: ordinary links and buttons, closed by Escape, an outside press or focus leaving it, and by widening the header). The wordmark is hidden on very narrow headers.

@@ -2,7 +2,7 @@
 
 **A world of mountains to explore.**
 
-SerendiPeak is a mountain discovery and exploration experience. Explore the world's mountains through an interactive 3D globe, curated geography, and real photography, with one featured mountain every day.
+SerendiPeak is a mountain discovery and exploration experience. Explore the world's mountains through interactive 3D terrain, topographic maps, curated geography and real photography, with one featured mountain every day.
 
 [**Explore SerendiPeak →**](https://serendipeak.com) &nbsp;·&nbsp; [![CI](https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml/badge.svg)](https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml)
 
@@ -17,20 +17,21 @@ Every day the site features one mountain from a curated catalog, inviting visito
 - **Explore another.** Travel to a different mountain without leaving the 3D experience.
 - **Browse the atlas.** Every published mountain as a marker on an interactive globe at [/atlas](https://serendipeak.com/atlas). The list opens one level at a time: a continent opens to its mountains and mountain ranges, and a range to its subranges and the mountains below it. Filter by country, elevation band or mountain range and sort by name or elevation: the list narrows to one sorted set of matches, the globe keeps only their markers, and a country or range also turns the globe to frame them. Nearby markers are decluttered, and a chooser opens where several overlap.
 - **Search by name.** Find a mountain from any page, ignoring case and accents. Search is keyboard operable and announces its results.
-- **Explore the terrain.** Navigate a Cesium-powered 3D scene framed by a curated, mountain-specific camera, with compass, scale bar, zoom, reset and fullscreen controls. A 360° orbit circles the summit, and one switch hides or shows the mountain markers on the atlas, today's mountain and every mountain page. Every control explains itself in a tooltip, and a tabbed **How to navigate** guide covers mouse, touch and the controls. Visitors who prefer reduced motion get direct moves instead of animated flights, and no orbit or globe rotation.
+- **Explore the terrain in 3D.** Navigate a Cesium-powered 3D scene framed by a curated, mountain-specific camera, with compass, scale bar, zoom, reset and fullscreen controls. A 360° orbit circles the summit, and one switch hides or shows the mountain markers on the atlas, today's mountain and every mountain page. Every control explains itself in a tooltip, and a tabbed **How to navigate** guide covers mouse, touch and the controls. Visitors who prefer reduced motion get direct moves instead of animated flights, and no orbit or globe rotation.
+- **Read the topography in 2D.** On today's mountain and every mountain page, a **3D / Topo** switch on the stage swaps the terrain scene for an interactive topographic map centred on the summit. It shows contour lines, shaded relief, glaciers and mapped geographic features, with zoom, fullscreen, a return-to-summit control and a short guide. The summit is marked with its name and elevation, and the nearby mountains are marked and linked as in 3D. 3D and Topo are two views of the same mountain: the choice is kept while visitors travel between mountains, the atlas always opens in 3D, and a fresh visit starts in 3D. The map is for geographic orientation, not navigation or route planning.
 - **Find nearby mountains.** A mountain page ends with up to three other mountains within 1,000 km of the summit, nearest first. Each is a link to its own page and shows its place, elevation and approximate straight-line distance.
-- **See neighbouring peaks in 3D.** The same mountains are marked on the terrain scene. A peak in view gets a ring on its summit with its name; a peak beyond the edge of the view gets a chip at the edge it lies past, with an arrow pointing toward it; and a peak in the frame but hidden behind the horizon or terrain gets a chip with an arrow at the bearing where it lies. Each marker links to that mountain, so visitors can travel between mountains from the scene itself.
+- **See neighbouring peaks in 3D.** The same mountains are marked on the terrain scene, as they are on the topographic map. A peak in view gets a ring on its summit with its name; a peak beyond the edge of the view gets a chip at the edge it lies past, with an arrow pointing toward it; and a peak in the frame but hidden behind the horizon or terrain gets a chip with an arrow at the bearing where it lies. Each marker links to that mountain, so visitors can travel between mountains from the scene itself.
 - **Choose your units.** Switch between metric and imperial from the header; elevations, markers, the scale bar and the atlas elevation bands follow, and the choice is remembered in the browser.
 - **Understand the geography.** See elevation, coordinates, continent, countries, and the mountain's region hierarchy, with a short summary and, where one is written, a longer description that expands in place.
 - **See the mountain beyond the map.** View a real photograph with its author, license, and source.
 - **Share a place.** Each mountain has a permanent URL such as [Aconcagua](https://serendipeak.com/mountains/aconcagua). If a mountain's slug changes, its former address redirects permanently to the new one. Pages carry canonical URLs and social preview metadata, and a share control uses the native share sheet or copies the link.
 
-![SerendiPeak page for K2: a 3D terrain scene of the mountain with markers for neighbouring peaks, beside its elevation, region, photograph and details](docs/media/mountain-view.webp)
+![SerendiPeak page for K2: a 3D terrain scene of the mountain with markers for neighbouring peaks and the 3D / Topo switch, beside its elevation, region, photograph and details](docs/media/mountain-view.webp)
 
 The public experience is open without an account and adapts to small screens:
 
 <p align="center">
-  <img src="docs/media/mountain-view-mobile.webp" alt="SerendiPeak on a 390 px wide viewport: the mountain name and elevation above the 3D scene of Fitz Roy and its controls, with the summary below" width="260" />
+  <img src="docs/media/mountain-view-mobile.webp" alt="SerendiPeak on a 390 px wide viewport: the mountain name and elevation above the 3D scene of Fitz Roy with its controls and 3D / Topo switch, with the summary below" width="260" />
 </p>
 
 <sub>Screenshot credits. Terrain: Cesium World Terrain (data available from the U.S. Geological Survey, © CGIAR-CSI, produced using Copernicus data and information funded by the European Union - EU-DEM layers, data available from Land Information New Zealand, data available from data.gov.uk, data courtesy Geoscience Australia). Imagery: Cesium World Imagery (© 2026 Microsoft Corporation, © Mapbox, © Maxar, ©CNES (2026) Distribution Airbus DS, Earthstar Geographics SIO), both streamed through Cesium ion. Photographs: K2 by Zacharie Grossen and Fitz Roy by Sebgigon, both [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0). Credits and terms in [docs/media/README.md](docs/media/README.md#credits-and-rights).</sub>
@@ -52,7 +53,9 @@ flowchart LR
     end
 
     Web -->|"REST over HTTPS"| API
-    Web -->|"terrain and imagery"| Ion["Cesium ion"]
+    Web -->|"3D terrain and imagery"| Ion["Cesium ion"]
+    Web -->|"map style, tiles"| Maptoolkit["Maptoolkit Hiking<br/>cartography"]
+    Web -->|"relief terrain"| Mapterhorn["Mapterhorn<br/>terrain data"]
     Web -->|"photo renditions"| R2["Cloudflare R2<br/>public renditions<br/>private originals"]
     Studio -.->|"camera editor,<br/>draft preview"| Web
     Studio -->|"uploads"| R2
@@ -69,7 +72,9 @@ flowchart LR
 - **Catalog and discovery.** PostgreSQL/PostGIS is the source of truth. The daily mountain is a deterministic function of the UTC date and is persisted, so every visitor gets the same answer.
 - **Geographic data.** PostGIS stores summit locations; continents, countries and a region hierarchy of any depth are first-class data.
 - **Photograph delivery.** The Studio stores each upload as a private original plus public renditions. The public API only derives URLs from stored keys and makes no outbound requests.
-- **3D scene lifecycle.** Navigating between mountain pages reuses one Cesium viewer instead of recreating its WebGL context for every destination.
+- **Two renderers.** The 3D scene is CesiumJS with terrain and imagery from Cesium ion. The topographic map is MapLibre GL JS drawing the Maptoolkit Hiking style, with relief terrain from Mapterhorn. Neither renderer knows about the other: the stage chooses which one the visitor sees.
+- **3D scene lifecycle.** Navigating between mountain pages reuses one Cesium viewer instead of recreating its WebGL context for every destination, and switching to Topo keeps it: the 3D layer stays mounted at its full size, hidden and inert, so its camera and framing are intact when the visitor returns.
+- **Map lifecycle.** The map code is fetched only when a visitor first opens Topo, the map is created inside the stage on demand and destroyed on the way back to 3D, and nothing in it reads or moves the Cesium camera. Its state is separate from the globe's, so it works while the globe is still loading or has failed, and a provider failure shows its own notice with a way back to 3D. Only `apps/web/src/topo/maplibre/` imports MapLibre, behind a small `TopoMapScene` port.
 - **Publishing.** Drafts are invisible to the public API. Draft previews use signed, time-limited, single-mountain tokens.
 - **Search engines.** The web app serves a dynamic `sitemap.xml` and `robots.txt` built from the public mountain index, so only published mountains are listed.
 - **Operations.** Web and API run as separate Docker images on Railway. A scheduled service dumps the database to private storage. A second job, defined in the repository with its own image and runbook, copies the media and dumps to another provider; no such service is deployed in production yet.
@@ -88,7 +93,8 @@ flowchart LR
 | Area | Technology |
 | --- | --- |
 | Web | Next.js 16 (Pages Router), React 19, TypeScript, CSS Modules |
-| 3D visualization | CesiumJS, Cesium ion, WebGL |
+| 3D visualization | CesiumJS, Cesium ion (terrain and imagery), WebGL |
+| Topographic map | MapLibre GL JS rendering, Maptoolkit Hiking cartography, Mapterhorn terrain data |
 | API and editorial | Python 3.13, Django 6, Django REST Framework, GeoDjango |
 | Data | PostgreSQL 18, PostGIS |
 | Media | Cloudflare R2, Pillow |
@@ -218,6 +224,18 @@ See [docs/deployment.md](docs/deployment.md) for configuration, health checks, m
 ## Data and attribution
 
 SerendiPeak combines editorial mountain descriptions and geography with third-party terrain, imagery, photographs and geographic references. Photograph authorship, source and license details are shown in the product, and Cesium terrain and imagery remain subject to their providers' terms and attribution requirements. Third-party material is not covered by the repository license and keeps its own terms; the screenshots and the social preview carry the credits listed in [docs/media/README.md](docs/media/README.md#credits-and-rights).
+
+### Topographic map provider
+
+The topographic map is drawn with MapLibre GL JS from the [Maptoolkit](https://www.maptoolkit.org/outdoor) Community **Hiking** style (`https://styles.maptoolkit.org/hiking.json`), loaded as published, with the hillshading and relief terrain the style draws from [Mapterhorn](https://mapterhorn.com/attribution). It needs no key or account. The browser fetches it from `styles.maptoolkit.org`, `tiles.maptoolkit.org`, `icons.maptoolkit.org`, `fonts.maptoolkit.org` and `tiles.mapterhorn.com`, the only origins the report-only Content Security Policy adds for it; MapLibre's worker is served from the site's own origin, so `worker-src 'self' blob:` already covers it. Nothing is proxied, mirrored or cached beyond the browser's normal handling.
+
+The [Maptoolkit terms](https://www.maptoolkit.org/tos) set the conditions the site must keep meeting:
+
+- **Eligibility.** The Community License is for professional use by a non-commercial, academic or non-profit project, an OSI open-source project not run as a commercial service, or a commercial organisation with under €1,000,000 consolidated annual revenue and fewer than 10 full-time employees; anything larger needs an Enterprise License. SerendiPeak is not open source and may add revenue later, so it relies on the small-organisation tier. Whether an independent developer qualifies under that tier has not been confirmed with Maptoolkit, and needs confirming before the map is deployed.
+- **Attribution.** The Maptoolkit logo and the expanded `© Maptoolkit © OpenStreetMap` line with both links must stay visible at the bottom of the map at every width, never collapsed or covered. The map uses MapLibre's attribution control with `compact: false`, adds `© Mapterhorn`, and Maptoolkit's own logo control.
+- **No static or offline use.** No printed maps, exported PDFs, screenshots in static documents, offline tile sets, bulk downloads, scraping, mirroring or redistribution. The site generates no map images.
+- **Not for navigation.** No navigation, routing or safety-critical use; the map is for orientation only.
+- **Best effort.** The service has no SLA, applies rate limits (higher for a free registered Referer), may change endpoints and terms, and may be discontinued with 90 days' notice.
 
 Mountain records and photographs live in the production database and object storage, not in the source tree, and the original image files are not part of this repository.
 

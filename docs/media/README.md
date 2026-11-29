@@ -5,12 +5,14 @@ Screenshots for the root [README](../../README.md) and technical reference. The 
 ```text
 docs/media/
 ├── atlas.webp                 # Atlas, desktop 1920x1080
-├── mountain-view.webp         # K2 mountain page, desktop 1920x1080
-├── mountain-view-mobile.webp  # Fitz Roy mountain page, mobile 390x844
+├── mountain-view.webp         # K2 mountain page in 3D, desktop 1920x1080
+├── mountain-view-mobile.webp  # Fitz Roy mountain page in 3D, mobile 390x844
 └── camera-editor.webp         # Camera Editor on the saved camera of Kilimanjaro, desktop 1440x900 (technical reference, not used in the README)
 ```
 
 The README images show different mountains on purpose. See [Credits and rights](#credits-and-rights).
+
+No image shows the **Topo** map. The two mountain-page captures are the 3D view and include the **3D / Topo** switch, which is part of the stage. See [Topographic map screenshots](#topographic-map-screenshots).
 
 ## Conventions
 
@@ -49,6 +51,14 @@ The README images show different mountains on purpose. See [Credits and rights](
 cwebp -q 82 -m 6 screenshot.png -o docs/media/mountain-view.webp
 ```
 
+## Topographic map screenshots
+
+The Topo view draws Maptoolkit cartography, and the [Maptoolkit terms](https://www.maptoolkit.org/tos) bar the map from static documents and other fixed media. A screenshot of it in the README or in this folder is therefore **pending**: do not capture, commit or publish one unless Maptoolkit has given written permission for that use. Do not substitute an artificial or redrawn map.
+
+If permission is granted, the proposed addition is one capture of a mountain page already shown here (K2, 1920x1080, canonical camera, Topo active, the Maptoolkit logo and the full `© Maptoolkit © OpenStreetMap © Mapterhorn` line visible and uncropped), taken with the conventions above and credited next to the image.
+
+Separately, the Community License eligibility of an independent developer is unconfirmed and must be settled before the Topo view is deployed (see [docs/deployment.md](../deployment.md#4-deploying-changes)).
+
 ## Brand images
 
 Both images use the approved symbol and wordmark SVGs from `apps/web/public/brand/` unmodified. Those artworks are snow-colored, so they would disappear on GitHub's light theme; the images therefore set them on the product's basalt surface, which reads the same in both themes.
@@ -83,4 +93,4 @@ Review of the terms (guide, [Appendix B](https://cesium.com/legal/third-party-te
 - **Starfield**: the Atlas capture shows CesiumJS's built-in sky box, whose star images come from NASA (see the [CesiumJS license notices](https://github.com/CesiumGS/cesium/blob/main/LICENSE.md), "Sky box images from NASA", and [NASA's media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/)).
 - **Brand artwork and typefaces**: the SerendiPeak symbol and wordmark, and Marcellus and Archivo, which are open-licensed (SIL Open Font License) fonts self-hosted by the product.
 
-The four screenshots were recaptured on 2026-11-28 from a local production build of the current code with `NEXT_PUBLIC_CESIUM_IMAGERY_MODE=world`, against a local catalog whose slugs and saved cameras matched the production API's, and the social preview was captured earlier the same way. The K2 capture shows the nearby-peak markers the current scene draws on mountain pages (Mount Kailash, Nanga Parbat and Khan Tengri); the camera, scene and mountain are unchanged. They match the deployed site for the same viewport. Each shows the Cesium ion logo and the scene's "Data attribution" link, and the credits above apply to it.
+The K2 and Fitz Roy captures were recaptured on 2026-11-29 from a local production build of the current code with `NEXT_PUBLIC_CESIUM_IMAGERY_MODE=world`, against the same local catalog and saved cameras as before, to show the **3D / Topo** switch; the Atlas and Camera Editor captures (2026-11-28) have no such switch and were not retaken. The mountains, cameras and viewports are unchanged, no camera was touched, and both scenes are in 3D. The K2 capture shows the nearby-peak markers the current scene draws (Mount Kailash, Nanga Parbat and Khan Tengri). They match the deployed site for the same viewport. Each shows the Cesium ion logo and the scene's "Data attribution" link, and the credits above apply to it.
