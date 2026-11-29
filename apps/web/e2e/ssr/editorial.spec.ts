@@ -115,7 +115,9 @@ test.describe('daily page', () => {
 			'ft',
 			'Copy link',
 			'View photo fullscreen',
-			'Explore another'
+			'Explore another',
+			'3D',
+			'Topo'
 		]);
 		expect(html).toMatch(/<button[^>]*disabled=""[^>]*>\s*<span[^>]*>View photo fullscreen/);
 	});
