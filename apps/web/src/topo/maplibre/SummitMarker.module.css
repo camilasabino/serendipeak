@@ -20,7 +20,7 @@
 	display: flex;
 	align-items: baseline;
 	gap: 0.4rem;
-	padding: 0.3rem 0.55rem;
+	padding: 0.46875rem 0.7rem;
 	border: 1px solid var(--sp-chip-rule);
 	border-radius: 6px;
 	background: color-mix(in srgb, var(--sp-basalt) 88%, transparent);
@@ -28,7 +28,7 @@
 	transform: translateX(-50%);
 	white-space: nowrap;
 	font-family: var(--sp-face-ui);
-	line-height: 1.1;
+	line-height: 1.15;
 }
 
 .name {

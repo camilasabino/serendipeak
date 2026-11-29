@@ -94,6 +94,21 @@ describe('presented summit style', () => {
 	});
 });
 
+describe('atlas pill size', () => {
+	it('is as tall as a nearby chip and sets its type at the chip scale', () => {
+		const nearby = readFileSync(
+			path.join(__dirname, '../../nearby/NearbyIndicators.module.css'),
+			'utf8'
+		);
+		const chipRem = Number(/\.chip\s*{[^}]*min-height:\s*([\d.]+)rem/.exec(nearby)?.[1]);
+		const { height, name, elevation } = SUMMIT_MARKER_STYLE.pill;
+
+		expect(height).toBe(chipRem * 16);
+		expect(name.sizePixels).toBe(13);
+		expect(elevation.sizePixels).toBe(11);
+	});
+});
+
 describe('layoutSummitPill', () => {
 	const measure = (text: string, part: 'name' | 'elevation') =>
 		text.length * (part === 'name' ? 10 : 7);
@@ -131,6 +146,18 @@ describe('layoutSummitPill', () => {
 });
 
 describe('presented summit pill', () => {
+	it('is as tall as a nearby chip, whose 2 rem minimum height it must not fall short of', () => {
+		const nearby = readFileSync(
+			path.join(__dirname, '../../nearby/NearbyIndicators.module.css'),
+			'utf8'
+		);
+		const chipHeight = Number(/\.chip\s*{[^}]*min-height:\s*([\d.]+)rem/.exec(nearby)?.[1]) * 16;
+
+		expect(chipHeight).toBe(32);
+		expect(presentedPillGeometry().height).toBeGreaterThanOrEqual(chipHeight - 0.1);
+		expect(presentedPillGeometry().height).toBeLessThanOrEqual(chipHeight + 0.1);
+	});
+
 	const measure = (text: string, part: 'name' | 'elevation') =>
 		text.length * (part === 'name' ? 10 : 7);
 
@@ -139,7 +166,7 @@ describe('presented summit pill', () => {
 		const { height, paddingLeft, paddingRight } = presentedPillGeometry();
 		const layout = layoutPresentedPill(measure, 'Toubkal', '4,167 m');
 
-		expect(height).toBeCloseTo(13 * 1.1 + 2 * (4.8 + 1), 6);
+		expect(height).toBeCloseTo(13 * 1.15 + 2 * (7.5 + 1), 6);
 		expect(layout.pillWidth).toBe(Math.ceil(paddingLeft + 70 + gap + 49 + paddingRight));
 		expect(layout.nameX).toBe(layout.padding.left + paddingLeft);
 		expect(layout.elevationX - layout.nameX).toBeCloseTo(70 + gap, 6);

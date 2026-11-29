@@ -76,7 +76,8 @@ export const SUMMIT_MARKER_STYLE = {
 	/**
 	 * The presented summit, as the topographic map draws it (topo/maplibre/SummitMarker.module.css,
 	 * at a 16 px root): a 14 px copper disc inside a 2 px snow ring and a 1 px basalt outline, under
-	 * a small dark plate holding the name and the elevation on one baseline.
+	 * a dark plate holding the name and the elevation on one baseline. The plate is as tall as the
+	 * nearby chips (2 rem, see nearby/NearbyIndicators.module.css) so neither reads as the lesser mark.
 	 */
 	summit: {
 		disc: {
@@ -86,12 +87,12 @@ export const SUMMIT_MARKER_STYLE = {
 			shadow: { blur: 6, offsetY: 2, alpha: 0.6 }
 		},
 		pill: {
-			paddingX: 8.8,
-			paddingY: 4.8,
+			paddingX: 11.2,
+			paddingY: 7.5,
 			gap: 6.4,
 			borderWidth: 1,
 			radius: 6,
-			lineHeightEm: 1.1,
+			lineHeightEm: 1.15,
 			backgroundAlpha: 0.88,
 			ringAlpha: 0.14,
 			shadow: { blur: 6, offsetY: 2, alpha: 0.5 },
@@ -101,11 +102,12 @@ export const SUMMIT_MARKER_STYLE = {
 			elevation: { weight: 400, sizePixels: 12 }
 		}
 	},
+	/** The atlas's labelled pill, sized as a nearby chip (2 rem tall, 13 px name, 11 px elevation). */
 	pill: {
-		height: 42,
-		paddingLeft: 12.8,
-		paddingRight: 14.4,
-		gap: 8.8,
+		height: 32,
+		paddingLeft: 11.2,
+		paddingRight: 11.2,
+		gap: 6.4,
 		/** Longest name plus elevation the pill will draw; longer names end in an ellipsis. */
 		maxContentWidth: 300,
 		/** Narrowest run a narrow stage may shrink it to, so a name still reads. */
@@ -115,13 +117,13 @@ export const SUMMIT_MARKER_STYLE = {
 		name: {
 			family: "'Marcellus', 'Optima', 'Candara', serif",
 			weight: 400,
-			sizePixels: 16,
+			sizePixels: 13,
 			letterSpacingEm: 0.015
 		},
 		elevation: {
 			family: "'Archivo Variable', 'Helvetica Neue', Arial, sans-serif",
 			weight: 600,
-			sizePixels: 13,
+			sizePixels: 11,
 			// Canvas takes width keywords only; the approved 92 % has none, and 87.5 % is the nearest.
 			stretch: 'semi-condensed'
 		}
