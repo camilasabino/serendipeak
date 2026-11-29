@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Mountain } from '../api/contract';
@@ -12,6 +13,19 @@ function render(overrides: Partial<Mountain>): string {
 }
 
 describe('MountainInfoPanel', () => {
+	it('separates the phone name from the elevation row without widening the wrap gap', () => {
+		const css = readFileSync(new URL('./MountainInfoPanel.module.css', import.meta.url), 'utf8');
+		const phone = css.slice(css.indexOf('@media (max-width: 55.99rem)'));
+		const name = phone.match(/\.name \{[^}]*\}/)?.[0] ?? '';
+
+		expect(phone).toContain('row-gap: 0.35rem');
+		expect(name).toContain('flex: 0 0 100%');
+		expect(name).toContain('margin-bottom: 0.25rem');
+		expect(css.slice(0, css.indexOf('@media (max-width: 55.99rem)'))).not.toMatch(
+			/\.name \{[^}]*margin-bottom/
+		);
+	});
+
 	it('is a region named by its h1', () => {
 		const html = render({});
 

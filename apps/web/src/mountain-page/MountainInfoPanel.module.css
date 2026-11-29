@@ -215,6 +215,7 @@
 
 	.name {
 		flex: 0 0 100%;
+		margin-bottom: 0.25rem;
 		font-size: clamp(2.125rem, 10cqi, 2.625rem);
 	}
 
