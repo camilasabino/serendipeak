@@ -11,7 +11,12 @@ from serendipeak.catalog.entities import (
 )
 from serendipeak.catalog.media.keys import public_url
 from serendipeak.catalog.regions import RegionPath, RegionRef
-from serendipeak.discovery.entities import DailyMountain
+from serendipeak.discovery.entities import (
+    ArchivedMountain,
+    DailyMountain,
+    PastDiscoveriesPage,
+    PastDiscovery,
+)
 
 OSM_NODE_URL = "https://www.openstreetmap.org/node/{id}"
 WIKIDATA_URL = "https://www.wikidata.org/wiki/{id}"
@@ -86,6 +91,32 @@ def represent_daily_mountain(daily: DailyMountain, media_base_url: str) -> dict[
     return {
         "date": daily.date.isoformat(),
         "mountain": represent_mountain(daily.mountain, media_base_url),
+    }
+
+
+def represent_past_discoveries(page: PastDiscoveriesPage) -> dict[str, object]:
+    # Both members are always present: nextBefore is null on the oldest page.
+    return {
+        "discoveries": [_past_discovery(discovery) for discovery in page.discoveries],
+        "nextBefore": None if page.next_before is None else page.next_before.isoformat(),
+    }
+
+
+def _past_discovery(discovery: PastDiscovery) -> dict[str, object]:
+    # mountain is null for a mountain no longer listed: the day is history, the mountain is not
+    # promoted, and nothing else about it is served.
+    return {
+        "date": discovery.date.isoformat(),
+        "mountain": None if discovery.mountain is None else _archived_mountain(discovery.mountain),
+    }
+
+
+def _archived_mountain(mountain: ArchivedMountain) -> dict[str, object]:
+    return {
+        "slug": mountain.slug,
+        "name": mountain.name,
+        "continent": _continent(mountain.continent),
+        "countries": _countries(mountain.countries),
     }
 
 

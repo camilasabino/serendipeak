@@ -24,7 +24,7 @@ describe('sitemapResponse', () => {
 		expect(response.status).toBe(200);
 		expect(response.headers['Content-Type']).toBe('application/xml; charset=utf-8');
 		expect(response.headers['Cache-Control']).toBe('public, max-age=0, s-maxage=300');
-		expect(locs(response.body).slice(3)).toEqual([
+		expect(locs(response.body).slice(4)).toEqual([
 			'https://serendipeak.example/mountains/aconcagua',
 			'https://serendipeak.example/mountains/k2'
 		]);
@@ -40,7 +40,7 @@ describe('sitemapResponse', () => {
 
 	it('follows the catalog: a published, deactivated or renamed mountain changes the next answer', async () => {
 		const sitemapOf = async (index: MountainIndexResult) =>
-			locs((await sitemapResponse(new FakeMountainApi({ index }), ENV)).body).slice(3);
+			locs((await sitemapResponse(new FakeMountainApi({ index }), ENV)).body).slice(4);
 
 		expect(await sitemapOf(indexOf('old-name'))).toEqual([`${ENV.SITE_ORIGIN}/mountains/old-name`]);
 		expect(await sitemapOf(indexOf('old-name', 'new-peak'))).toContain(
@@ -54,7 +54,7 @@ describe('sitemapResponse', () => {
 		const response = await sitemapResponse(new FakeMountainApi({ index: indexOf() }), ENV);
 
 		expect(response.status).toBe(200);
-		expect(locs(response.body)).toHaveLength(3);
+		expect(locs(response.body)).toHaveLength(4);
 	});
 
 	it.each([

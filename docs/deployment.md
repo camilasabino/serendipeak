@@ -439,7 +439,7 @@ To pause alerts for planned work, pause the monitor in Better Stack and resume i
 
 ### Daily discovery retention
 
-Production has no scheduled job for this: the environment holds only `web`, `api`, `postgres` and `backup` (plus `offsite-backup` once it is created). Nothing fails without it; the `daily_discovery` table just grows by one row a day. The command `python manage.py prune_daily_discoveries` is idempotent and safe to run at any time, and the database refuses to delete a discovery inside the retention window. Run it from the operator shell when needed (see "Operator shell"). Scheduling it would be a new cron service built from `services/api` with the same variables as `api`, and it would have to join the list in "Trusting forwarded headers". See the [developer reference](engineering/developer-reference.md#daily-discovery-retention).
+Daily discoveries are kept permanently: after migration `0026_daily_discovery_permanent` the database refuses to delete any of them, and the table grows by one row a day. No scheduled job is needed. The repository defines none, and the environment holds only `web`, `api`, `postgres` and `backup` (plus `offsite-backup` once it is created). `python manage.py prune_daily_discoveries` remains as a no-op that deletes nothing and exits successfully, so a cron service created outside the repository to run it would keep succeeding. Check the Railway project for any service or cron that runs it and delete it; then the command can be removed. See the [developer reference](engineering/developer-reference.md#daily-discovery-retention).
 
 ## 3. R2 buckets and media domain
 

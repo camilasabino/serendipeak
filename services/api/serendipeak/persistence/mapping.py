@@ -23,7 +23,7 @@ from serendipeak.catalog.entities import (
 from serendipeak.catalog.geography import GeographyReference
 from serendipeak.catalog.localization import LocalizedText
 from serendipeak.catalog.regions import MountainRegion, RegionPath, build_region_path
-from serendipeak.discovery.entities import DailyMountain
+from serendipeak.discovery.entities import ArchivedDiscovery, ArchivedMountain, DailyMountain
 from serendipeak.persistence.models import (
     ContinentRecord,
     CountryRecord,
@@ -227,6 +227,22 @@ def to_geography_reference(
 
 def to_daily_mountain(record: DailyDiscoveryRecord) -> DailyMountain:
     return DailyMountain(date=record.date, mountain=to_mountain(record.mountain))
+
+
+def to_archived_discovery(record: DailyDiscoveryRecord) -> ArchivedDiscovery:
+    """Reads the mountain's continent and countries, which the queryset must have loaded."""
+    mountain = record.mountain
+
+    return ArchivedDiscovery(
+        date=record.date,
+        mountain=ArchivedMountain(
+            slug=mountain.slug,
+            name=mountain.name_en,
+            status=MountainStatus(mountain.status),
+            continent=to_continent(mountain.continent),
+            countries=to_countries(link.country for link in mountain.country_links.all()),
+        ),
+    )
 
 
 def to_catalog_mountain(

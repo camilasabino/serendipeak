@@ -11,6 +11,12 @@ from serendipeak.errors import ApplicationError
 logger = logging.getLogger(__name__)
 
 INTERNAL_ERROR = (500, "INTERNAL_ERROR", "Internal server error")
+INVALID_CURSOR = (400, "INVALID_CURSOR", "before must be a calendar date written as YYYY-MM-DD")
+
+
+class InvalidCursor(Exception):
+    """A pagination cursor the request carries but the transport cannot read."""
+
 
 APPLICATION_ERROR_RESPONSES: Mapping[type[ApplicationError], tuple[int, str, str]] = {
     MountainNotFound: (404, "MOUNTAIN_NOT_FOUND", "Mountain not found"),
@@ -31,6 +37,9 @@ def error_response(status: int, code: str, message: str) -> Response:
 
 
 def api_exception_handler(exception, context):
+    if isinstance(exception, InvalidCursor):
+        return error_response(*INVALID_CURSOR)
+
     mapped = APPLICATION_ERROR_RESPONSES.get(type(exception))
     if mapped is not None:
         return error_response(*mapped)

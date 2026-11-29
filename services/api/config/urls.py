@@ -30,6 +30,7 @@ from config.composition import (
     build_list_daily_discoveries,
     build_list_mountain_regions,
     build_list_mountains,
+    build_list_past_discoveries,
     build_list_users,
     build_move_mountain_region,
     build_publish_mountain,
@@ -119,6 +120,7 @@ urlpatterns = [
         get_todays_mountain=build_get_todays_mountain(),
         get_random_mountain=build_get_random_mountain(),
         get_preview=build_get_mountain_preview(),
+        list_past_discoveries=build_list_past_discoveries(),
         media_base_url=settings.MEDIA_PUBLIC_BASE_URL,
     ),
     *development_media_urlpatterns(

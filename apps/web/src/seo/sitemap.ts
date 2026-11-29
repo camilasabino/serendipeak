@@ -3,7 +3,7 @@ import { mountainHref } from '../explore/navigate';
 const SITEMAP_NAMESPACE = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 
 // The public pages that exist independently of the catalog.
-export const STATIC_SITEMAP_PATHS = ['/', '/atlas', '/about'] as const;
+export const STATIC_SITEMAP_PATHS = ['/', '/atlas', '/discoveries', '/about'] as const;
 
 export function escapeXml(value: string): string {
 	return value

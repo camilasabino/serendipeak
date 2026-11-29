@@ -44,12 +44,13 @@ from serendipeak.discovery.clock import SystemUtcClock
 from serendipeak.discovery.get_random_mountain import GetRandomMountain
 from serendipeak.discovery.get_todays_mountain import GetTodaysMountain
 from serendipeak.discovery.history import ListDailyDiscoveries
-from serendipeak.discovery.prune_daily_discoveries import PruneDailyDiscoveries
+from serendipeak.discovery.list_past_discoveries import ListPastDiscoveries
 from serendipeak.media.filesystem_media_store import FilesystemMediaStore
 from serendipeak.media.pillow_processor import PillowPhotographProcessor
 from serendipeak.media.s3_media_store import S3MediaStore
 from serendipeak.persistence.catalog_store import DjangoCatalogStore
 from serendipeak.persistence.daily_discovery_repository import DjangoDailyDiscoveryRepository
+from serendipeak.persistence.discovery_archive_reader import DjangoDiscoveryArchiveReader
 from serendipeak.persistence.discovery_history_reader import DjangoDiscoveryHistoryReader
 from serendipeak.persistence.draft_mountain_deletion_store import DjangoDraftMountainDeletionStore
 from serendipeak.persistence.geography_backfill_store import (
@@ -169,8 +170,8 @@ def build_get_todays_mountain() -> GetTodaysMountain:
     )
 
 
-def build_prune_daily_discoveries() -> PruneDailyDiscoveries:
-    return PruneDailyDiscoveries(DjangoDailyDiscoveryRepository(), SystemUtcClock())
+def build_list_past_discoveries() -> ListPastDiscoveries:
+    return ListPastDiscoveries(DjangoDiscoveryArchiveReader(), SystemUtcClock())
 
 
 def build_get_random_mountain() -> GetRandomMountain:

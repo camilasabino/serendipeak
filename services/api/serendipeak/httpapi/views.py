@@ -1,3 +1,6 @@
+import re
+from datetime import date
+
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -7,11 +10,18 @@ from serendipeak.catalog.get_mountain_index import GetMountainIndex
 from serendipeak.catalog.get_mountain_preview import GetMountainPreview
 from serendipeak.discovery.get_random_mountain import GetRandomMountain
 from serendipeak.discovery.get_todays_mountain import GetTodaysMountain
+from serendipeak.discovery.list_past_discoveries import ListPastDiscoveries
+from serendipeak.httpapi.errors import InvalidCursor
 from serendipeak.httpapi.representations import (
     represent_daily_mountain,
     represent_mountain,
     represent_mountain_index,
+    represent_past_discoveries,
 )
+
+# date.fromisoformat also reads compact and week forms (20261120, 2026-W47-5); the cursor is only
+# ever the extended calendar date the API itself serves.
+CALENDAR_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 class MountainIndexView(APIView):
@@ -69,3 +79,28 @@ class RandomMountainView(APIView):
         mountain = self.get_random_mountain.execute(exclude)
 
         return Response(represent_mountain(mountain, self.media_base_url))
+
+
+class PastDiscoveriesView(APIView):
+    list_past_discoveries: ListPastDiscoveries | None = None
+
+    def get(self, request):
+        page = self.list_past_discoveries.execute(_before(request))
+
+        return Response(represent_past_discoveries(page))
+
+
+def _before(request) -> date | None:
+    # Only the first value counts, as for every repeated query parameter of this API.
+    values = request.query_params.getlist("before")
+    if not values:
+        return None
+
+    value = values[0]
+    if not CALENDAR_DATE.fullmatch(value):
+        raise InvalidCursor
+
+    try:
+        return date.fromisoformat(value)
+    except ValueError as error:
+        raise InvalidCursor from error

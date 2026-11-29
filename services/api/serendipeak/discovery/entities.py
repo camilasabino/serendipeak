@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from serendipeak.catalog.entities import Mountain, MountainStatus
+from serendipeak.catalog.entities import Continent, Country, Mountain, MountainStatus
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,12 +17,6 @@ class RecentDiscovery:
 
 
 @dataclass(frozen=True, slots=True)
-class PruneResult:
-    cutoff: date
-    deleted: int
-
-
-@dataclass(frozen=True, slots=True)
 class DiscoveryHistoryEntry:
     date: date
     mountain_slug: str
@@ -35,5 +29,36 @@ class DiscoveryHistoryEntry:
 @dataclass(frozen=True, slots=True)
 class DiscoveryHistory:
     today: date
-    kept_since: date
+    listed_since: date
     entries: tuple[DiscoveryHistoryEntry, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ArchivedMountain:
+    """The part of a discovered mountain the public archive can show, as the mountain is now."""
+
+    slug: str
+    name: str
+    status: MountainStatus
+    continent: Continent
+    countries: tuple[Country, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ArchivedDiscovery:
+    date: date
+    mountain: ArchivedMountain
+
+
+@dataclass(frozen=True, slots=True)
+class PastDiscovery:
+    date: date
+    # None while the mountain is not listed: the day stays in the archive, the mountain does not.
+    mountain: ArchivedMountain | None
+
+
+@dataclass(frozen=True, slots=True)
+class PastDiscoveriesPage:
+    discoveries: tuple[PastDiscovery, ...]
+    # The cursor of the next, older page; None when this page reaches the oldest discovery.
+    next_before: date | None

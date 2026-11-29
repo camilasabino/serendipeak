@@ -93,6 +93,27 @@
 	color: var(--sp-text-muted);
 }
 
+/* A quiet way back through earlier days: a text link, so it never competes with Explore. */
+.closingLink {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	margin-top: 0.4rem;
+	border-radius: 2px;
+	color: var(--sp-link);
+	font: 600 0.9375rem / 1.3 var(--sp-face-ui);
+	text-decoration: underline;
+	text-decoration-color: var(--sp-link-rule);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.25em;
+}
+
+.closingLink:hover {
+	color: var(--sp-text);
+	text-decoration-color: currentColor;
+}
+
 /* On a phone the sheet's parts become items of the page grid, so the masthead can sit above the
    stage while the DOM, and the Viewer, stay where they are. Gutters come from the inherited
    --sheet-gutter, and the grid's own padding closes the page. */

@@ -5,6 +5,7 @@ from django.db import IntegrityError, connection, transaction
 from django.db.models import ProtectedError
 
 from serendipeak.persistence.models import DailyDiscoveryRecord, MountainRecord
+from tests.support.migrations import applied_head, latest_head, migrate_to, migrate_to_latest
 from tests.support.records import image_record, insert_error, mountain_record
 
 DAY = datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=30)
@@ -137,8 +138,6 @@ def test_a_mountain_without_dependents_can_be_deleted(mountain):
 
 
 TODAY = datetime.datetime.now(datetime.UTC).date()
-OLDEST_RETAINED = TODAY - datetime.timedelta(days=365)
-EXPIRED = OLDEST_RETAINED - datetime.timedelta(days=1)
 
 
 def discovery_on(day, mountain):
@@ -147,26 +146,19 @@ def discovery_on(day, mountain):
     return record
 
 
-def test_the_oldest_retained_date_cannot_be_deleted(mountain):
-    discovery_on(OLDEST_RETAINED, mountain)
+@pytest.mark.parametrize("age_in_days", [0, 365, 366, 3650])
+def test_no_discovery_can_be_deleted_however_old(mountain, age_in_days):
+    day = TODAY - datetime.timedelta(days=age_in_days)
+    discovery_on(day, mountain)
 
-    error = database_error(DailyDiscoveryRecord.objects.filter(date=OLDEST_RETAINED).delete)
+    error = database_error(DailyDiscoveryRecord.objects.filter(date=day).delete)
 
     assert error.sqlstate == RESTRICT_VIOLATION
-    assert DailyDiscoveryRecord.objects.filter(date=OLDEST_RETAINED).exists()
+    assert DailyDiscoveryRecord.objects.filter(date=day).exists()
 
 
-def test_a_date_beyond_the_retention_window_can_be_deleted(mountain):
-    discovery_on(EXPIRED, mountain)
-
-    deleted, _ = DailyDiscoveryRecord.objects.filter(date=EXPIRED).delete()
-
-    assert deleted == 1
-    assert not DailyDiscoveryRecord.objects.exists()
-
-
-def test_a_bulk_delete_that_includes_a_retained_row_deletes_nothing(mountain):
-    discovery_on(EXPIRED, mountain)
+def test_a_bulk_delete_of_old_and_recent_rows_deletes_nothing(mountain):
+    discovery_on(TODAY - datetime.timedelta(days=3650), mountain)
     discovery_on(TODAY, mountain)
 
     error = database_error(DailyDiscoveryRecord.objects.all().delete)
@@ -175,20 +167,35 @@ def test_a_bulk_delete_that_includes_a_retained_row_deletes_nothing(mountain):
     assert DailyDiscoveryRecord.objects.count() == 2
 
 
-def test_todays_discovery_cannot_be_deleted(mountain):
-    discovery_on(TODAY, mountain)
-
-    error = database_error(DailyDiscoveryRecord.objects.filter(date=TODAY).delete)
-
-    assert error.sqlstate == RESTRICT_VIOLATION
-
-
-def test_an_expired_discovery_still_cannot_be_updated(mountain, other_mountain):
-    discovery_on(EXPIRED, mountain)
+def test_an_old_discovery_cannot_be_updated(mountain, other_mountain):
+    old = TODAY - datetime.timedelta(days=3650)
+    discovery_on(old, mountain)
 
     error = database_error(
-        lambda: DailyDiscoveryRecord.objects.filter(date=EXPIRED).update(mountain=other_mountain)
+        lambda: DailyDiscoveryRecord.objects.filter(date=old).update(mountain=other_mountain)
     )
 
     assert error.sqlstate == RESTRICT_VIOLATION
-    assert DailyDiscoveryRecord.objects.get(date=EXPIRED).mountain_id == mountain.id
+    assert DailyDiscoveryRecord.objects.get(date=old).mountain_id == mountain.id
+
+
+@pytest.mark.django_db(transaction=True)
+class TestPermanentRetentionMigration:
+    def test_reversing_it_restores_the_retention_exception_and_reapplying_removes_it(self):
+        def definition():
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT pg_get_functiondef('daily_discovery_reject_change'::regproc)"
+                )
+                return cursor.fetchone()[0]
+
+        assert "TG_OP" not in definition()
+        try:
+            migrate_to(("catalog", "0025_mountain_description"))
+            assert "- 365" in definition()
+        finally:
+            migrate_to_latest()
+
+        assert applied_head() == latest_head()
+        assert "TG_OP" not in definition()
+        assert "daily_discovery rows are immutable" in definition()

@@ -7,8 +7,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
 
 from serendipeak.catalog.entities import MountainStatus
-from serendipeak.discovery.history import ListDailyDiscoveries
-from serendipeak.discovery.retention import RETENTION_DAYS
+from serendipeak.discovery.history import LISTED_DAYS, ListDailyDiscoveries
 from serendipeak.persistence.catalog_store import DjangoCatalogStore
 from serendipeak.persistence.discovery_history_reader import DjangoDiscoveryHistoryReader
 from tests.studio.support import text_of
@@ -91,12 +90,10 @@ def test_the_page_offers_nothing_to_change(editor_client):
     assert not re.search(r"\b(Edit|Delete|Remove|Add)\b", table)
 
 
-def test_only_the_retention_window_is_shown_at_most_366_rows(
-    editor_client, django_assert_num_queries
-):
+def test_only_the_last_year_is_listed_at_most_366_rows(editor_client, django_assert_num_queries):
     discoveries = [
         catalog_discovery(days_ago(count), (ACONCAGUA, DENALI)[count % 2])
-        for count in range(RETENTION_DAYS + 40)
+        for count in range(LISTED_DAYS + 40)
     ]
     load(discoveries)
 
@@ -104,9 +101,9 @@ def test_only_the_retention_window_is_shown_at_most_366_rows(
         body = text_of(editor_client.get(URL))
 
     assert len(rows_of(body)) == 366
-    assert days_ago(RETENTION_DAYS).strftime("%a %-d %b %Y") in body
-    assert days_ago(RETENTION_DAYS + 1).strftime("%a %-d %b %Y") not in body
-    assert f"Days before {days_ago(RETENTION_DAYS):%-d %b %Y} are no longer kept." in body
+    assert days_ago(LISTED_DAYS).strftime("%a %-d %b %Y") in body
+    assert days_ago(LISTED_DAYS + 1).strftime("%a %-d %b %Y") not in body
+    assert f"this page lists the days since {days_ago(LISTED_DAYS):%-d %b %Y}." in body
     listing = [q for q in captured.captured_queries if '"daily_discovery"' in q["sql"]]
     assert len(listing) == 1
 

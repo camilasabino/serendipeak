@@ -3,17 +3,25 @@ import type {
 	DailyMountainResult,
 	MountainIndexResult,
 	MountainResult,
+	PastDiscoveriesResult,
 	RandomMountainResult,
 	Unreachable
 } from './contract';
 import type { PreviewGrant } from '../editorial/preview/previewGrant';
-import type { MountainApi, MountainPreviewApi } from './MountainApi';
-import { hasErrorCode, isDailyMountain, isMountain, isMountainIndex } from './schema';
+import type { DiscoveryArchiveApi, MountainApi, MountainPreviewApi } from './MountainApi';
+import {
+	hasErrorCode,
+	isDailyMountain,
+	isMountain,
+	isMountainIndex,
+	isPastDiscoveriesPage
+} from './schema';
 
 export const DEFAULT_TIMEOUT_MS = 5_000;
 
 const MOUNTAIN_NOT_FOUND = 'MOUNTAIN_NOT_FOUND';
 const NO_ELIGIBLE_MOUNTAINS = 'NO_ELIGIBLE_MOUNTAINS';
+const INVALID_CURSOR = 'INVALID_CURSOR';
 
 export interface HttpMountainApiOptions {
 	baseUrl: string;
@@ -23,7 +31,7 @@ export interface HttpMountainApiOptions {
 
 type Exchange = Unreachable | { kind: 'response'; status: number; ok: boolean; body: unknown };
 
-export class HttpMountainApi implements MountainApi, MountainPreviewApi {
+export class HttpMountainApi implements MountainApi, MountainPreviewApi, DiscoveryArchiveApi {
 	private readonly baseUrl: string;
 	private readonly fetchFn: typeof globalThis.fetch;
 	private readonly timeoutMs: number;
@@ -116,6 +124,24 @@ export class HttpMountainApi implements MountainApi, MountainPreviewApi {
 		}
 		if (exchange.ok && isMountain(exchange.body)) {
 			return { kind: 'found', mountain: exchange.body };
+		}
+
+		return apiError(exchange.status);
+	}
+
+	// The API lets caches keep a page for a few minutes, so this request honours HTTP caching.
+	async getPastDiscoveries(before?: string): Promise<PastDiscoveriesResult> {
+		const query = before === undefined ? '' : `?before=${encodeURIComponent(before)}`;
+		const exchange = await this.get(`/api/v1/discoveries${query}`, { noStore: false });
+		if (exchange.kind === 'unreachable') {
+			return exchange;
+		}
+
+		if (exchange.status === 400 && hasErrorCode(exchange.body, INVALID_CURSOR)) {
+			return { kind: 'invalid-cursor' };
+		}
+		if (exchange.ok && isPastDiscoveriesPage(exchange.body)) {
+			return { kind: 'found', page: exchange.body };
 		}
 
 		return apiError(exchange.status);

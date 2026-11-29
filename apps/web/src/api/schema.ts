@@ -5,6 +5,7 @@ import {
 	isRangeInBounds
 } from './cameraBounds';
 import type {
+	ArchivedMountain,
 	CameraFraming,
 	Continent,
 	Coordinates,
@@ -15,6 +16,8 @@ import type {
 	MountainImage,
 	MountainIndexEntry,
 	MountainSources,
+	PastDiscoveriesPage,
+	PastDiscovery,
 	Region,
 	RegionReference
 } from './contract';
@@ -232,6 +235,48 @@ export function isCalendarDate(value: unknown): value is string {
 
 export function isDailyMountain(value: unknown): value is DailyMountain {
 	return isRecord(value) && isCalendarDate(value.date) && isMountain(value.mountain);
+}
+
+function isArchivedMountain(value: unknown): value is ArchivedMountain {
+	return (
+		isRecord(value) &&
+		isValidSlug(value.slug) &&
+		isNonEmptyString(value.name) &&
+		isContinent(value.continent) &&
+		areDistinctCountries(value.countries)
+	);
+}
+
+function isPastDiscovery(value: unknown): value is PastDiscovery {
+	return (
+		isRecord(value) &&
+		isCalendarDate(value.date) &&
+		(value.mountain === null || isArchivedMountain(value.mountain))
+	);
+}
+
+// ISO calendar dates order as strings. Strictly descending dates are what make the cursor safe: a
+// repeated or out-of-order day would be shown twice or skipped across pages.
+function isNewestFirst(discoveries: PastDiscovery[]): boolean {
+	return discoveries.every(
+		(discovery, index) => index === 0 || discovery.date < discoveries[index - 1]!.date
+	);
+}
+
+export function isPastDiscoveriesPage(value: unknown): value is PastDiscoveriesPage {
+	if (!isRecord(value) || !Array.isArray(value.discoveries)) {
+		return false;
+	}
+	const discoveries: unknown[] = value.discoveries;
+	if (!discoveries.every(isPastDiscovery) || !isNewestFirst(discoveries)) {
+		return false;
+	}
+
+	const oldest = discoveries.at(-1);
+	return (
+		value.nextBefore === null ||
+		(isCalendarDate(value.nextBefore) && oldest !== undefined && value.nextBefore === oldest.date)
+	);
 }
 
 export function hasErrorCode(body: unknown, code: string): boolean {

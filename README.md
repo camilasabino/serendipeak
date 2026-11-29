@@ -13,6 +13,7 @@ SerendiPeak is a mountain discovery and exploration experience. Explore the worl
 Every day the site features one mountain from a curated catalog, inviting visitors to explore the landscape and learn about the place behind it.
 
 - **Discover today's mountain.** A daily selection, chosen per UTC date, shared by every visitor and kept across restarts.
+- **Revisit past discoveries.** Every mountain of the day is kept for good in a chronological archive at [/discoveries](https://serendipeak.com/discoveries), grouped by month and linked to each mountain's page.
 - **Explore another.** Travel to a different mountain without leaving the 3D experience.
 - **Browse the atlas.** Every published mountain as a marker on an interactive globe at [/atlas](https://serendipeak.com/atlas). The list opens one level at a time: a continent opens to its mountains and mountain ranges, and a range to its subranges and the mountains below it. Filter by country, elevation band or mountain range and sort by name or elevation: the list narrows to one sorted set of matches, the globe keeps only their markers, and a country or range also turns the globe to frame them. Nearby markers are decluttered, and a chooser opens where several overlap.
 - **Search by name.** Find a mountain from any page, ignoring case and accents. Search is keyboard operable and announces its results.
@@ -77,7 +78,7 @@ flowchart LR
 
 - **Ports and adapters in the backend.** `catalog` and `discovery` hold entities, use cases and pure rules, and import no Django, DRF or database code. Persistence, HTTP and CLI are adapters, and architecture tests fail when an import crosses the boundary. Details in the [developer reference](docs/engineering/developer-reference.md).
 - **Invariants live in the database.** Constraints, `PROTECT` foreign keys and triggers guard what must never break: immutable daily discoveries, acyclic and immutable regions, and photograph keys tied to their checksum.
-- **Idempotent daily discovery.** The first request of a UTC date inserts with `ON CONFLICT DO NOTHING` and re-reads the stored row, so concurrent requests converge without locks or retries.
+- **Idempotent daily discovery.** The first request of a UTC date inserts with `ON CONFLICT DO NOTHING` and re-reads the stored row, so concurrent requests converge without locks or retries. Stored days are permanent, and the archive pages through them by date cursor.
 - **Immutable media.** Photographs are content-addressed by SHA-256 and served with long-lived immutable caching; changing a rendition parameter means a new rendition version, never overwritten bytes.
 - **Contract-first API.** The response shapes of the original implementation are kept as frozen fixtures in `contracts/v1/`, checked byte for byte, and the API tests compare every response against them.
 - **Hardened by default.** Studio access is deny-by-default and role-based, sign-in is throttled, cookies are scoped and `HttpOnly`, and production refuses to start with unsafe proxy, host or media settings. The web build fails if test-only diagnostics reach the production bundle.

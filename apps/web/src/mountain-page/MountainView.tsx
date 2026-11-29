@@ -1,6 +1,8 @@
+import Link from 'next/link';
 import { useRef } from 'react';
 import type { Mountain } from '../api/contract';
 import { AtlasReturnLink } from '../atlas/AtlasReturnLink';
+import { DISCOVERIES_LINK_LABEL, DISCOVERIES_PATH } from '../discoveries/discoveriesCopy';
 import { ExploreControl } from '../explore/ExploreControl';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import { NearbyMountains } from '../nearby/NearbyMountains';
@@ -60,6 +62,10 @@ export function MountainView({
 					<ContourMotif pattern={CLOSING_CONTOURS} level="index" className={styles.closingMotif} />
 					<p className={styles.cue}>{DAILY_CUE}</p>
 					<p className={styles.closingNote}>{DAILY_CLOSING_NOTE}</p>
+					<Link className={styles.closingLink} href={DISCOVERIES_PATH}>
+						{DISCOVERIES_LINK_LABEL}
+						<span aria-hidden="true"> →</span>
+					</Link>
 				</div>
 			)}
 		</div>

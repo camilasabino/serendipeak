@@ -22,9 +22,10 @@ test.describe('sitemap.xml', () => {
 		expect(response.headers()['content-type']).toBe('application/xml; charset=utf-8');
 		expect(response.headers()['cache-control']).toBe('public, max-age=0, s-maxage=300');
 		expect(xml).toContain('xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"');
-		expect(urls.slice(0, 3)).toEqual([
+		expect(urls.slice(0, 4)).toEqual([
 			`${SITE_ORIGIN}/`,
 			`${SITE_ORIGIN}/atlas`,
+			`${SITE_ORIGIN}/discoveries`,
 			`${SITE_ORIGIN}/about`
 		]);
 		expect(urls).toContain(`${SITE_ORIGIN}/mountains/aconcagua`);

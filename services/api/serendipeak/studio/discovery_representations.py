@@ -21,5 +21,5 @@ def list_context(history: DiscoveryHistory) -> dict:
             )
             for entry in history.entries
         ],
-        "kept_since": history.kept_since,
+        "listed_since": history.listed_since,
     }

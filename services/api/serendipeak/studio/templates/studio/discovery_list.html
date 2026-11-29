@@ -6,7 +6,7 @@
 		<h1 class="page-title">Daily discoveries</h1>
 	</header>
 
-	<p class="lede">The mountain the site showed on each day, newest first. A day's choice never changes once made, so this record is read only. Days before {{ kept_since|date:"j M Y" }} are no longer kept.</p>
+	<p class="lede">The mountain the site showed on each day, newest first. A day's choice never changes once made, so this record is read only. Every day stays recorded; this page lists the days since {{ listed_since|date:"j M Y" }}.</p>
 
 	{% if rows %}
 		<p class="result-count" role="status">{{ rows|length }} day{{ rows|length|pluralize }} recorded.</p>

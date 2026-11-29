@@ -50,7 +50,14 @@ from serendipeak.catalog.region_changes import (
 from serendipeak.catalog.regions import MountainRegion, UnknownRegion, build_region_path
 from serendipeak.catalog.relocation import RelocationOutcome
 from serendipeak.catalog.summary import SummaryViolation, summary_violations
-from serendipeak.discovery.entities import DailyMountain, DiscoveryHistoryEntry, RecentDiscovery
+from serendipeak.discovery.entities import (
+    ArchivedDiscovery,
+    ArchivedMountain,
+    DailyMountain,
+    DiscoveryHistoryEntry,
+    RecentDiscovery,
+)
+from serendipeak.discovery.list_past_discoveries import ListPastDiscoveries
 from serendipeak.errors import InfrastructureError
 from tests.support.catalog import index_entry_of
 from tests.support.geography import reference as geography_reference
@@ -761,13 +768,6 @@ class InMemoryDailyDiscoveryRepository:
 
         return self.find_by_date(day)
 
-    def delete_before(self, cutoff):
-        expired = [day for day in self._mountain_ids if day < cutoff]
-        for day in expired:
-            del self._mountain_ids[day]
-
-        return len(expired)
-
 
 class InMemoryDiscoveryHistoryReader:
     def __init__(self, entries=()):
@@ -775,6 +775,36 @@ class InMemoryDiscoveryHistoryReader:
 
     def list_between(self, first, last):
         return tuple(entry for entry in self._entries if first <= entry.date <= last)
+
+
+class InMemoryDiscoveryArchiveReader:
+    def __init__(self, discoveries=()):
+        self._discoveries = tuple(discoveries)
+        self.limits = []
+
+    def list_before(self, before, limit):
+        self.limits.append(limit)
+        older = sorted(
+            (discovery for discovery in self._discoveries if discovery.date < before),
+            key=lambda discovery: discovery.date,
+            reverse=True,
+        )
+
+        return tuple(older[:limit])
+
+
+def archived_discovery(day, mountain):
+    """The archive's view of a discovery of mountain, a catalog Mountain entity."""
+    return ArchivedDiscovery(
+        date=day,
+        mountain=ArchivedMountain(
+            slug=mountain.slug,
+            name=mountain.name.en,
+            status=mountain.status,
+            continent=mountain.continent,
+            countries=mountain.countries,
+        ),
+    )
 
 
 def discovery_entry(day, slug="aconcagua", status=MountainStatus.ACTIVE):
@@ -886,3 +916,8 @@ class SyntheticPhotographProcessor:
 def unused_preview():
     """A preview use case for routes under test that never reach it."""
     return GetMountainPreview(InMemoryMountainCatalogReader(), object(), ManualClock(None))
+
+
+def unused_past_discoveries():
+    """A discovery archive for routes under test that never reach it."""
+    return ListPastDiscoveries(InMemoryDiscoveryArchiveReader(), FixedClock(None))

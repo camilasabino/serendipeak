@@ -10,10 +10,12 @@ from serendipeak.catalog.get_mountain_preview import GetMountainPreview
 from serendipeak.catalog.slug import RESERVED_SLUGS
 from serendipeak.discovery.get_random_mountain import GetRandomMountain
 from serendipeak.discovery.get_todays_mountain import GetTodaysMountain
+from serendipeak.discovery.list_past_discoveries import ListPastDiscoveries
 from serendipeak.httpapi.views import (
     MountainBySlugView,
     MountainIndexView,
     MountainPreviewView,
+    PastDiscoveriesView,
     RandomMountainView,
     TodaysMountainView,
 )
@@ -37,6 +39,9 @@ register_converter(MountainPathSlugConverter, "mountain_slug")
 # Short enough that a newly published or deactivated mountain reaches visitors within minutes,
 # without a deployment of the web.
 MOUNTAIN_INDEX_MAX_AGE_SECONDS = 300
+# A past day never changes its mountain, but the mountain's name and listing can, and yesterday
+# joins the archive at 00:00 UTC; the same few minutes bound both.
+PAST_DISCOVERIES_MAX_AGE_SECONDS = 300
 
 
 def noindex(view):
@@ -74,6 +79,7 @@ def mountain_urlpatterns(
     get_todays_mountain: GetTodaysMountain,
     get_random_mountain: GetRandomMountain,
     get_preview: GetMountainPreview,
+    list_past_discoveries: ListPastDiscoveries,
     media_base_url: str,
 ):
     # The wrapper also covers the error responses, which DRF returns from inside the view.
@@ -96,6 +102,13 @@ def mountain_urlpatterns(
             cached_when_successful(
                 MountainIndexView.as_view(get_index=get_index),
                 max_age=MOUNTAIN_INDEX_MAX_AGE_SECONDS,
+            ),
+        ),
+        path(
+            "api/v1/discoveries",
+            cached_when_successful(
+                PastDiscoveriesView.as_view(list_past_discoveries=list_past_discoveries),
+                max_age=PAST_DISCOVERIES_MAX_AGE_SECONDS,
             ),
         ),
         path(

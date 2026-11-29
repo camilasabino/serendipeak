@@ -12,6 +12,7 @@ describe('sitemapPaths', () => {
 		expect(sitemapPaths(['k2', 'aconcagua', 'denali'])).toEqual([
 			'/',
 			'/atlas',
+			'/discoveries',
 			'/about',
 			'/mountains/aconcagua',
 			'/mountains/denali',
@@ -28,7 +29,7 @@ describe('sitemapPaths', () => {
 	});
 
 	it('lists only the static pages for an empty catalog', () => {
-		expect(sitemapPaths([])).toEqual(['/', '/atlas', '/about']);
+		expect(sitemapPaths([])).toEqual(['/', '/atlas', '/discoveries', '/about']);
 	});
 
 	it('encodes a slug the way the mountain links do', () => {
@@ -49,6 +50,7 @@ describe('buildSitemapXml', () => {
 		expect(locs(buildSitemapXml(ORIGIN, ['aconcagua']))).toEqual([
 			`${ORIGIN}/`,
 			`${ORIGIN}/atlas`,
+			`${ORIGIN}/discoveries`,
 			`${ORIGIN}/about`,
 			`${ORIGIN}/mountains/aconcagua`
 		]);

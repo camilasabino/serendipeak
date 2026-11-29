@@ -137,6 +137,10 @@ describe('permalink composition', () => {
 		expect(html).not.toContain("Today's discovery");
 		expect(html).not.toContain('Tomorrow, another mountain.');
 	});
+
+	it('offers no link to past discoveries', () => {
+		expect(anchorsOf(html).some(({ href }) => href === '/discoveries')).toBe(false);
+	});
 });
 
 describe('daily composition', () => {
@@ -157,6 +161,15 @@ describe('daily composition', () => {
 	it('shows no Today label before the name and no date', () => {
 		expect(textsOf(html, 'p')).not.toContain('Today');
 		expect(html).not.toContain('<time');
+	});
+
+	it('closes with one quiet link to past discoveries, after the closing note', () => {
+		const archive = anchorsOf(html).filter(({ href }) => href === '/discoveries');
+
+		expect(archive.map(({ text }) => text)).toEqual(['Past discoveries →']);
+		expect(html.indexOf('href="/discoveries"')).toBeGreaterThan(
+			html.indexOf('A new mountain is chosen every day at 00:00 UTC.')
+		);
 	});
 
 	it('does not link back to itself', () => {

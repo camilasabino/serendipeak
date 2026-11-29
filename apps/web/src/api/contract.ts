@@ -83,6 +83,28 @@ export interface DailyMountain {
 	mountain: Mountain;
 }
 
+/** A discovered mountain as the archive shows it: only what names and places it. */
+export interface ArchivedMountain {
+	slug: string;
+	name: string;
+	continent: Continent;
+	countries: Country[];
+}
+
+export interface PastDiscovery {
+	/** The UTC calendar date, YYYY-MM-DD. */
+	date: string;
+	/** Null when the mountain is no longer listed: the day stays in the archive, the mountain does not. */
+	mountain: ArchivedMountain | null;
+}
+
+export interface PastDiscoveriesPage {
+	/** Newest first. Only days with a recorded discovery appear. */
+	discoveries: PastDiscovery[];
+	/** The cursor of the next, older page; null on the oldest one. */
+	nextBefore: string | null;
+}
+
 export type ApiError = { kind: 'api-error'; status: number };
 
 export type Unreachable = { kind: 'unreachable' };
@@ -104,3 +126,9 @@ export type RandomMountainResult =
 
 export type MountainIndexResult =
 	{ kind: 'found'; mountains: MountainIndexEntry[] } | ApiError | Unreachable;
+
+export type PastDiscoveriesResult =
+	| { kind: 'found'; page: PastDiscoveriesPage }
+	| { kind: 'invalid-cursor' }
+	| ApiError
+	| Unreachable;

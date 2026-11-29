@@ -3,7 +3,12 @@ from datetime import date
 from typing import Protocol
 from uuid import UUID
 
-from serendipeak.discovery.entities import DailyMountain, DiscoveryHistoryEntry, RecentDiscovery
+from serendipeak.discovery.entities import (
+    ArchivedDiscovery,
+    DailyMountain,
+    DiscoveryHistoryEntry,
+    RecentDiscovery,
+)
 
 
 class DailyDiscoveryRepository(Protocol):
@@ -27,19 +32,19 @@ class DailyDiscoveryRepository(Protocol):
         is only checked when the insert commits.
         """
 
-    def delete_before(self, cutoff: date) -> int:
-        """Delete the discoveries dated before cutoff and return how many were deleted.
-
-        Atomic and committed when this returns. A date from cutoff on is never deleted;
-        running it again deletes nothing. The database refuses to delete a discovery that
-        is inside the retention window whatever cutoff is passed, and that refusal is an
-        InfrastructureError that deletes nothing.
-        """
-
 
 class DiscoveryHistoryReader(Protocol):
     def list_between(self, first: date, last: date) -> Sequence[DiscoveryHistoryEntry]:
         """Return the discoveries dated from first to last, both inclusive, in no particular order.
 
         Each carries its mountain's slug, English name and current status, whatever that status.
+        """
+
+
+class DiscoveryArchiveReader(Protocol):
+    def list_before(self, before: date, limit: int) -> Sequence[ArchivedDiscovery]:
+        """Return at most limit discoveries dated strictly before before, newest first.
+
+        Each carries its mountain as it is now, whatever its status. Reads only, in a bounded
+        number of queries that does not grow with limit.
         """

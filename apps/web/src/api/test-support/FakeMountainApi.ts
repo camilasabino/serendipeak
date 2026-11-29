@@ -2,9 +2,10 @@ import type {
 	DailyMountainResult,
 	MountainIndexResult,
 	MountainResult,
+	PastDiscoveriesResult,
 	RandomMountainResult
 } from '../contract';
-import type { MountainApi, MountainPreviewApi } from '../MountainApi';
+import type { DiscoveryArchiveApi, MountainApi, MountainPreviewApi } from '../MountainApi';
 
 export interface FakeMountainApiResults {
 	mountain?: MountainResult;
@@ -12,15 +13,17 @@ export interface FakeMountainApiResults {
 	random?: RandomMountainResult;
 	preview?: MountainResult;
 	index?: MountainIndexResult;
+	pastDiscoveries?: PastDiscoveriesResult;
 }
 
-export class FakeMountainApi implements MountainApi, MountainPreviewApi {
+export class FakeMountainApi implements MountainApi, MountainPreviewApi, DiscoveryArchiveApi {
 	readonly getMountainCalls: string[] = [];
 	readonly getMountainPreviewCalls: string[] = [];
 	getDailyMountainCalls = 0;
 	getMountainIndexCalls = 0;
 	readonly getMountainIndexOptions: ({ fresh?: boolean } | undefined)[] = [];
 	readonly getRandomMountainCalls: (string | undefined)[] = [];
+	readonly getPastDiscoveriesCalls: (string | undefined)[] = [];
 
 	constructor(private readonly results: FakeMountainApiResults = {}) {}
 
@@ -48,5 +51,10 @@ export class FakeMountainApi implements MountainApi, MountainPreviewApi {
 	async getRandomMountain(exclude?: string): Promise<RandomMountainResult> {
 		this.getRandomMountainCalls.push(exclude);
 		return this.results.random ?? { kind: 'unreachable' };
+	}
+
+	async getPastDiscoveries(before?: string): Promise<PastDiscoveriesResult> {
+		this.getPastDiscoveriesCalls.push(before);
+		return this.results.pastDiscoveries ?? { kind: 'unreachable' };
 	}
 }

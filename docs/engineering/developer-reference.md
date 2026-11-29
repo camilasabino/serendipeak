@@ -181,6 +181,34 @@ node scripts/verify-api.mjs http://127.0.0.1:8000 --include-stateful-today
 curl -i "http://127.0.0.1:8000/api/v1/mountains/random?exclude=aconcagua"
 ```
 
+### Past discoveries endpoint
+
+`GET /api/v1/discoveries[?before=YYYY-MM-DD]` returns the public archive of the mountains of the day, newest first, 30 days per page:
+
+```json
+{
+  "discoveries": [
+    {"date": "2026-11-28", "mountain": {"slug": "mount-everest", "name": "Mount Everest", "continent": {"code": "AS", "name": "Asia"}, "countries": [{"code": "CN", "name": "China"}, {"code": "NP", "name": "Nepal"}]}},
+    {"date": "2026-11-27", "mountain": null}
+  ],
+  "nextBefore": "2026-10-30"
+}
+```
+
+- **What a page holds.** The recorded discoveries dated strictly before `before`, at most 30, newest first. Without `before` the page ends the day before today (UTC): today's discovery belongs to Today, and joins the archive at 00:00 UTC. A `before` after today reads as today. Only persisted days appear: a day nobody visited has no row and is absent, and nothing is ever filled in for it. A mountain chosen on several days appears on each of them.
+- **Pagination.** `nextBefore` is the date of the page's oldest entry when an older one exists, and `null` on the oldest page. Passing it as `before` gives the next page; because the date is the table's primary key, consecutive pages never repeat or skip a day. The page size is fixed. The use case reads one row beyond the page to know whether another exists, so there is no count query.
+- **Visibility.** `mountain` is the mountain as it is now, not as it was on its day, and it is served only while the mountain is `active`: its slug (its current canonical one), English name, continent and countries, with the same rules as the index entry. For a mountain that is no longer listed (`inactive`, or any status other than `active`), the day stays and `mountain` is `null`; nothing else about it is served. A mountain listed again reappears. No id, status, timestamp, text, camera or photograph is served.
+- **Errors.** A `before` that is not an extended calendar date (`2026-11-20`; not `20261120`, a week date, a timestamp or an impossible date such as `2026-02-30`) answers `400 {"error":{"code":"INVALID_CURSOR","message":"before must be a calendar date written as YYYY-MM-DD"}}`. Only the first `before` is read. Any other failure answers `500` with code `INTERNAL_ERROR`. Only `GET` (and `HEAD`, `OPTIONS`) are served.
+- **Caching.** A successful answer carries `Cache-Control: public, max-age=300`; errors carry `no-store`. A past day never changes its mountain, but the mountain's name and listing can, and yesterday joins at midnight: five minutes bound both.
+- **Cost.** It only reads, never chooses or stores a discovery, and does not call the daily selection. A page is two queries whatever the archive length: a backward range scan of the date key with the mountain and continent joined, then the countries of the page's mountains (one query when the page is empty). With one row per day the archive stays small (about 3,650 rows in ten years), and reaching a page by cursor is an index range scan, not an offset.
+
+The v1 contract has no archive, so `contracts/v1/` is unchanged; `tests/api/test_past_discoveries.py` pins the shape.
+
+```sh
+curl -i http://127.0.0.1:8000/api/v1/discoveries
+curl -i "http://127.0.0.1:8000/api/v1/discoveries?before=2026-11-01"
+```
+
 ### CORS
 
 Only the origin in `CORS_ALLOWED_ORIGIN` is allowed, never a wildcard. A request from that origin gets `Access-Control-Allow-Origin` with the origin echoed; any other origin gets no `Access-Control-*` header. Allowed methods are `GET` and `OPTIONS`. Every response, errors included, carries `Vary: Origin`. The status code of a preflight answer is not part of the contract; what it grants is.
@@ -249,13 +277,9 @@ Local-only work is replaced by production's catalog: mountains created or edited
 
 ### Daily discovery retention
 
-Daily discoveries are kept for 365 days: a discovery is kept while its date is on or after today (UTC) minus 365 days, and older ones are deleted. The table is otherwise immutable, and the database enforces it: its trigger refuses every `UPDATE` and any `DELETE` of a row inside the window, judged by the database's own UTC date whatever the caller asks for. The 30-day window of the daily selection lies inside the retention window, so today's discovery and the history that excludes recent mountains are never affected. The trigger's constant mirrors `RETENTION_DAYS` in `serendipeak/discovery/retention.py`.
+Daily discoveries are a permanent record: every row is kept forever, and the public archive (see Past discoveries endpoint) reads them. The database enforces it: the `daily_discovery` trigger refuses every `UPDATE` and every `DELETE`, whatever the row's age. `TRUNCATE` is a statement rather than a row change, so test flushes still work, and a mountain with a discovery cannot be deleted (`PROTECT`). Days that a retention policy deleted before this rule are gone; they cannot be reconstructed from the catalog and are not backfilled.
 
-```bash
-uv run --env-file ../../.env python manage.py prune_daily_discoveries
-```
-
-The command is one `DELETE` on the date key, idempotent, and prints how many rows it removed and the cutoff. It is not scheduled by the application: a production deployment must run it daily (for example a Railway cron service) or the table grows without bound. The public request path never prunes.
+Until migration `0026_daily_discovery_permanent`, the trigger let a row older than 365 days be deleted and `manage.py prune_daily_discoveries` deleted them. The migration removes that exception (reversing it restores it), and the command is now a no-op that deletes nothing and exits successfully, so a schedule that still runs it cannot fail or remove history. Remove the command once no environment invokes it. The Studio's record still lists the last 365 days so its page stays bounded; that is a listing window, not retention.
 
 ### Geography and reference data
 
@@ -356,7 +380,7 @@ The Studio at `/studio/` is the only editorial interface. It edits the catalog i
 
 - **Regions.** `/studio/regions/` (tree, searchable by name in any language or by slug), `/studio/regions/<slug>/`, and for Editors `/studio/new-region/` (`?parent=<slug>` preselects the parent), `.../edit/`, `.../move/` and `.../delete/`. Create and edit take the English name, optional Spanish and Portuguese names (stored, not served by the API) and the Wikidata identifier; the slug is chosen on creation and immutable afterwards. A name that exists elsewhere stops the first submission with the existing regions listed. A move lists every region, with the unavailable ones disabled and the reason in the label, and asks for confirmation. A region with child regions or mountains cannot be deleted; the page shows what blocks it. The use cases and their locking are the ones of the region store; the Studio adds no write path of its own.
 - **Users.** `/studio/users/` (Editors only), `/studio/users/<id>/` (role and active state) and `/studio/users/<id>/password/`. The access guards of Users and roles apply through the screen, and a form that shows an access a colleague changed meanwhile is refused instead of overwriting it. An Editor cannot set their own password there: the change-password page asks for the current one. There is no screen that creates, renames or deletes an account.
-- **Daily discoveries.** `/studio/daily-discoveries/` (Viewer and Editor) is a read-only table of the last year: date, mountain, its status now and the recorded instant.
+- **Daily discoveries.** `/studio/daily-discoveries/` (Viewer and Editor) is a read-only table of the last year: date, mountain, its status now and the recorded instant. Older days stay recorded; the table only lists one year.
 
 #### Users and roles
 
@@ -483,7 +507,7 @@ The server also reads one runtime value, so changing it needs a restart but no n
 
 ### Sitemap and robots.txt
 
-`/sitemap.xml` and `/robots.txt` are Pages Router routes that write their response in `getServerSideProps` (`src/seo/`). The sitemap lists `/`, `/atlas`, `/about` and `/mountains/{slug}` for every mountain in the public index, which holds ACTIVE mountains only; it never lists draft or inactive mountains, former slugs, preview or editorial pages. It has no `lastmod`, `priority` or `changefreq`, because the index carries no trustworthy modification time.
+`/sitemap.xml` and `/robots.txt` are Pages Router routes that write their response in `getServerSideProps` (`src/seo/`). The sitemap lists `/`, `/atlas`, `/discoveries`, `/about` and `/mountains/{slug}` for every mountain in the public index, which holds ACTIVE mountains only; it never lists draft or inactive mountains, former slugs, preview or editorial pages. It has no `lastmod`, `priority` or `changefreq`, because the index carries no trustworthy modification time.
 
 - **Freshness.** The sitemap requests the index with `cache: 'no-store'` and `Cache-Control: no-cache`, so neither the runtime nor a shared cache in front of the API serves the 300-second public copy that the browser index uses. A published, deactivated or renamed mountain therefore shows up in the next generated sitemap; the response itself is cacheable by shared caches for 300 seconds (`s-maxage=300`, `max-age=0`). The remaining consistency window is at most five minutes, plus whatever an intermediary does that ignores request cache directives. A renamed mountain's former slug still answers with a permanent redirect meanwhile.
 - **Failures.** A missing or invalid `SITE_ORIGIN` answers `500`, and an unreachable, failing or malformed index answers `503` with `Retry-After`; both are `no-store`, plain text and carry no upstream detail. A sitemap is never published with only the static pages because of a failure; an empty active catalog is a success and lists only the static pages. URLs never derive from the request `Host`.
@@ -525,6 +549,17 @@ Cesium is imported only under `src/stage/globe/cesium/`, behind the framework-fr
 #### Site header
 
 The header shows Search, the Today, Atlas and About links and the unit selector. When the row does not fit, the links and the unit selector move behind a **Menu** disclosure button (`HeaderMenu`: ordinary links and buttons, closed by Escape, an outside press or focus leaving it, and by widening the header). The wordmark is hidden on very narrow headers.
+
+### Past discoveries
+
+`/discoveries` is a server-rendered archive of the mountains of the day (`src/discoveries/`), outside the 3D stage: it renders no globe, photograph or map, and navigating to it leaves the stage as the About page does. `getServerSideProps` reads one page from `GET /api/v1/discoveries` through `HttpMountainApi.getPastDiscoveries`, which only the server calls (`DiscoveryArchiveApi`), so the browser makes no request of its own after rendering. Today, the atlas and the mountain pages never call it, so an archive failure cannot affect them.
+
+- **Layout.** The days are grouped by month and year, newest first. Each listed mountain links to its permalink and shows its countries (or its continent when no country says more); a day whose mountain is no longer listed reads "No longer listed", with no name or link.
+- **Dates.** Every date is a UTC calendar date. Labels are formatted with `Intl.DateTimeFormat` in the `UTC` time zone from the date string, never from a local `Date`, so a reader west or east of UTC sees the same day and month, and the server and the browser render identical markup. Each day is a `time` element with its ISO date.
+- **Pagination.** 30 days per page. "Older discoveries" links to `/discoveries?before=<nextBefore>` (`rel="next"`) and every older page links back to "Latest discoveries". Pages are ordinary links rendered on the server, so they work without JavaScript and with back and forward. A `before` that is not a calendar date, or is repeated, answers the 404 page without calling the API.
+- **Search engines.** The newest page is in the sitemap and names `/discoveries` as canonical. Older pages carry `noindex, follow` and no canonical: they stay crawlable for their links, but per-date pages are not offered as search results.
+- **States and caching.** An empty archive points to Today; a cursor past the oldest day points back to the latest page. An unreachable, failing or malformed API renders the archive's own failure message with a Try again link, status `503` or `502` and `no-store`. A successful page carries `public, max-age=0, s-maxage=300`.
+- **Entry point.** The daily page's closing band ("Tomorrow, another mountain.") ends with a quiet "Past discoveries" link. The header stays Today, Atlas and About.
 
 ### Mountain search
 

@@ -1,6 +1,6 @@
 from django.db import migrations
 
-# Mirrors serendipeak.discovery.retention.RETENTION_DAYS; tests keep the two equal.
+# The retention window when this migration was written; 0026 removed the exception again.
 RETENTION_DAYS = 365
 
 AMEND_FUNCTION = f"""

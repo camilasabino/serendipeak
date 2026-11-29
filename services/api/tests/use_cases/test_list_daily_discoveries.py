@@ -1,8 +1,7 @@
 import datetime
 
 from serendipeak.catalog.entities import MountainStatus
-from serendipeak.discovery.history import ListDailyDiscoveries
-from serendipeak.discovery.retention import RETENTION_DAYS
+from serendipeak.discovery.history import LISTED_DAYS, ListDailyDiscoveries
 from tests.support.fakes import FixedClock, InMemoryDiscoveryHistoryReader, discovery_entry
 
 TODAY = datetime.date(2026, 11, 8)
@@ -24,24 +23,24 @@ def test_the_newest_day_comes_first():
     assert [entry.date for entry in history.entries] == [TODAY, days_ago(1), days_ago(2)]
 
 
-def test_the_window_is_the_retention_policy_with_today_included():
-    kept_edge = discovery_entry(days_ago(RETENTION_DAYS))
-    expired = discovery_entry(days_ago(RETENTION_DAYS + 1))
+def test_the_listing_covers_the_last_year_with_today_included():
+    listed_edge = discovery_entry(days_ago(LISTED_DAYS))
+    older = discovery_entry(days_ago(LISTED_DAYS + 1))
 
-    history = listing(expired, kept_edge, discovery_entry(TODAY)).execute()
+    history = listing(older, listed_edge, discovery_entry(TODAY)).execute()
 
-    assert history.kept_since == days_ago(RETENTION_DAYS)
-    assert [entry.date for entry in history.entries] == [TODAY, kept_edge.date]
+    assert history.listed_since == days_ago(LISTED_DAYS)
+    assert [entry.date for entry in history.entries] == [TODAY, listed_edge.date]
 
 
 def test_a_full_window_is_366_days():
-    entries = [discovery_entry(days_ago(count)) for count in range(RETENTION_DAYS + 1)]
+    entries = [discovery_entry(days_ago(count)) for count in range(LISTED_DAYS + 1)]
 
     assert len(listing(*entries).execute().entries) == 366
 
 
-def test_an_expired_discovery_the_cleanup_has_not_removed_yet_is_not_shown():
-    history = listing(discovery_entry(days_ago(RETENTION_DAYS + 40))).execute()
+def test_a_discovery_older_than_a_year_is_not_listed():
+    history = listing(discovery_entry(days_ago(LISTED_DAYS + 40))).execute()
 
     assert history.entries == ()
 

@@ -14,10 +14,13 @@ export const SCENARIOS = [
 	'server-error',
 	'no-eligible',
 	'catalog',
-	'regions'
+	'regions',
+	'no-discoveries'
 ];
 
 const INDEX_PATH = '/api/v1/mountains';
+const DISCOVERIES_PATH = '/api/v1/discoveries';
+const DISCOVERIES_PAGE_SIZE = 30;
 const API_PREFIX = `${INDEX_PATH}/`;
 const CONTROL_PREFIX = '/__control/';
 
@@ -191,12 +194,45 @@ function buildRoutes() {
 		index,
 		catalogIndex: catalogIndex(mountainsBySlug),
 		regionsIndex: regionsIndex(mountainsBySlug),
+		archive: archiveOf(mountainsBySlug),
 		daily: fixture('daily-mountain.json'),
 		notFound: fixture('error-mountain-not-found.json'),
 		internal: fixture('error-internal.json'),
 		noEligible: fixture('error-no-eligible-mountains.json'),
 		mountainsBySlug
 	};
+}
+
+// 40 recorded days from 2026-11-28 back across three months, with gaps where nobody visited, the
+// same mountain on several days, and one day whose mountain is no longer listed.
+const UNRECORDED_OFFSETS = new Set([3, 4, 17]);
+const UNLISTED_OFFSET = 6;
+
+function archiveOf(served) {
+	const mountains = [...served.values()].map(({ slug, name, continent, countries }) => ({
+		slug,
+		name,
+		continent,
+		countries
+	}));
+	const discoveries = [];
+	for (let offset = 0; discoveries.length < 40; offset += 1) {
+		if (UNRECORDED_OFFSETS.has(offset)) {
+			continue;
+		}
+		const date = new Date(Date.UTC(2026, 10, 28 - offset)).toISOString().slice(0, 10);
+		const mountain =
+			offset === UNLISTED_OFFSET ? null : mountains[discoveries.length % mountains.length];
+		discoveries.push({ date, mountain });
+	}
+	return discoveries;
+}
+
+function archivePage(archive, before) {
+	const older = before === null ? archive : archive.filter(({ date }) => date < before);
+	const discoveries = older.slice(0, DISCOVERIES_PAGE_SIZE);
+	const nextBefore = older.length > DISCOVERIES_PAGE_SIZE ? discoveries.at(-1).date : null;
+	return { discoveries, nextBefore };
 }
 
 async function readJson(request) {
@@ -220,6 +256,7 @@ export function createStubApi() {
 		index,
 		catalogIndex,
 		regionsIndex,
+		archive,
 		daily,
 		notFound,
 		internal,
@@ -286,7 +323,8 @@ export function createStubApi() {
 		};
 
 		const isIndex = pathname === INDEX_PATH;
-		if (request.method !== 'GET' || !(isIndex || pathname.startsWith(API_PREFIX))) {
+		const isArchive = pathname === DISCOVERIES_PATH;
+		if (request.method !== 'GET' || !(isIndex || isArchive || pathname.startsWith(API_PREFIX))) {
 			send(404, notFound);
 			return;
 		}
@@ -305,6 +343,20 @@ export function createStubApi() {
 				send(500, internal, { 'Cache-Control': 'no-store' });
 			} else {
 				send(200, { catalog: catalogIndex, regions: regionsIndex }[scenario] ?? index);
+			}
+			return;
+		}
+
+		if (isArchive) {
+			const before = new URLSearchParams(search).get('before');
+			if (scenario === 'malformed') {
+				send(200, '{"unexpected":true}');
+			} else if (scenario === 'server-error') {
+				send(500, internal, { 'Cache-Control': 'no-store' });
+			} else if (before !== null && !/^\d{4}-\d{2}-\d{2}$/.test(before)) {
+				send(400, { error: { code: 'INVALID_CURSOR', message: 'invalid cursor' } });
+			} else {
+				send(200, archivePage(scenario === 'no-discoveries' ? [] : archive, before));
 			}
 			return;
 		}
