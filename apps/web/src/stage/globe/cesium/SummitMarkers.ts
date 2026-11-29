@@ -1,4 +1,5 @@
 import type {
+	BillboardGraphics,
 	Cartesian2,
 	Cartesian3,
 	DistanceDisplayCondition,
@@ -14,6 +15,7 @@ import {
 	presentedPillMaxContentWidth,
 	type SummitMarker,
 	type SummitMarkerDisplay,
+	type SummitSprite,
 	type SummitSpriteSource
 } from '../marker';
 import type { CesiumModule } from './CesiumModule';
@@ -107,8 +109,28 @@ export class SummitMarkers implements SummitMarkerDisplay {
 		this.removeEntities();
 	}
 
+	/**
+	 * Redraws the disc and the pill for the stage's current pixel density, after it changed. The old
+	 * pill stays until the new one is ready, so nothing blinks.
+	 */
+	redrawForDensity(): void {
+		if (!this.current || !this.visible || this.viewer.isDestroyed()) {
+			return;
+		}
+
+		this.drawDisc(this.current.position);
+		this.drawPill(this.current);
+	}
+
 	private drawDisc(position: Cartesian3): void {
 		if (!this.visible || this.viewer.isDestroyed()) {
+			return;
+		}
+
+		const sprite = this.sprites.disc(renderRatio(this.viewer.scene.canvas));
+		const shown = this.viewer.entities.getById(SUMMIT_MARKER_ID)?.billboard;
+		if (shown) {
+			this.setImage(shown, sprite);
 			return;
 		}
 
@@ -116,11 +138,22 @@ export class SummitMarkers implements SummitMarkerDisplay {
 			id: SUMMIT_MARKER_ID,
 			position,
 			billboard: {
-				image: this.sprites.disc(renderRatio(this.viewer.scene.canvas)).image,
+				// Cesium sizes a billboard in CSS pixels, so a sprite drawn denser than that must be told
+				// its CSS size, or it is shown larger by the same factor.
+				image: sprite.image,
+				width: sprite.width,
+				height: sprite.height,
 				heightReference: this.heightReference,
 				distanceDisplayCondition: this.distance
 			}
 		});
+	}
+
+	private setImage(billboard: BillboardGraphics, sprite: SummitSprite): void {
+		const { ConstantProperty } = this.cesium;
+		billboard.image = new ConstantProperty(sprite.image);
+		billboard.width = new ConstantProperty(sprite.width);
+		billboard.height = new ConstantProperty(sprite.height);
 	}
 
 	private removeEntities(): void {
@@ -187,7 +220,7 @@ export class SummitMarkers implements SummitMarkerDisplay {
 
 		const shown = this.viewer.entities.getById(SUMMIT_LABEL_ID)?.billboard;
 		if (shown) {
-			shown.image = new this.cesium.ConstantProperty(sprite.image);
+			this.setImage(shown, sprite);
 			shown.pixelOffset = new this.cesium.ConstantProperty(offset);
 			return;
 		}
@@ -197,6 +230,8 @@ export class SummitMarkers implements SummitMarkerDisplay {
 			position,
 			billboard: {
 				image: sprite.image,
+				width: sprite.width,
+				height: sprite.height,
 				verticalOrigin: VerticalOrigin.BOTTOM,
 				pixelOffset: offset,
 				heightReference: this.heightReference,

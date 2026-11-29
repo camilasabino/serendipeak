@@ -153,14 +153,14 @@ function pinhole(camera: FakeCamera, canvas: { clientWidth: number; clientHeight
 	};
 }
 
-function setup() {
+function setup(canvasWidth = 800) {
 	const camera: FakeCamera = {
 		positionWC: new Cartesian3(),
 		directionWC: new Cartesian3(),
 		upWC: new Cartesian3()
 	};
 	lookDown(camera, 20, 10, 11_000_000);
-	const canvas = { clientWidth: 800, clientHeight: 600 };
+	const canvas = { width: canvasWidth, clientWidth: 800, clientHeight: 600 };
 	let destroyed = false;
 	const viewer = {
 		camera,
@@ -1890,5 +1890,94 @@ describe('AtlasMarkers refresh listener', () => {
 
 		markers.release();
 		expect(listeners.size).toBe(0);
+	});
+});
+
+describe('AtlasMarkers pixel density', () => {
+	const labelOf = (entity: cesium.Entity) => entity.label!;
+	const value = <T>(property: cesium.Property | undefined) => property!.getValue(NOW) as T;
+
+	it('draws labels at the size and padding the CSS pixels ask for on a standard display', async () => {
+		const { markers, entity } = setup();
+
+		markers.set([OLYMPUS]);
+		await attached();
+
+		const label = labelOf(entity(OLYMPUS.slug)!);
+		expect(value<string>(label.font)).toBe(ATLAS_MARKER_STYLE.labelFont);
+		expect(value<number>(label.scale)).toBe(1);
+		expect(value<number>(label.outlineWidth)).toBe(ATLAS_MARKER_STYLE.labelOutlinePixels);
+		expect(value<cesium.Cartesian2>(label.backgroundPadding)).toEqual(
+			new Cartesian2(MARKER_LABEL_PLATE.paddingPixels.x, MARKER_LABEL_PLATE.paddingPixels.y)
+		);
+	});
+
+	it('rasterizes labels at the pixel ratio and scales them back, so they keep their CSS size', async () => {
+		const { markers, entity } = setup(1600);
+
+		markers.set([OLYMPUS]);
+		await attached();
+
+		const label = labelOf(entity(OLYMPUS.slug)!);
+		expect(value<string>(label.font)).toBe('500 26px system-ui, sans-serif');
+		expect(value<number>(label.scale)).toBe(0.5);
+		expect(value<number>(label.outlineWidth)).toBe(ATLAS_MARKER_STYLE.labelOutlinePixels * 2);
+		expect(value<cesium.Cartesian2>(label.backgroundPadding)).toEqual(
+			new Cartesian2(MARKER_LABEL_PLATE.paddingPixels.x * 2, MARKER_LABEL_PLATE.paddingPixels.y * 2)
+		);
+		// Offsets are measured after scaling, so they stay as the CSS design has them.
+		expect(value<cesium.Cartesian2>(label.pixelOffset)).toEqual(
+			new Cartesian2(0, -ATLAS_MARKER_STYLE.labelOffsetPixels)
+		);
+	});
+
+	it('hands each dot its CSS size whatever density its image was drawn at', async () => {
+		const { markers, entity } = setup(1600);
+
+		markers.set([OLYMPUS]);
+		await attached();
+
+		const dot = entity(OLYMPUS.slug)!.billboard!;
+		expect(value<string>(dot.image)).toBe('dot:rest@2');
+		expect(value<number>(dot.width)).toBe(14);
+		expect(value<number>(dot.height)).toBe(14);
+	});
+
+	it('redraws dots, labels and the preview when the density changes, and keeps the emphasis', async () => {
+		const { markers, entity, canvas, sprites } = setup();
+
+		markers.set([OLYMPUS, ACONCAGUA]);
+		await attached();
+		markers.emphasize(OLYMPUS.slug);
+		await attached();
+
+		canvas.width = 1600;
+		markers.redrawForDensity();
+		await attached();
+
+		const emphasized = entity(OLYMPUS.slug)!;
+		expect(value<string>(emphasized.billboard!.image)).toBe('dot:emphasized@2');
+		expect(value<string>(entity(ACONCAGUA.slug)!.billboard!.image)).toBe('dot:rest@2');
+		expect(value<string>(labelOf(emphasized).font)).toBe('500 26px system-ui, sans-serif');
+		expect(value<number>(labelOf(entity(ACONCAGUA.slug)!).scale)).toBe(0.5);
+		expect(sprites.pill).toHaveBeenLastCalledWith(
+			OLYMPUS.name,
+			expect.any(String),
+			2,
+			expect.any(Number)
+		);
+	});
+
+	it('does nothing once released', async () => {
+		const { markers, entity, canvas } = setup();
+
+		markers.set([OLYMPUS]);
+		await attached();
+		const label = labelOf(entity(OLYMPUS.slug)!);
+		markers.release();
+		canvas.width = 1600;
+		markers.redrawForDensity();
+
+		expect(value<number>(label.scale)).toBe(1);
 	});
 });

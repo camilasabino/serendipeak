@@ -56,6 +56,7 @@ import { SummitMarkers } from './SummitMarkers';
 import { ViewerCameraFlight } from './ViewerCameraFlight';
 import { ViewerOrbit } from './ViewerOrbit';
 import { ViewerSummitOrbit } from './ViewerSummitOrbit';
+import { ViewerResolution } from './ViewerResolution';
 import { ViewSampler } from './ViewSampler';
 
 export const CESIUM_BASE_URL = '/cesium/';
@@ -130,6 +131,7 @@ export class CesiumGlobeScene implements GlobeScene {
 	/** An overview flight is in the air and gives way to the reader's first touch of the globe. */
 	private yieldingFlight = false;
 	private readonly summitMarkers: SummitMarkers;
+	private readonly resolution: ViewerResolution;
 	private destroyed = false;
 
 	static async create(
@@ -253,6 +255,8 @@ export class CesiumGlobeScene implements GlobeScene {
 		this.imagery = imagery;
 		this.failedBaseLayer = failedBaseLayer;
 		this.reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
+		// Before any marker is drawn, so every sprite is made for the density the stage renders at.
+		this.resolution = new ViewerResolution(viewer);
 		this.sampler = new ViewSampler(cesium, viewer);
 		this.flight = new ViewerCameraFlight(cesium, viewer, this.sampler, () => this.measureStage());
 		this.terrainSession = createTerrainCameraSession();
@@ -280,6 +284,10 @@ export class CesiumGlobeScene implements GlobeScene {
 
 		const markers = new SummitMarkers(cesium, viewer, sprites);
 		this.summitMarkers = markers;
+		this.resolution.listen(() => {
+			markers.redrawForDensity();
+			this.atlasMarkers.redrawForDensity();
+		});
 		const terrain = createCesiumTerrainSource(cesium, terrainProvider);
 		this.director = new CameraDirector(this.flight, markers, {
 			cameraHeight: () => viewer.camera.positionCartographic.height,
@@ -767,6 +775,7 @@ export class CesiumGlobeScene implements GlobeScene {
 			['orientation tracker', releaseOrientation],
 			['scale tracker', releaseScale],
 			['sighting tracker', releaseSightings],
+			['render resolution', () => this.resolution.release()],
 			['atlas look', () => this.atlasLook.release()],
 			['atlas picker', () => this.atlasPicker.release()],
 			['atlas markers', () => this.atlasMarkers.release()],

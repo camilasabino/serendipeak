@@ -258,6 +258,18 @@ class FakeLinkElement {
 	readonly sheet = {};
 }
 
+// The scene also watches the display's density, which these tests leave at 1 and never change.
+function stubWindow(reducedMotionQuery: () => unknown): void {
+	const idleQuery = { addEventListener() {}, removeEventListener() {} };
+	vi.stubGlobal('window', {
+		devicePixelRatio: 1,
+		addEventListener() {},
+		removeEventListener() {},
+		matchMedia: (query: string) =>
+			query.startsWith('(resolution') ? idleQuery : reducedMotionQuery()
+	});
+}
+
 function fakeViewer(
 	removeInputAction: (type: number) => void = () => {},
 	removeFrameListener: () => void = () => {},
@@ -315,7 +327,7 @@ describe('CesiumGlobeScene.create after the viewer exists', () => {
 	beforeEach(() => {
 		vi.stubGlobal('HTMLLinkElement', FakeLinkElement);
 		vi.stubGlobal('document', { getElementById: () => new FakeLinkElement() });
-		vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+		stubWindow(() => ({ matches: false }));
 		cesium.releaseLayerListener.mockReset();
 		cesium.releaseFlight.mockReset();
 		cesium.destroyLayer.mockReset();
@@ -513,7 +525,7 @@ describe('CesiumGlobeScene.destroy', () => {
 		vi.stubGlobal('cancelAnimationFrame', () => {});
 		vi.stubGlobal('HTMLLinkElement', FakeLinkElement);
 		vi.stubGlobal('document', { getElementById: () => new FakeLinkElement() });
-		vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+		stubWindow(() => ({ matches: false }));
 		cesium.releaseLayerListener.mockReset();
 		cesium.releaseFlight.mockReset();
 	});
@@ -688,7 +700,7 @@ describe('CesiumGlobeScene camera reads and zoom steps', () => {
 	beforeEach(() => {
 		vi.stubGlobal('HTMLLinkElement', FakeLinkElement);
 		vi.stubGlobal('document', { getElementById: () => new FakeLinkElement() });
-		vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+		stubWindow(() => ({ matches: false }));
 		cesium.flightCallbacks.length = 0;
 		cesium.holdInputs.mockReset();
 		cesium.zooms.length = 0;
@@ -750,7 +762,7 @@ describe('CesiumGlobeScene camera reads and zoom steps', () => {
 
 	it('leaves direct input free after an instant restore under reduced motion', async () => {
 		const motion = { matches: false };
-		vi.stubGlobal('window', { matchMedia: () => motion });
+		stubWindow(() => motion);
 		const scene = await sceneWithMountain();
 		motion.matches = true;
 
@@ -778,7 +790,7 @@ describe('CesiumGlobeScene camera reads and zoom steps', () => {
 	});
 
 	it('steps instantly under reduced motion', async () => {
-		vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });
+		stubWindow(() => ({ matches: true }));
 		const scene = await create();
 
 		expect(scene.zoomView('in')).toBe('zoomed');
@@ -807,7 +819,7 @@ describe('CesiumGlobeScene ambient orbit', () => {
 	beforeEach(() => {
 		vi.stubGlobal('HTMLLinkElement', FakeLinkElement);
 		vi.stubGlobal('document', { getElementById: () => new FakeLinkElement() });
-		vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+		stubWindow(() => ({ matches: false }));
 		cesium.flightCallbacks.length = 0;
 		cesium.orbits.length = 0;
 		cesium.adopts = 0;
@@ -875,7 +887,7 @@ describe('CesiumGlobeScene ambient orbit', () => {
 	});
 
 	it('cannot turn under reduced motion', async () => {
-		vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });
+		stubWindow(() => ({ matches: true }));
 		const scene = await create();
 
 		expect(scene.canOrbit()).toBe(false);
@@ -998,7 +1010,7 @@ describe('CesiumGlobeScene mountain orbit', () => {
 		motion = { matches: false };
 		vi.stubGlobal('HTMLLinkElement', FakeLinkElement);
 		vi.stubGlobal('document', { getElementById: () => new FakeLinkElement() });
-		vi.stubGlobal('window', { matchMedia: () => motion });
+		stubWindow(() => motion);
 		cesium.flightCallbacks.length = 0;
 		cesium.orbits.length = 0;
 		cesium.summitOrbits.length = 0;
@@ -1164,7 +1176,7 @@ describe('CesiumGlobeScene render failures', () => {
 		vi.stubGlobal('cancelAnimationFrame', () => {});
 		vi.stubGlobal('HTMLLinkElement', FakeLinkElement);
 		vi.stubGlobal('document', { getElementById: () => new FakeLinkElement() });
-		vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+		stubWindow(() => ({ matches: false }));
 		cesium.viewer = fakeViewer();
 	});
 
@@ -1252,7 +1264,7 @@ describe('CesiumGlobeScene overview flights', () => {
 	beforeEach(() => {
 		vi.stubGlobal('HTMLLinkElement', FakeLinkElement);
 		vi.stubGlobal('document', { getElementById: () => new FakeLinkElement() });
-		vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+		stubWindow(() => ({ matches: false }));
 		cesium.flightCallbacks.length = 0;
 		cesium.flightCancels = 0;
 		cesium.placedLooks.length = 0;
@@ -1341,7 +1353,7 @@ describe('CesiumGlobeScene overview flights', () => {
 	});
 
 	it('places the look at once, with no flight, when the reader prefers reduced motion', async () => {
-		vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });
+		stubWindow(() => ({ matches: true }));
 		const scene = await create();
 
 		const arrival = scene.showOverview(LOOK, true);
@@ -1369,7 +1381,7 @@ describe('CesiumGlobeScene unit system', () => {
 	beforeEach(() => {
 		vi.stubGlobal('HTMLLinkElement', FakeLinkElement);
 		vi.stubGlobal('document', { getElementById: () => new FakeLinkElement() });
-		vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+		stubWindow(() => ({ matches: false }));
 		cesium.flightCallbacks.length = 0;
 		cesium.flightCancels = 0;
 		cesium.placedLooks.length = 0;

@@ -134,6 +134,61 @@ describe('SummitMarkers', () => {
 		);
 	});
 
+	it('gives the disc and the pill their CSS size when they are drawn denser than the canvas shows', async () => {
+		const { markers, viewer, sprites, settle } = setup({ width: 2000, clientWidth: 1000 });
+
+		markers.show(SUMMIT);
+		sprites.finish();
+		await settle();
+
+		const disc = viewer.entities.getById('summit-marker')!.billboard!;
+		const pill = viewer.entities.getById('summit-label')!.billboard!;
+		expect([disc.width!.getValue(NOW), disc.height!.getValue(NOW)]).toEqual([21, 21]);
+		expect([pill.width!.getValue(NOW), pill.height!.getValue(NOW)]).toEqual([180, 62]);
+	});
+
+	it('redraws the disc and the pill in place when the density changes', async () => {
+		const canvas = { width: 1000, clientWidth: 1000 };
+		const { markers, viewer, sprites, settle } = setup(canvas);
+		markers.show(SUMMIT);
+		sprites.finish(0);
+		await settle();
+
+		canvas.width = 2000;
+		markers.redrawForDensity();
+
+		expect(sprites.pillRequests.map(({ ratio }) => ratio)).toEqual([1, 2]);
+		expect(viewer.entities.getById('summit-marker')!.billboard!.image!.getValue(NOW)).toBe(
+			'disc@2'
+		);
+		// The old pill stays on stage until the new one is ready.
+		expect(viewer.entities.getById('summit-label')!.billboard!.image!.getValue(NOW)).toBe(
+			'pill:Matterhorn'
+		);
+
+		sprites.finish(1, 'pill:Matterhorn@2');
+		await settle();
+
+		expect(viewer.entities.getById('summit-label')!.billboard!.image!.getValue(NOW)).toBe(
+			'pill:Matterhorn@2'
+		);
+		expect(viewer.entities.values).toHaveLength(2);
+	});
+
+	it('does not redraw a summit that is hidden or not shown', async () => {
+		const canvas = { width: 1000, clientWidth: 1000 };
+		const { markers, viewer, sprites } = setup(canvas);
+
+		markers.redrawForDensity();
+		markers.show(SUMMIT);
+		markers.setVisible(false);
+		canvas.width = 2000;
+		markers.redrawForDensity();
+
+		expect(sprites.pillRequests).toHaveLength(1);
+		expect(viewer.entities.values).toHaveLength(0);
+	});
+
 	it('keeps the pill between the control columns on a narrow stage', () => {
 		const { markers, sprites } = setup({ width: 320, clientWidth: 320 });
 

@@ -40,6 +40,7 @@ import {
 	type SummitSprite
 } from '../marker';
 import type { HitTarget } from '../markerHits';
+import { scaleFontPixels } from '../renderResolution';
 import type { CesiumModule } from './CesiumModule';
 
 export const ATLAS_LAYER_NAME = 'atlas';
@@ -87,11 +88,24 @@ interface Preview {
 	offset: { x: number; y: number } | undefined;
 }
 
+/**
+ * The label text as the stage's pixel density asks for it. Cesium measures a label in CSS pixels
+ * but rasterizes its glyphs at the font size it is given, so a sharp label is drawn at `ratio` times
+ * the size and scaled back down by the same factor: it lands at the same CSS size with one texel per
+ * device pixel. The outline and the plate's padding are measured in the same enlarged space, so
+ * they grow with the font; the offset is measured after scaling and is left alone.
+ */
+interface LabelDensity {
+	font: string;
+	outlineWidth: number;
+	platePadding: Cartesian2;
+	scale: number;
+}
+
 interface SharedStyle {
 	outline: Color;
 	text: Color;
 	plate: Color;
-	platePadding: Cartesian2;
 	pointScale: NearFarScalar;
 	pointFade: NearFarScalar;
 	labelDistance: DistanceDisplayCondition;
@@ -115,6 +129,7 @@ export class AtlasMarkers {
 	private readonly visibleTargets: HitTarget[] = [];
 	private readonly occluder: EllipsoidalOccluder;
 	private readonly style: SharedStyle;
+	private density: LabelDensity;
 	private readonly toMarker: Cartesian3;
 	private readonly window: Cartesian2;
 	private stopListening: (() => void) | undefined;
@@ -144,10 +159,6 @@ export class AtlasMarkers {
 			outline: Color.fromCssColorString(style.outlineColor).withAlpha(style.outlineAlpha),
 			text: Color.fromCssColorString(style.labelColor),
 			plate: Color.fromCssColorString(MARKER_LABEL_PLATE.color).withAlpha(MARKER_LABEL_PLATE.alpha),
-			platePadding: new Cartesian2(
-				MARKER_LABEL_PLATE.paddingPixels.x,
-				MARKER_LABEL_PLATE.paddingPixels.y
-			),
 			pointScale: new NearFarScalar(
 				style.pointNearMeters,
 				1,
@@ -162,6 +173,55 @@ export class AtlasMarkers {
 			),
 			labelDistance: new DistanceDisplayCondition(0, style.labelMaxMeters),
 			labelOffset: new Cartesian2(0, -style.labelOffsetPixels)
+		};
+		this.density = this.labelDensity();
+	}
+
+	/**
+	 * Redraws every dot, label and the preview for the stage's current pixel density, after it
+	 * changed: what was drawn for the old one would be stretched or squeezed by the browser.
+	 */
+	redrawForDensity(): void {
+		if (this.released || this.viewer.isDestroyed()) {
+			return;
+		}
+
+		const { ConstantProperty } = this.cesium;
+		this.density = this.labelDensity();
+		for (const entry of this.entries.values()) {
+			if (entry.marker.slug !== this.emphasized) {
+				this.setDot(entry.marker.slug, 'rest');
+			}
+			const { label } = entry.entity;
+			if (label) {
+				label.font = new ConstantProperty(this.density.font);
+				label.outlineWidth = new ConstantProperty(this.density.outlineWidth);
+				label.backgroundPadding = new ConstantProperty(this.density.platePadding);
+				label.scale = new ConstantProperty(this.density.scale);
+			}
+		}
+		this.setDot(this.emphasized, 'emphasized');
+
+		if (this.preview) {
+			this.prepare(this.emphasized);
+		}
+		if (this.shown && !this.refreshing) {
+			this.refresh();
+		}
+	}
+
+	private labelDensity(): LabelDensity {
+		const style = ATLAS_MARKER_STYLE;
+		const ratio = renderRatio(this.viewer.scene.canvas);
+
+		return {
+			font: scaleFontPixels(style.labelFont, ratio),
+			outlineWidth: style.labelOutlinePixels * ratio,
+			platePadding: new this.cesium.Cartesian2(
+				MARKER_LABEL_PLATE.paddingPixels.x * ratio,
+				MARKER_LABEL_PLATE.paddingPixels.y * ratio
+			),
+			scale: 1 / ratio
 		};
 	}
 
@@ -493,7 +553,6 @@ export class AtlasMarkers {
 
 	private create(layer: CustomDataSource, marker: AtlasMarker): MarkerEntry {
 		const { HeightReference, LabelStyle, VerticalOrigin } = this.cesium;
-		const style = ATLAS_MARKER_STYLE;
 		const position = this.positionOf(marker);
 		const dot = this.options.sprites.dot('rest', renderRatio(this.viewer.scene.canvas));
 
@@ -513,14 +572,15 @@ export class AtlasMarkers {
 			},
 			label: {
 				text: marker.name,
-				font: style.labelFont,
+				font: this.density.font,
+				scale: this.density.scale,
 				style: LabelStyle.FILL_AND_OUTLINE,
 				fillColor: this.style.text,
 				outlineColor: this.style.outline,
-				outlineWidth: style.labelOutlinePixels,
+				outlineWidth: this.density.outlineWidth,
 				showBackground: true,
 				backgroundColor: this.style.plate,
-				backgroundPadding: this.style.platePadding,
+				backgroundPadding: this.density.platePadding,
 				verticalOrigin: VerticalOrigin.BOTTOM,
 				pixelOffset: this.style.labelOffset,
 				translucencyByDistance: this.opacityOf(1),
