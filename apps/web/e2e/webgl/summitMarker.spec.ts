@@ -27,7 +27,7 @@ async function expectPillAboveDisc(page: Page): Promise<{ width: number }> {
 }
 
 test.describe('@webgl summit marker', () => {
-	test('leaves the disc alone on the phone layout, brings the pill back on desktop and keeps both with the summit', async ({
+	test('draws the disc and the pill on the phone layout and on desktop, and keeps both with the summit', async ({
 		page
 	}) => {
 		await page.setViewportSize({ width: 390, height: 844 });
@@ -35,7 +35,7 @@ test.describe('@webgl summit marker', () => {
 		await expectReadyStage(page);
 
 		await expect.poll(async () => (await readSummit(page))?.disc !== undefined).toBe(true);
-		await expect.poll(async () => (await readSummit(page))?.pill).toBeUndefined();
+		await expectPillAboveDisc(page);
 
 		await page.setViewportSize(DESKTOP);
 		await expectPillAboveDisc(page);
@@ -53,7 +53,7 @@ test.describe('@webgl summit marker', () => {
 		});
 
 		await page.setViewportSize({ width: 390, height: 844 });
-		await expect.poll(async () => (await readSummit(page))?.pill).toBeUndefined();
+		await expectPillAboveDisc(page);
 		expect((await readSummit(page))?.disc).toBeDefined();
 	});
 });

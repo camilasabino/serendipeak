@@ -52,7 +52,7 @@ import { AtlasMarkers } from './AtlasMarkers';
 import { AtlasPicker } from './AtlasPicker';
 import type { CesiumModule } from './CesiumModule';
 import { createCesiumTerrainSource } from './cesiumTerrain';
-import { COMPACT_STAGE_QUERY, SummitMarkers } from './SummitMarkers';
+import { SummitMarkers } from './SummitMarkers';
 import { ViewerCameraFlight } from './ViewerCameraFlight';
 import { ViewerOrbit } from './ViewerOrbit';
 import { ViewerSummitOrbit } from './ViewerSummitOrbit';
@@ -278,12 +278,7 @@ export class CesiumGlobeScene implements GlobeScene {
 			reducedMotion: () => this.reducedMotion.matches
 		});
 
-		const markers = new SummitMarkers(
-			cesium,
-			viewer,
-			sprites,
-			window.matchMedia(COMPACT_STAGE_QUERY)
-		);
+		const markers = new SummitMarkers(cesium, viewer, sprites);
 		this.summitMarkers = markers;
 		const terrain = createCesiumTerrainSource(cesium, terrainProvider);
 		this.director = new CameraDirector(this.flight, markers, {

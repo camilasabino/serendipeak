@@ -123,7 +123,7 @@ test.describe('@webgl summit marker visibility', () => {
 		});
 	});
 
-	test('draws the disc alone on the phone layout, hides it, and keeps the toolbar inside the stage', async ({
+	test('draws the disc and pill on the phone layout, hides both, and keeps the toolbar inside the stage', async ({
 		page
 	}) => {
 		await page.setViewportSize({ width: 390, height: 844 });
@@ -131,10 +131,12 @@ test.describe('@webgl summit marker visibility', () => {
 		await expectReadyStage(page);
 		await probeViewer(page);
 		await expect.poll(() => summitDrawn(page)).toBe(true);
+		await expect.poll(() => pillDrawn(page)).toBe(true);
 
 		await hide(page).click();
 		await expect(show(page)).toBeVisible();
 		await expect.poll(() => summitDrawn(page)).toBe(false);
+		await expect.poll(() => pillDrawn(page)).toBe(false);
 		await expectSameViewer(page);
 
 		const { buttons, bounds } = await page.evaluate(() => {
@@ -168,7 +170,7 @@ test.describe('@webgl summit marker visibility', () => {
 		await show(page).click();
 		await expect(hide(page)).toBeVisible();
 		await expect.poll(() => summitDrawn(page)).toBe(true);
-		expect(await pillDrawn(page)).toBe(false);
+		await expect.poll(() => pillDrawn(page)).toBe(true);
 	});
 
 	test('keeps one preference from Today through the atlas, a mountain, Explore another and back', async ({

@@ -342,7 +342,7 @@ test.describe('@webgl unit system on the stage', () => {
 	test.describe('on the phone layout', () => {
 		test.use({ reducedMotion: 'reduce' });
 
-		test('keeps the shorter bar within its width in both units and draws no pill', async ({
+		test('keeps the shorter bar within its width in both units and keeps the pill drawn', async ({
 			page
 		}) => {
 			await page.setViewportSize({ width: 390, height: 844 });
@@ -366,7 +366,7 @@ test.describe('@webgl unit system on the stage', () => {
 			expect(Math.abs(metersPerPixel(imperialBar) / metersPerPixel(metricBar) - 1)).toBeLessThan(
 				0.03
 			);
-			expect((await readSummit(page))?.pill).toBeUndefined();
+			await expect.poll(async () => (await readSummit(page))?.pill !== undefined).toBe(true);
 			expect((await readSummit(page))?.disc).toBeDefined();
 		});
 	});

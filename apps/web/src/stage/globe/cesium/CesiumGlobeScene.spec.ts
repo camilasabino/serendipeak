@@ -124,7 +124,6 @@ vi.mock('./ViewerCameraFlight', () => ({
 	}
 }));
 vi.mock('./SummitMarkers', () => ({
-	COMPACT_STAGE_QUERY: '(max-width: 55.99rem)',
 	SummitMarkers: class {
 		hide() {
 			cesium.summitCalls.push('hide');

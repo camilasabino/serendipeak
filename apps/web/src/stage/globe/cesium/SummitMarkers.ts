@@ -21,15 +21,6 @@ import type { CesiumModule } from './CesiumModule';
 const SUMMIT_MARKER_ID = 'summit-marker';
 const SUMMIT_LABEL_ID = 'summit-label';
 
-/** The page's phone layout (the breakpoint in StageLayout.module.css): the masthead names the summit there. */
-export const COMPACT_STAGE_QUERY = '(max-width: 55.99rem)';
-
-export interface CompactStageQuery {
-	readonly matches: boolean;
-	addEventListener(type: 'change', listener: () => void): void;
-	removeEventListener(type: 'change', listener: () => void): void;
-}
-
 /**
  * The summit on stage: a disc at the summit and a pill naming it just above, both billboards
  * clamped to the terrain and faded out by distance exactly as the point and label they replace.
@@ -39,8 +30,8 @@ export interface CompactStageQuery {
  * pill in place, keeping the old one on stage until the new one is ready. The disc is untouched.
  *
  * The disc appears at once. The pill appears when its faces are ready, and only if the same
- * summit is still showing by then. On the phone layout the pill is left out, and drawn only if the
- * stage grows past that breakpoint while the summit is showing.
+ * summit is still showing by then. It is drawn at every viewport size; long names are truncated to
+ * the stage width.
  *
  * The reader may hide the summit marker. Hiding takes the disc and the pill off the stage but keeps
  * the summit being presented, so showing it again, or a mountain presented while hidden, draws
@@ -53,13 +44,11 @@ export class SummitMarkers implements SummitMarkerDisplay {
 	private current: { marker: SummitMarker; position: Cartesian3 } | undefined;
 	private units: UnitSystem = DEFAULT_UNIT_SYSTEM;
 	private visible = true;
-	private readonly onLayoutChange = () => this.syncPill();
 
 	constructor(
 		private readonly cesium: CesiumModule,
 		private readonly viewer: Viewer,
-		private readonly sprites: SummitSpriteSource,
-		private readonly compactStage: CompactStageQuery
+		private readonly sprites: SummitSpriteSource
 	) {
 		this.heightReference = cesium.HeightReference.CLAMP_TO_TERRAIN;
 		this.distance = new cesium.DistanceDisplayCondition(0, SUMMIT_MARKER_STYLE.maxDistanceMeters);
@@ -75,7 +64,6 @@ export class SummitMarkers implements SummitMarkerDisplay {
 		);
 
 		this.current = { marker, position };
-		this.compactStage.addEventListener('change', this.onLayoutChange);
 		this.drawDisc(position);
 		this.syncPill();
 	}
@@ -107,7 +95,7 @@ export class SummitMarkers implements SummitMarkerDisplay {
 		}
 		this.units = system;
 
-		if (this.drawsPill() && this.current && !this.viewer.isDestroyed()) {
+		if (this.visible && this.current && !this.viewer.isDestroyed()) {
 			this.drawPill(this.current);
 		}
 	}
@@ -115,13 +103,8 @@ export class SummitMarkers implements SummitMarkerDisplay {
 	hide(): void {
 		this.generation += 1;
 		this.current = undefined;
-		this.compactStage.removeEventListener('change', this.onLayoutChange);
 
 		this.removeEntities();
-	}
-
-	private drawsPill(): boolean {
-		return this.visible && !this.compactStage.matches;
 	}
 
 	private drawDisc(position: Cartesian3): void {
@@ -154,7 +137,7 @@ export class SummitMarkers implements SummitMarkerDisplay {
 		}
 
 		this.viewer.entities.removeById(SUMMIT_LABEL_ID);
-		if (!this.current || !this.drawsPill()) {
+		if (!this.current || !this.visible) {
 			return;
 		}
 

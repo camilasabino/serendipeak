@@ -56,33 +56,7 @@ class FakeSprites implements SummitSpriteSource {
 	}
 }
 
-class FakeLayout {
-	matches: boolean;
-	private readonly listeners = new Set<() => void>();
-
-	constructor(compact: boolean) {
-		this.matches = compact;
-	}
-
-	get listenerCount(): number {
-		return this.listeners.size;
-	}
-
-	addEventListener(_type: 'change', listener: () => void): void {
-		this.listeners.add(listener);
-	}
-
-	removeEventListener(_type: 'change', listener: () => void): void {
-		this.listeners.delete(listener);
-	}
-
-	switchTo(compact: boolean): void {
-		this.matches = compact;
-		[...this.listeners].forEach((listener) => listener());
-	}
-}
-
-function setup(canvas = { width: 1000, clientWidth: 1000 }, compact = false) {
+function setup(canvas = { width: 1000, clientWidth: 1000 }) {
 	const viewer = {
 		entities: new cesium.EntityCollection(),
 		scene: { canvas },
@@ -92,16 +66,10 @@ function setup(canvas = { width: 1000, clientWidth: 1000 }, compact = false) {
 		}
 	};
 	const sprites = new FakeSprites();
-	const layout = new FakeLayout(compact);
-	const markers = new SummitMarkers(
-		cesium as unknown as CesiumModule,
-		viewer as never,
-		sprites,
-		layout
-	);
+	const markers = new SummitMarkers(cesium as unknown as CesiumModule, viewer as never, sprites);
 	const settle = () => new Promise((resolve) => setTimeout(resolve));
 
-	return { markers, viewer, sprites, settle, layout };
+	return { markers, viewer, sprites, settle };
 }
 
 describe('SummitMarkers', () => {
@@ -396,19 +364,6 @@ describe('SummitMarkers', () => {
 			]);
 		});
 
-		it('draws no pill on the phone layout for a unit change, and uses the unit on return', async () => {
-			const { markers, viewer, sprites, settle, layout } = setup(undefined, true);
-			markers.show(SUMMIT);
-
-			markers.setUnitSystem('imperial');
-			await settle();
-			expect(sprites.pillRequests).toHaveLength(0);
-			expect(viewer.entities.values.map((entity) => entity.id)).toEqual(['summit-marker']);
-
-			layout.switchTo(false);
-			expect(sprites.pillRequests.map((request) => request.elevation)).toEqual(['14,692 ft']);
-		});
-
 		it('touches nothing once the viewer is destroyed', async () => {
 			const { markers, viewer, sprites, settle } = setup();
 			markers.show(SUMMIT);
@@ -540,34 +495,6 @@ describe('SummitMarkers', () => {
 			expect(sprites.pillRequests.at(-1)!.elevation).toMatch(/ft/);
 		});
 
-		it('keeps to the phone layout on return: the disc alone', async () => {
-			const { markers, viewer, sprites, settle } = setup(undefined, true);
-			markers.show(SUMMIT);
-
-			markers.setVisible(false);
-			markers.setVisible(true);
-			await settle();
-
-			expect(ids(viewer)).toEqual(['summit-marker']);
-			expect(sprites.pillRequests).toHaveLength(0);
-		});
-
-		it('ignores a layout change while hidden, and obeys the layout on return', async () => {
-			const { markers, viewer, sprites, settle, layout } = setup(undefined, true);
-			markers.show(SUMMIT);
-			markers.setVisible(false);
-
-			layout.switchTo(false);
-			await settle();
-			expect(ids(viewer)).toEqual([]);
-			expect(sprites.pillRequests).toHaveLength(0);
-
-			markers.setVisible(true);
-			sprites.finish(0);
-			await settle();
-			expect(ids(viewer)).toEqual(['summit-label', 'summit-marker']);
-		});
-
 		it('touches nothing once the viewer is destroyed', () => {
 			const { markers, viewer } = setup();
 			markers.show(SUMMIT);
@@ -580,73 +507,45 @@ describe('SummitMarkers', () => {
 		});
 	});
 
-	describe('on the phone layout', () => {
-		it('keeps the disc and never draws a pill', async () => {
-			const { markers, viewer, sprites, settle } = setup(undefined, true);
+	describe('on narrow stages', () => {
+		const ids = (viewer: ReturnType<typeof setup>['viewer']) =>
+			viewer.entities.values.map((entity) => entity.id).sort();
 
-			markers.show(SUMMIT);
-			await settle();
-
-			expect(viewer.entities.values.map((entity) => entity.id)).toEqual(['summit-marker']);
-			expect(sprites.pillRequests).toHaveLength(0);
-		});
-
-		it('drops a pill still being drawn when the layout turns compact, and restores it on return', async () => {
-			const { markers, viewer, sprites, settle, layout } = setup();
-
-			markers.show(SUMMIT);
-			layout.switchTo(true);
-			sprites.finish(0);
-			await settle();
-			expect(viewer.entities.values.map((entity) => entity.id)).toEqual(['summit-marker']);
-
-			layout.switchTo(false);
-			sprites.finish(1);
-			await settle();
-			expect(viewer.entities.values.map((entity) => entity.id).sort()).toEqual([
-				'summit-label',
-				'summit-marker'
-			]);
-		});
-
-		it('removes a shown pill when the layout turns compact, leaving the disc where it was', async () => {
-			const { markers, viewer, sprites, settle, layout } = setup();
+		it.each([320, 390])('draws the disc and the pill at %i px', async (width) => {
+			const { markers, viewer, sprites, settle } = setup({ width, clientWidth: width });
 
 			markers.show(SUMMIT);
 			sprites.finish();
 			await settle();
-			const before = viewer.entities.getById('summit-marker')!.position!.getValue(NOW)!;
 
-			layout.switchTo(true);
-
-			expect(viewer.entities.values.map((entity) => entity.id)).toEqual(['summit-marker']);
-			expect(
-				cesium.Cartesian3.equals(
-					viewer.entities.getById('summit-marker')!.position!.getValue(NOW)!,
-					before
-				)
-			).toBe(true);
+			expect(ids(viewer)).toEqual(['summit-label', 'summit-marker']);
 		});
 
-		it('listens only while a summit is showing', () => {
-			const { markers, layout } = setup();
-
+		it('hides and restores both at 320 px', async () => {
+			const { markers, viewer, sprites, settle } = setup({ width: 320, clientWidth: 320 });
 			markers.show(SUMMIT);
-			markers.show({ ...SUMMIT, name: 'Weisshorn' });
-			expect(layout.listenerCount).toBe(1);
+			sprites.finish(0);
+			await settle();
 
-			markers.hide();
-			expect(layout.listenerCount).toBe(0);
+			markers.setVisible(false);
+			expect(ids(viewer)).toEqual([]);
+
+			markers.setVisible(true);
+			sprites.finish(1);
+			await settle();
+			expect(ids(viewer)).toEqual(['summit-label', 'summit-marker']);
 		});
 
-		it('ignores a layout change once nothing is showing', async () => {
-			const { markers, viewer, layout } = setup();
-
+		it('redraws the pill in the new unit at 320 px', async () => {
+			const { markers, sprites } = setup({ width: 320, clientWidth: 320 });
 			markers.show(SUMMIT);
-			markers.hide();
-			layout.switchTo(false);
 
-			expect(viewer.entities.values).toHaveLength(0);
+			markers.setUnitSystem('imperial');
+
+			expect(sprites.pillRequests.map((request) => request.elevation)).toEqual([
+				'4,478 m',
+				'14,692 ft'
+			]);
 		});
 	});
 });
