@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { UnitSystem } from '../units/unitSystem';
 import type {
 	CreateTopoMapScene,
@@ -23,7 +24,10 @@ class FakeScene implements TopoMapScene {
 	readonly shown: boolean[] = [];
 	readonly units: UnitSystem[] = [];
 	readonly zooms: TopoZoomDirection[] = [];
+	readonly neighbours: (readonly NearbyMountain[])[] = [];
+	surroundable = false;
 	returns = 0;
+	surroundings = 0;
 	destroyed = 0;
 
 	setSummit(summit: TopoSummit): void {
@@ -54,6 +58,18 @@ class FakeScene implements TopoMapScene {
 
 	setOneFingerPan(enabled: boolean): void {
 		this.oneFinger.push(enabled);
+	}
+
+	setNeighbours(neighbours: readonly NearbyMountain[]): void {
+		this.neighbours.push(neighbours);
+	}
+
+	canViewSurroundings(): boolean {
+		return this.surroundable;
+	}
+
+	viewSurroundings(): void {
+		this.surroundings += 1;
 	}
 
 	returnToSummit(): void {
@@ -261,6 +277,83 @@ describe('TopoMapSession', () => {
 		session.setSummit(imperial);
 
 		expect(factory.scenes[0]!.summits).toEqual([imperial]);
+	});
+});
+
+const TORRE: NearbyMountain = {
+	slug: 'cerro-torre',
+	name: 'Cerro Torre',
+	place: 'Argentina',
+	elevationMeters: 3133,
+	coordinates: { latitude: -49.2906, longitude: -73.099 },
+	distanceKm: 4.6
+};
+
+describe('TopoMapSession surroundings', () => {
+	it('forwards the view to the scene once it exists, and ignores it before', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		session.viewSurroundings();
+		await factory.resolve();
+
+		session.viewSurroundings();
+
+		expect(factory.scenes[0]!.surroundings).toBe(1);
+	});
+
+	it('is not offered without a scene, and follows the scene once there is one', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+
+		expect(session.canViewSurroundings()).toBe(false);
+
+		await factory.resolve();
+		factory.scenes[0]!.surroundable = true;
+
+		expect(session.canViewSurroundings()).toBe(true);
+	});
+
+	it('hands the neighbours to a scene that arrives after they were known', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		session.setNeighbours([TORRE]);
+		await factory.resolve();
+
+		expect(factory.scenes[0]!.neighbours).toEqual([[TORRE]]);
+	});
+
+	it('asks nothing of a scene when there are no neighbours to hand over', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		session.setNeighbours([]);
+		await factory.resolve();
+
+		expect(factory.scenes[0]!.neighbours).toEqual([]);
+	});
+
+	it('passes on a changed list once, by content, so equal data never moves the camera', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		await factory.resolve();
+		const nearer = { ...TORRE, distanceKm: 3 };
+
+		session.setNeighbours([TORRE]);
+		session.setNeighbours([{ ...TORRE, coordinates: { ...TORRE.coordinates } }]);
+		session.setNeighbours([nearer]);
+		session.setNeighbours([]);
+
+		expect(factory.scenes[0]!.neighbours).toEqual([[TORRE], [nearer], []]);
+	});
+
+	it('leaves the camera to the scene when the neighbours change', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		await factory.resolve();
+
+		session.setNeighbours([TORRE]);
+
+		expect(factory.scenes[0]!.surroundings).toBe(0);
+		expect(factory.scenes[0]!.returns).toBe(0);
 	});
 });
 

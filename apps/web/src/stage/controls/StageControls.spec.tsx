@@ -733,6 +733,24 @@ describe('navigation guide on the topographic map', () => {
 		expect(controls.rows.at(-1)!.description).toMatch(/Arrow keys move, \+ and − zoom/);
 	});
 
+	it('lists View surroundings after Return to the summit, only while the map offers it', () => {
+		const withSurroundings = navigationGuide({ ...TOPO, surroundings: true }).controls.rows;
+
+		expect(actions(withSurroundings)).toEqual([
+			'+ and −',
+			'Return to the summit',
+			'View surroundings',
+			'Markers',
+			'Fullscreen',
+			'Keyboard'
+		]);
+		expect(withSurroundings[2]).toMatchObject({ icon: 'surroundings' });
+		expect(actions(navigationGuide({ ...TOPO, surroundings: false }).controls.rows)).not.toContain(
+			'View surroundings'
+		);
+		expect(actions(navigationGuide(TOPO).controls.rows)).not.toContain('View surroundings');
+	});
+
 	it('describes the markers switch by the summit and nearby markers it takes away', () => {
 		const markers = (markersHidden: boolean) =>
 			navigationGuide({ ...TOPO, markersHidden }).controls.rows.find(

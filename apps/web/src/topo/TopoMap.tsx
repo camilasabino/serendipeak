@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+	type ReactNode
+} from 'react';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import { FullscreenControl } from '../stage/controls/FullscreenControl';
 import { MarkerVisibilityControl } from '../stage/controls/MarkerVisibilityControl';
@@ -20,6 +28,7 @@ import { TopoNearbyMarkers, type TopoMapView } from './TopoNearbyMarkers';
 import {
 	TOPO_LOADING_MESSAGE,
 	TOPO_RESET_LABEL,
+	TOPO_SURROUNDINGS_LABEL,
 	TOPO_ZOOM_GROUP_LABEL,
 	TOPO_ZOOM_IN_LABEL,
 	TOPO_ZOOM_OUT_LABEL,
@@ -81,14 +90,31 @@ export function TopoMap({
 		subscribeView: (listener) => sessionRef.current?.subscribeView(listener) ?? (() => undefined)
 	}));
 	const offersNearby = nearby.length > 0;
+	// Whether some neighbour can share a frame with the summit depends on the map's size, so it is read
+	// from the session again whenever the map's view changes, and the button follows a resize. The
+	// session exists before the map reports ready, and a new attempt reports ready again: the status
+	// is what makes this subscribe to the session that drew the map.
+	const subscribeSurroundings = useCallback(
+		(listener: () => void) =>
+			status === 'ready'
+				? (sessionRef.current?.subscribeView(listener) ?? (() => undefined))
+				: () => undefined,
+		[status]
+	);
+	const offersSurroundings = useSyncExternalStore(
+		subscribeSurroundings,
+		() => sessionRef.current?.canViewSurroundings() ?? false,
+		() => false
+	);
 	const helpContext = useMemo<NavigationHelpContext>(
 		() => ({
 			kind: 'topo',
 			markersHidden: !markersShown,
 			nearby: offersNearby,
+			surroundings: offersSurroundings,
 			fullscreen: fullscreen.supported
 		}),
-		[markersShown, offersNearby, fullscreen.supported]
+		[markersShown, offersNearby, offersSurroundings, fullscreen.supported]
 	);
 
 	useEffect(() => {
@@ -148,6 +174,10 @@ export function TopoMap({
 		sessionRef.current?.setOneFingerPan(oneFinger);
 	}, [oneFinger, attempt]);
 
+	useEffect(() => {
+		sessionRef.current?.setNeighbours(nearby);
+	}, [nearby, attempt]);
+
 	const retry = () => {
 		setStatus('loading');
 		setAttempt((count) => count + 1);
@@ -194,6 +224,17 @@ export function TopoMap({
 								<circle cx="12" cy="12" r="5" />
 								<path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" />
 							</MapButton>
+							{offersSurroundings && (
+								<MapButton
+									label={TOPO_SURROUNDINGS_LABEL}
+									side="start"
+									onPress={() => sessionRef.current?.viewSurroundings()}
+								>
+									<rect x="3" y="5" width="18" height="14" rx="2.5" />
+									<circle cx="9" cy="14" r="1.6" />
+									<circle cx="15.5" cy="9.5" r="1.6" />
+								</MapButton>
+							)}
 							<MarkerVisibilityControl
 								shown={markerToggle.shown}
 								onToggle={markerToggle.onToggle}

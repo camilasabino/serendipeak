@@ -1,3 +1,4 @@
+import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { ScreenBox } from '../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../units/unitSystem';
 import {
@@ -37,6 +38,7 @@ export class TopoMapSession {
 	private scene: TopoMapScene | undefined;
 	private summit: TopoSummit;
 	private summitShown = true;
+	private neighbours: readonly NearbyMountain[] = [];
 	private oneFinger = false;
 	private unitSystem: UnitSystem;
 	private status: TopoMapStatus = 'loading';
@@ -78,6 +80,23 @@ export class TopoMapSession {
 		}
 		this.oneFinger = enabled;
 		this.scene?.setOneFingerPan(enabled);
+	}
+
+	setNeighbours(neighbours: readonly NearbyMountain[]): void {
+		if (sameNeighbours(this.neighbours, neighbours)) {
+			return;
+		}
+		this.neighbours = neighbours;
+		this.scene?.setNeighbours(neighbours);
+	}
+
+	/** False while there is no scene to ask. */
+	canViewSurroundings(): boolean {
+		return this.scene?.canViewSurroundings() ?? false;
+	}
+
+	viewSurroundings(): void {
+		this.scene?.viewSurroundings();
 	}
 
 	returnToSummit(): void {
@@ -145,6 +164,9 @@ export class TopoMapSession {
 		if (requestedUnits !== this.unitSystem) {
 			scene.setUnitSystem(this.unitSystem);
 		}
+		if (this.neighbours.length > 0) {
+			scene.setNeighbours(this.neighbours);
+		}
 		if (!this.summitShown) {
 			scene.setSummitShown(false);
 		}
@@ -185,4 +207,18 @@ export class TopoMapSession {
 		this.scene = undefined;
 		scene?.destroy();
 	}
+}
+
+function sameNeighbours(a: readonly NearbyMountain[], b: readonly NearbyMountain[]): boolean {
+	return (
+		a === b ||
+		(a.length === b.length &&
+			a.every(
+				(neighbour, index) =>
+					neighbour.slug === b[index]!.slug &&
+					neighbour.distanceKm === b[index]!.distanceKm &&
+					neighbour.coordinates.latitude === b[index]!.coordinates.latitude &&
+					neighbour.coordinates.longitude === b[index]!.coordinates.longitude
+			))
+	);
 }

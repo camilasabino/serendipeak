@@ -2,11 +2,24 @@ import { LegendControl } from '@maptoolkit/maplibre-legend-control';
 import '@maptoolkit/maplibre-legend-control/style.css';
 import { LogoControl } from '@maptoolkit/maplibre-logo-control';
 import '@maptoolkit/maplibre-logo-control/style.css';
-import { Map as MapLibreMap, Marker, setWorkerUrl, type ErrorEvent } from 'maplibre-gl';
+import { LngLat, Map as MapLibreMap, Marker, setWorkerUrl, type ErrorEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import type { NearbyMountain } from '../../nearby/findNearbyMountains';
 import type { ScreenBox } from '../../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../../units/unitSystem';
+import {
+	easesTo,
+	restorationAfterResize,
+	type CameraIntent,
+	type CameraTarget
+} from '../cameraIntent';
 import { MAP_ZOOM_MAX, MAP_ZOOM_MIN, summitZoom } from '../summitView';
+import {
+	selectSurroundings,
+	unwrapLongitude,
+	type FitBounds,
+	type SurroundingsFraming
+} from '../surroundings';
 import { SCROLLING_PAGE_QUERY } from '../pageScroll';
 import { summitMarkerLabel, TOPO_CANVAS_LABEL, TOPO_TWO_FINGER_HINT } from '../topoCopy';
 import { scaleMaxWidthPx } from '../topoScale';
@@ -98,12 +111,17 @@ class MapLibreTopoScene implements TopoMapScene {
 	private readonly scrollingPage: MediaQueryList;
 	private readonly events: TopoSceneEvents;
 	private summit: TopoSummit;
+	private neighbours: readonly NearbyMountain[] = [];
 	private summitShown = true;
 	private oneFinger = false;
 	private destroyed = false;
-	// Until the reader moves the map, it keeps the summit view for whatever size the stage takes: the
-	// container can still be unstyled when the map is built, and phones rotate.
-	private followingSummit = true;
+	// Until the reader moves the map, it keeps the view they last asked for, the summit's or the
+	// summit with its surroundings, for whatever size the stage takes: the container can still be
+	// unstyled when the map is built, and phones rotate.
+	private intent: CameraIntent = 'summit';
+	// The surroundings depend on the summit, the neighbours and the map's size alone, so one answer
+	// serves every view change until one of them changes.
+	private framing: { key: string; value: SurroundingsFraming | undefined } | undefined;
 
 	constructor(
 		container: HTMLElement,
@@ -167,7 +185,8 @@ class MapLibreTopoScene implements TopoMapScene {
 			// Another mountain: its own opening view at once, since easing across the world would
 			// show places the reader never asked for.
 			this.map.stop();
-			this.followingSummit = true;
+			this.intent = 'summit';
+			this.framing = undefined;
 			this.map.jumpTo(this.summitView());
 		}
 		this.events.onViewChange();
@@ -194,8 +213,13 @@ class MapLibreTopoScene implements TopoMapScene {
 		this.events.onViewChange();
 	}
 
+	// A place across the antimeridian is projected at the copy of the world the map shows, so it lies
+	// beside the centre instead of a world away.
 	project(latitude: number, longitude: number): MapPoint {
-		const { x, y } = this.map.project([longitude, latitude]);
+		const { x, y } = this.map.project([
+			unwrapLongitude(longitude, this.map.getCenter().lng),
+			latitude
+		]);
 
 		return { x, y };
 	}
@@ -228,12 +252,34 @@ class MapLibreTopoScene implements TopoMapScene {
 		this.onGestureContextChange();
 	}
 
+	setNeighbours(neighbours: readonly NearbyMountain[]): void {
+		if (this.destroyed) {
+			return;
+		}
+		this.neighbours = neighbours;
+		this.framing = undefined;
+		this.events.onViewChange();
+	}
+
+	canViewSurroundings(): boolean {
+		return !this.destroyed && this.surroundings() !== undefined;
+	}
+
+	viewSurroundings(): void {
+		const framing = this.destroyed ? undefined : this.surroundings();
+		if (!framing) {
+			return;
+		}
+		this.moveTo(framing);
+		this.intent = 'surroundings';
+	}
+
 	returnToSummit(): void {
 		if (this.destroyed) {
 			return;
 		}
 		this.map.easeTo(this.summitView());
-		this.followingSummit = true;
+		this.intent = 'summit';
 	}
 
 	zoom(direction: TopoZoomDirection): void {
@@ -241,7 +287,7 @@ class MapLibreTopoScene implements TopoMapScene {
 			return;
 		}
 		const step = direction === 'in' ? ZOOM_STEP : -ZOOM_STEP;
-		this.followingSummit = false;
+		this.intent = 'free';
 		this.map.easeTo({ zoom: this.map.getZoom() + step });
 	}
 
@@ -256,15 +302,63 @@ class MapLibreTopoScene implements TopoMapScene {
 		this.map.remove();
 	}
 
-	private summitView(): { center: [number, number]; zoom: number; bearing: 0; pitch: 0 } {
+	private summitView(): CameraView {
+		return facingNorth(this.summitTarget());
+	}
+
+	private summitTarget(): CameraTarget {
 		const { latitude, longitude } = this.summit;
 
 		return {
 			center: [longitude, latitude],
-			zoom: summitZoom(latitude, sizeOf(this.map.getContainer())),
-			bearing: 0,
-			pitch: 0
+			zoom: summitZoom(latitude, sizeOf(this.map.getContainer()))
 		};
+	}
+
+	private surroundings(): SurroundingsFraming | undefined {
+		const size = sizeOf(this.map.getContainer());
+		const key = `${size.width}x${size.height}`;
+		if (this.framing?.key !== key) {
+			this.framing = {
+				key,
+				value: selectSurroundings(this.summit, this.neighbours, size, this.fit)
+			};
+		}
+
+		return this.framing.value;
+	}
+
+	// MapLibre fits the bounds on its own projection. Its padding is added to the map's, which this
+	// map never sets, so the answer does not depend on where the reader has moved it.
+	private readonly fit: FitBounds = (bounds, padding) => {
+		const camera = this.map.cameraForBounds(
+			[
+				[bounds.west, bounds.south],
+				[bounds.east, bounds.north]
+			],
+			{ padding, bearing: 0, maxZoom: MAP_ZOOM_MAX }
+		);
+		if (camera?.center === undefined || camera.zoom === undefined) {
+			return undefined;
+		}
+		const { lng, lat } = LngLat.convert(camera.center);
+
+		return { center: [lng, lat], zoom: camera.zoom };
+	};
+
+	// Eased from a nearby view, jumped from one the reader moved far away: easing across the
+	// distance would sweep tiles of places they never asked for past the screen. Easing is cut to
+	// nothing by MapLibre itself when the reader prefers reduced motion.
+	private moveTo(target: CameraTarget): void {
+		const view = facingNorth(target);
+		const size = sizeOf(this.map.getContainer());
+		const { x, y } = this.project(target.center[1], target.center[0]);
+
+		if (easesTo(Math.hypot(x - size.width / 2, y - size.height / 2), size)) {
+			this.map.easeTo(view);
+		} else {
+			this.map.jumpTo(view);
+		}
 	}
 
 	// Placed from the summit's projection rather than from where the marker's element was last put,
@@ -304,13 +398,19 @@ class MapLibreTopoScene implements TopoMapScene {
 	private listen(events: TopoSceneEvents): void {
 		this.map.on('resize', () => {
 			this.scale.setMaxWidth(scaleMaxWidthPx(this.map.getContainer().clientWidth));
-			if (this.followingSummit) this.map.jumpTo(this.summitView());
+			this.framing = undefined;
+			const { intent, target } = restorationAfterResize(this.intent, {
+				summit: this.summitTarget(),
+				surroundings: this.intent === 'surroundings' ? this.surroundings() : undefined
+			});
+			this.intent = intent;
+			if (target) this.map.jumpTo(facingNorth(target));
 			events.onViewChange();
 		});
 		this.map.on('move', () => events.onViewChange());
-		// Only the reader's own gestures carry an original event; Reset's easing does not.
+		// Only the reader's own gestures carry an original event; the buttons' easing does not.
 		this.map.on('movestart', (event) => {
-			if (event.originalEvent) this.followingSummit = false;
+			if (event.originalEvent) this.intent = 'free';
 		});
 
 		// Ready once the style is in: tiles then fill in as they arrive, the remote terrain taking
@@ -337,6 +437,16 @@ class MapLibreTopoScene implements TopoMapScene {
 			this.map.cooperativeGestures.disable();
 		}
 	};
+}
+
+interface CameraView extends CameraTarget {
+	bearing: 0;
+	pitch: 0;
+}
+
+// A north-up plan view, whatever the camera was before.
+function facingNorth({ center, zoom }: CameraTarget): CameraView {
+	return { center, zoom, bearing: 0, pitch: 0 };
 }
 
 interface Margins {

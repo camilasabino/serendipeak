@@ -1,3 +1,4 @@
+import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { ScreenBox } from '../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../units/unitSystem';
 
@@ -42,6 +43,19 @@ export interface TopoMapScene {
 	 * wherever one finger moves the map already.
 	 */
 	setOneFingerPan(enabled: boolean): void;
+	/**
+	 * Hands the map the presented mountain's neighbours, which View surroundings may frame. The
+	 * camera stays where it is: a neighbour list that changes never moves the map by itself.
+	 */
+	setNeighbours(neighbours: readonly NearbyMountain[]): void;
+	/** Whether some neighbour can share a useful frame with the summit at the map's size now. */
+	canViewSurroundings(): boolean;
+	/**
+	 * Frames the summit with the neighbours that fit usefully, facing north, as a function of the
+	 * summit, the neighbours and the map's size alone. It keeps that frame when the map changes
+	 * size until the reader moves the map. A no-op when no neighbour fits.
+	 */
+	viewSurroundings(): void;
 	/** Puts the map back on the summit, facing north, at the zoom it opened with for the map size. */
 	returnToSummit(): void;
 	zoom(direction: TopoZoomDirection): void;

@@ -47,16 +47,20 @@ describe('map renderer import boundary (sources)', () => {
 		);
 	});
 
-	it.each(['summitView.ts', 'TopoMapScene.ts', 'TopoMapSession.ts', 'topoCopy.ts'])(
-		'%s stays free of the renderer, React and Next',
-		(file) => {
-			expect(
-				specifiers(join('topo', file)).filter((s) =>
-					/^(maplibre-gl|@maptoolkit\/|react|next)/.test(s)
-				)
-			).toEqual([]);
-		}
-	);
+	it.each([
+		'cameraIntent.ts',
+		'summitView.ts',
+		'surroundings.ts',
+		'TopoMapScene.ts',
+		'TopoMapSession.ts',
+		'topoCopy.ts'
+	])('%s stays free of the renderer, React and Next', (file) => {
+		expect(
+			specifiers(join('topo', file)).filter((s) =>
+				/^(maplibre-gl|@maptoolkit\/|react|next)/.test(s)
+			)
+		).toEqual([]);
+	});
 });
 
 describe('map renderer import boundary (ESLint)', () => {

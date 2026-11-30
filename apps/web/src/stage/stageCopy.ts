@@ -54,6 +54,7 @@ export type GuideIcon =
 	| 'twist'
 	| 'zoom'
 	| 'reset'
+	| 'surroundings'
 	| 'rotation'
 	| 'markers'
 	| 'orbit'
@@ -82,7 +83,14 @@ export interface GuideContent {
 export type NavigationHelpContext =
 	| { kind: 'atlas'; markersHidden?: boolean; rotation: boolean; fullscreen: boolean }
 	| { kind: 'mountain'; markersHidden?: boolean; orbit: boolean; fullscreen: boolean }
-	| { kind: 'topo'; markersHidden?: boolean; nearby: boolean; fullscreen: boolean };
+	| {
+			kind: 'topo';
+			markersHidden?: boolean;
+			nearby: boolean;
+			/** Whether the map offers View surroundings: some neighbour can share a frame with the summit. */
+			surroundings?: boolean;
+			fullscreen: boolean;
+	  };
 
 const FULLSCREEN_ROW: GuideRow = {
 	icon: 'fullscreen',
@@ -154,6 +162,15 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 		return [
 			ZOOM_ROW,
 			{ icon: 'reset', action: 'Return to the summit', description: 'Back to the starting view' },
+			...(context.surroundings === true
+				? [
+						{
+							icon: 'surroundings' as const,
+							action: 'View surroundings',
+							description: 'Frame the summit with its nearest neighbours'
+						}
+					]
+				: []),
 			...(context.markersHidden === undefined
 				? []
 				: [

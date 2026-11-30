@@ -24,6 +24,7 @@ export const TOPO_ZOOM_GROUP_LABEL = 'Map zoom';
 export const TOPO_ZOOM_IN_LABEL = 'Zoom in on the map';
 export const TOPO_ZOOM_OUT_LABEL = 'Zoom out on the map';
 export const TOPO_RESET_LABEL = 'Return to the summit';
+export const TOPO_SURROUNDINGS_LABEL = 'View surroundings';
 export const TOPO_SCALE_LABEL = 'Map scale';
 
 export function summitMarkerLabel(mountainName: string, elevationText: string): string {
