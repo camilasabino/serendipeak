@@ -31,6 +31,14 @@
 	color: var(--sp-state-accent);
 }
 
+/* A toggle that is on is told apart as the mode switch's chosen segment is: opaque basalt with a
+   copper-lit glyph and a faint copper edge, which hover and press then settle to full copper. */
+.button[aria-pressed='true'] {
+	border-color: color-mix(in srgb, var(--sp-copper) 55%, transparent);
+	background: var(--sp-surface-base);
+	color: var(--sp-copper-light);
+}
+
 /* The ring is snow, set off from the button and from the terrain by basalt on both sides, so it
    reads over a snowfield and over dark forest alike. */
 .button:focus-visible {

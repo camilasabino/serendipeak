@@ -27,6 +27,15 @@ export const TOPO_RESET_LABEL = 'Return to the summit';
 export const TOPO_SURROUNDINGS_LABEL = 'View surroundings';
 export const TOPO_SCALE_LABEL = 'Map scale';
 
+export const TOPO_MEASURE_LABEL = 'Measure distance';
+export const TOPO_MEASURE_GROUP_LABEL = 'Distance measurement';
+export const TOPO_MEASURE_FIRST = 'Select the first point';
+export const TOPO_MEASURE_SECOND = 'Select the second point';
+export const TOPO_MEASURE_RESULT_LABEL = 'Straight-line distance';
+export const TOPO_MEASURE_CENTER_LABEL = 'Mark center';
+export const TOPO_MEASURE_CLEAR_LABEL = 'Clear';
+export const TOPO_MEASURE_DONE_LABEL = 'Done';
+
 export function summitMarkerLabel(mountainName: string, elevationText: string): string {
 	return `${mountainName} summit, ${elevationText}`;
 }

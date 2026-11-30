@@ -49,10 +49,14 @@ describe('map renderer import boundary (sources)', () => {
 
 	it.each([
 		'cameraIntent.ts',
+		'measurement.ts',
+		'measurementCopy.ts',
+		'measurementFormat.ts',
 		'summitView.ts',
 		'surroundings.ts',
 		'TopoMapScene.ts',
 		'TopoMapSession.ts',
+		'TopoMeasurement.ts',
 		'topoCopy.ts'
 	])('%s stays free of the renderer, React and Next', (file) => {
 		expect(

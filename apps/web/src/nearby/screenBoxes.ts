@@ -8,6 +8,11 @@ export function overlaps(a: ScreenBox, b: ScreenBox): boolean {
 	return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
+/** Whether a point lies in the box, its edges included. */
+export function contains(box: ScreenBox, { x, y }: { x: number; y: number }): boolean {
+	return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+}
+
 export function within(box: ScreenBox, frame: ScreenBox): boolean {
 	return (
 		box.left >= frame.left &&

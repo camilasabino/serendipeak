@@ -1,6 +1,7 @@
 import {
 	useCallback,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -18,6 +19,10 @@ import { Tooltip, TooltipSuppressionProvider } from '../stage/controls/Tooltip';
 import type { NavigationHelpContext } from '../stage/stageCopy';
 import type { StageFullscreen } from '../stage/useStageFullscreen';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
+import { INACTIVE } from './measurement';
+import { measurementAnnouncement } from './measurementCopy';
+import { MeasureControl } from './MeasureControl';
+import { MeasurementCrosshair, MeasurementPanel } from './MeasurementPanel';
 import type { CreateTopoMapScene, TopoSummit } from './TopoMapScene';
 import { TopoFailure } from './TopoFailure';
 import styles from './TopoMap.module.css';
@@ -75,6 +80,9 @@ export function TopoMap({
 	const [attempt, setAttempt] = useState(0);
 	const [helpOpen, setHelpOpen] = useState(false);
 	const [oneFinger, setOneFinger] = useState(false);
+	const measureButtonRef = useRef<HTMLButtonElement>(null);
+	const markCenterRef = useRef<HTMLButtonElement>(null);
+	const focusMarkCenter = useRef(false);
 	// Only where a finger would scroll the page is there anything to choose; fullscreen, and a layout
 	// beside the page, always let one finger move the map.
 	const offersOneFinger = useTouchScrollsPage() && !fullscreen.active;
@@ -106,12 +114,27 @@ export function TopoMap({
 		() => sessionRef.current?.canViewSurroundings() ?? false,
 		() => false
 	);
+	// The measurement belongs to the session, which also drops it with the map; the page only reads it.
+	const subscribeMeasurement = useCallback(
+		(listener: () => void) =>
+			status === 'ready'
+				? (sessionRef.current?.measurement.subscribe(listener) ?? (() => undefined))
+				: () => undefined,
+		[status]
+	);
+	const measurement = useSyncExternalStore(
+		subscribeMeasurement,
+		() => sessionRef.current?.measurement.snapshot() ?? INACTIVE,
+		() => INACTIVE
+	);
+	const measuring = measurement.phase !== 'inactive';
 	const helpContext = useMemo<NavigationHelpContext>(
 		() => ({
 			kind: 'topo',
 			markersHidden: !markersShown,
 			nearby: offersNearby,
 			surroundings: offersSurroundings,
+			measure: true,
 			fullscreen: fullscreen.supported
 		}),
 		[markersShown, offersNearby, offersSurroundings, fullscreen.supported]
@@ -178,6 +201,37 @@ export function TopoMap({
 		sessionRef.current?.setNeighbours(nearby);
 	}, [nearby, attempt]);
 
+	// The card is an obstacle the neighbours' marks keep clear of, and it appears, changes size and goes
+	// with the measurement. A layout effect, so they are placed again before the card is painted.
+	useLayoutEffect(() => {
+		if (status === 'ready') {
+			sessionRef.current?.overlayChanged();
+		}
+	}, [status, measurement.phase, unitSystem]);
+
+	// Starting a measurement moves focus into its card, where Mark center is: a keyboard reader pans
+	// with the arrow keys, then takes the middle of the map from there.
+	useEffect(() => {
+		if (measuring && focusMarkCenter.current) {
+			focusMarkCenter.current = false;
+			markCenterRef.current?.focus();
+		}
+	}, [measuring]);
+
+	const toggleMeasuring = () => {
+		const tool = sessionRef.current?.measurement;
+		if (measuring) {
+			tool?.stop();
+			return;
+		}
+		focusMarkCenter.current = true;
+		tool?.start();
+	};
+	const doneMeasuring = () => {
+		sessionRef.current?.measurement.stop();
+		measureButtonRef.current?.focus();
+	};
+
 	const retry = () => {
 		setStatus('loading');
 		setAttempt((count) => count + 1);
@@ -190,6 +244,7 @@ export function TopoMap({
 			{ready && (
 				<>
 					{markersShown && offersNearby && <TopoNearbyMarkers mountains={nearby} view={view} />}
+					<MeasurementCrosshair state={measurement} />
 					<TooltipSuppressionProvider value={helpOpen}>
 						<div className={controlStyles.navigation}>
 							<div
@@ -239,6 +294,11 @@ export function TopoMap({
 								shown={markerToggle.shown}
 								onToggle={markerToggle.onToggle}
 							/>
+							<MeasureControl
+								active={measuring}
+								onToggle={toggleMeasuring}
+								buttonRef={measureButtonRef}
+							/>
 							{offersOneFinger && (
 								<OneFingerControl
 									active={oneFinger}
@@ -249,7 +309,18 @@ export function TopoMap({
 								<FullscreenControl active={fullscreen.active} onToggle={fullscreen.toggle} />
 							)}
 						</div>
+						<MeasurementPanel
+							state={measurement}
+							markCenterRef={markCenterRef}
+							onMarkCenter={() => sessionRef.current?.pickMapCenter()}
+							onClear={() => sessionRef.current?.measurement.clear()}
+							onDone={doneMeasuring}
+						/>
 					</TooltipSuppressionProvider>
+					{/* Kept mounted while the map is: a live region inserted already filled is not reliably read. */}
+					<div role="status" className={buttonStyles.spoken}>
+						{measurementAnnouncement(measurement, unitSystem)}
+					</div>
 				</>
 			)}
 			{status === 'failed' ? (

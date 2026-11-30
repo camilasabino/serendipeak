@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Coordinates } from '../api/contract';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { UnitSystem } from '../units/unitSystem';
+import type { MeasurementDrawing } from './measurement';
 import type {
 	CreateTopoMapScene,
 	MapPoint,
@@ -74,6 +76,22 @@ class FakeScene implements TopoMapScene {
 
 	returnToSummit(): void {
 		this.returns += 1;
+	}
+
+	readonly drawings: (MeasurementDrawing | undefined)[] = [];
+	readonly picking: boolean[] = [];
+	middle: Coordinates = { latitude: 46.5, longitude: 8.1 };
+
+	showMeasurement(drawing: MeasurementDrawing | undefined): void {
+		this.drawings.push(drawing);
+	}
+
+	setPicking(enabled: boolean): void {
+		this.picking.push(enabled);
+	}
+
+	center(): Coordinates {
+		return this.middle;
 	}
 
 	zoom(direction: TopoZoomDirection): void {
@@ -450,6 +468,22 @@ describe('TopoMapSession markers and view', () => {
 		expect(heard).toHaveBeenCalledTimes(2);
 	});
 
+	it('tells its view listeners when a surface drawn over the map changes, never before the scene', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		const heard = vi.fn();
+		session.subscribeView(heard);
+
+		session.overlayChanged();
+		expect(heard).not.toHaveBeenCalled();
+
+		await factory.resolve();
+		heard.mockClear();
+		session.overlayChanged();
+
+		expect(heard).toHaveBeenCalledTimes(1);
+	});
+
 	it('stays silent once disposed, so marks never chase a map that is gone', async () => {
 		const factory = new FakeFactory();
 		const { session } = start(factory);
@@ -533,5 +567,157 @@ describe('TopoMapSession one-finger pan', () => {
 		session.setOneFingerPan(false);
 
 		expect(factory.scenes[0]!.oneFinger).toEqual([true, false]);
+	});
+});
+
+describe('TopoMapSession measurement', () => {
+	const EIGER = { latitude: 46.5775, longitude: 8.0053 };
+	const MATTERHORN = { latitude: 45.9763, longitude: 7.6586 };
+
+	async function ready() {
+		const factory = new FakeFactory();
+		const started = start(factory);
+		await factory.resolve();
+
+		return { ...started, factory, scene: factory.scenes[0]!, events: factory.requests[0]!.events };
+	}
+
+	it('asks a scene that was never measured on for nothing', async () => {
+		const { scene } = await ready();
+
+		expect(scene.drawings).toEqual([]);
+		expect(scene.picking).toEqual([]);
+	});
+
+	it('turns picking on while a place is awaited and off once the result is in', async () => {
+		const { session, scene, events } = await ready();
+
+		session.measurement.start();
+		events.onPick(EIGER);
+		events.onPick(MATTERHORN);
+
+		expect(scene.picking).toEqual([true, true, false]);
+		expect(session.measurement.snapshot()).toMatchObject({
+			phase: 'complete',
+			first: EIGER,
+			second: MATTERHORN
+		});
+	});
+
+	it('hands the scene each drawing as the measurement changes, and takes it away on stop', async () => {
+		const { session, scene, events } = await ready();
+
+		session.measurement.start();
+		events.onPick(EIGER);
+		events.onPick(MATTERHORN);
+		session.measurement.clear();
+		session.measurement.stop();
+
+		expect(scene.drawings.map((drawing) => drawing?.endpoints.length)).toEqual([
+			undefined,
+			1,
+			2,
+			undefined,
+			undefined
+		]);
+		expect(scene.picking.at(-1)).toBe(false);
+	});
+
+	it('takes the middle of the map as the next place', async () => {
+		const { session, scene } = await ready();
+		scene.middle = { latitude: 10, longitude: 20 };
+
+		session.measurement.start();
+		session.pickMapCenter();
+
+		expect(session.measurement.snapshot()).toEqual({ phase: 'second', first: scene.middle });
+	});
+
+	it('takes no place from a map that is not there', () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+
+		session.measurement.start();
+		session.pickMapCenter();
+
+		expect(session.measurement.snapshot()).toEqual({ phase: 'first' });
+	});
+
+	it('draws what was chosen on a scene that arrives after it', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		session.measurement.start();
+		session.measurement.place(EIGER);
+		await factory.resolve();
+
+		expect(factory.scenes[0]!.picking).toEqual([true]);
+		expect(factory.scenes[0]!.drawings).toHaveLength(1);
+		expect(factory.scenes[0]!.drawings[0]?.endpoints).toEqual([[EIGER.longitude, EIGER.latitude]]);
+	});
+
+	it('drops the measurement when the summit changes to another place', async () => {
+		const { session, scene } = await ready();
+		session.measurement.start();
+		session.measurement.place(EIGER);
+
+		session.setSummit({ ...ACONCAGUA, latitude: -49.27, longitude: -72.94 });
+
+		expect(session.measurement.snapshot()).toEqual({ phase: 'inactive' });
+		expect(scene.drawings.at(-1)).toBeUndefined();
+		expect(scene.picking.at(-1)).toBe(false);
+	});
+
+	it('keeps the measurement through a change of unit, which rewords the same place', async () => {
+		const { session } = await ready();
+		session.measurement.start();
+		session.measurement.place(EIGER);
+
+		session.setSummit({ ...ACONCAGUA, elevationText: '22,838 ft' });
+		session.setUnitSystem('imperial');
+
+		expect(session.measurement.snapshot()).toEqual({ phase: 'second', first: EIGER });
+	});
+
+	it('keeps it through the controls that only move the camera', async () => {
+		const { session } = await ready();
+		session.measurement.start();
+		session.measurement.place(EIGER);
+		session.measurement.place(MATTERHORN);
+		const before = session.measurement.snapshot();
+
+		session.returnToSummit();
+		session.viewSurroundings();
+		session.setSummitShown(false);
+		session.zoom('in');
+
+		expect(session.measurement.snapshot()).toBe(before);
+	});
+
+	it('stops telling the scene once disposed, and gives the scene no more picks to act on', async () => {
+		const { session, scene, events } = await ready();
+		session.measurement.start();
+		const drawn = scene.drawings.length;
+
+		session.dispose();
+		session.measurement.place(EIGER);
+		events.onPick(MATTERHORN);
+
+		expect(scene.drawings).toHaveLength(drawn);
+		expect(scene.destroyed).toBe(1);
+	});
+
+	it('starts a retry with no measurement, since each attempt is its own session', async () => {
+		const factory = new FakeFactory();
+		const first = start(factory);
+		await factory.resolve();
+		first.session.measurement.start();
+		first.session.measurement.place(EIGER);
+		first.session.dispose();
+
+		const second = start(factory);
+		await factory.resolve(1);
+
+		expect(second.session.measurement.snapshot()).toEqual({ phase: 'inactive' });
+		expect(factory.scenes[1]!.drawings).toEqual([]);
 	});
 });

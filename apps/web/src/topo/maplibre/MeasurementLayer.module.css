@@ -1,0 +1,9 @@
+/* Picking a place: the crosshair stands where the map would grab. Dragging still shows the grab it
+   always did, so the cursor never says the gesture is anything else. */
+.picking:global(.maplibregl-canvas-container):global(.maplibregl-interactive) {
+	cursor: crosshair;
+}
+
+.picking:global(.maplibregl-canvas-container):global(.maplibregl-interactive):active {
+	cursor: grabbing;
+}

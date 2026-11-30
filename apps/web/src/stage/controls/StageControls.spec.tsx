@@ -780,4 +780,47 @@ describe('navigation guide on the topographic map', () => {
 			'Fullscreen'
 		);
 	});
+
+	it('explains measuring only where the map offers it', () => {
+		const measuring = navigationGuide({ ...TOPO, measure: true });
+
+		expect(actions(navigationGuide(TOPO).mouse.rows)).not.toContain('Measure');
+		expect(actions(navigationGuide(TOPO).controls.rows)).not.toContain('Measure distance');
+		expect(actions(measuring.mouse.rows)).toEqual(['Move', 'Zoom', 'Open', 'Measure']);
+		expect(actions(measuring.touch.rows)).toEqual([
+			'Move',
+			'Zoom',
+			'One finger',
+			'Open',
+			'Measure'
+		]);
+		expect(actions(measuring.controls.rows)).toEqual([
+			'+ and −',
+			'Return to the summit',
+			'Markers',
+			'Measure distance',
+			'Fullscreen',
+			'Keyboard'
+		]);
+	});
+
+	it('words measuring as clicks, taps and the map centre, never as a route', () => {
+		const guide = navigationGuide({ ...TOPO, measure: true });
+		const row = (rows: typeof guide.mouse.rows, action: string) =>
+			rows.find((candidate) => candidate.action === action)!;
+
+		expect(row(guide.mouse.rows, 'Measure')).toMatchObject({
+			icon: 'measure',
+			description: 'With Measure distance on, click two points'
+		});
+		expect(row(guide.touch.rows, 'Measure').description).toMatch(
+			/tap two points.*never places one/
+		);
+		expect(row(guide.controls.rows, 'Measure distance').description).toMatch(
+			/Straight-line distance.*Mark center, or Enter on the map/
+		);
+		expect(descriptions({ ...TOPO, measure: true }).join('\n')).not.toMatch(
+			/\b(walk|route|trail length|elevation gain)\b/i
+		);
+	});
 });

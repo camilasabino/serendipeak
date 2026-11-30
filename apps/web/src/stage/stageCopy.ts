@@ -55,6 +55,7 @@ export type GuideIcon =
 	| 'zoom'
 	| 'reset'
 	| 'surroundings'
+	| 'measure'
 	| 'rotation'
 	| 'markers'
 	| 'orbit'
@@ -89,6 +90,8 @@ export type NavigationHelpContext =
 			nearby: boolean;
 			/** Whether the map offers View surroundings: some neighbour can share a frame with the summit. */
 			surroundings?: boolean;
+			/** Whether the map offers Measure distance. */
+			measure?: boolean;
 			fullscreen: boolean;
 	  };
 
@@ -102,13 +105,26 @@ const ZOOM_ROW: GuideRow = { icon: 'zoom', action: '+ and −', description: 'Zo
 
 // The map's own bindings: MapLibre's pan and zoom, with rotation and tilt switched off. Where the
 // map sits in a page that scrolls, one finger scrolls the page, so two fingers always move the map.
-function topoGestureRows(tab: 'mouse' | 'touch', openable: boolean): readonly GuideRow[] {
+function topoGestureRows(
+	tab: 'mouse' | 'touch',
+	openable: boolean,
+	measurable: boolean
+): readonly GuideRow[] {
 	if (tab === 'mouse') {
 		return [
 			{ icon: 'move', action: 'Move', description: 'Drag the map' },
 			{ icon: 'scroll', action: 'Zoom', description: 'Scroll, or double-click' },
 			...(openable
 				? [{ icon: 'open' as const, action: 'Open', description: 'Click a nearby summit' }]
+				: []),
+			...(measurable
+				? [
+						{
+							icon: 'measure' as const,
+							action: 'Measure',
+							description: 'With Measure distance on, click two points'
+						}
+					]
 				: [])
 		];
 	}
@@ -124,6 +140,16 @@ function topoGestureRows(tab: 'mouse' | 'touch', openable: boolean): readonly Gu
 		},
 		...(openable
 			? [{ icon: 'open' as const, action: 'Open', description: 'Tap a nearby summit' }]
+			: []),
+		...(measurable
+			? [
+					{
+						icon: 'measure' as const,
+						action: 'Measure',
+						description:
+							'With Measure distance on, tap two points. Dragging, pinching or scrolling never places one'
+					}
+				]
 			: [])
 	];
 }
@@ -132,7 +158,11 @@ function topoGestureRows(tab: 'mouse' | 'touch', openable: boolean): readonly Gu
 // pinch, which browsers report as Ctrl and the wheel.
 function gestureRows(tab: 'mouse' | 'touch', context: NavigationHelpContext): readonly GuideRow[] {
 	if (context.kind === 'topo') {
-		return topoGestureRows(tab, context.nearby && context.markersHidden !== true);
+		return topoGestureRows(
+			tab,
+			context.nearby && context.markersHidden !== true,
+			context.measure === true
+		);
 	}
 	const openable = context.kind === 'atlas' && context.markersHidden !== true;
 	if (tab === 'mouse') {
@@ -182,6 +212,16 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 								: 'Hide the summit and nearby markers'
 						}
 					]),
+			...(context.measure === true
+				? [
+						{
+							icon: 'measure' as const,
+							action: 'Measure distance',
+							description:
+								'Straight-line distance between two points. Mark center, or Enter on the map, takes its middle'
+						}
+					]
+				: []),
 			...(context.fullscreen ? [FULLSCREEN_ROW] : []),
 			{
 				icon: 'keys',

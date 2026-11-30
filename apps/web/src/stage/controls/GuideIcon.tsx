@@ -64,6 +64,12 @@ const GLYPHS: Record<GuideIconName, ReactNode> = {
 			<circle cx="15.5" cy="9.5" r="1.6" />
 		</>
 	),
+	measure: (
+		<>
+			<path d="M3.5 15.5l12-12 5 5-12 12z" />
+			<path d="M6.5 12.5l2 2M9.5 9.5l2 2M12.5 6.5l2 2" />
+		</>
+	),
 	rotation: (
 		<>
 			<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />

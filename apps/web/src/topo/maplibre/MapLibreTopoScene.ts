@@ -4,6 +4,7 @@ import { LogoControl } from '@maptoolkit/maplibre-logo-control';
 import '@maptoolkit/maplibre-logo-control/style.css';
 import { LngLat, Map as MapLibreMap, Marker, setWorkerUrl, type ErrorEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import type { Coordinates } from '../../api/contract';
 import type { NearbyMountain } from '../../nearby/findNearbyMountains';
 import type { ScreenBox } from '../../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../../units/unitSystem';
@@ -13,6 +14,7 @@ import {
 	type CameraIntent,
 	type CameraTarget
 } from '../cameraIntent';
+import type { MeasurementDrawing } from '../measurement';
 import { MAP_ZOOM_MAX, MAP_ZOOM_MIN, summitZoom } from '../summitView';
 import {
 	selectSurroundings,
@@ -32,6 +34,7 @@ import {
 	type TopoSummit,
 	type TopoZoomDirection
 } from '../TopoMapScene';
+import { MeasurementLayer } from './MeasurementLayer';
 import { NorthIndicator } from './NorthIndicator';
 import { ScaleControl } from './ScaleControl';
 import styles from './SummitMarker.module.css';
@@ -107,6 +110,7 @@ class MapLibreTopoScene implements TopoMapScene {
 	private readonly map: MapLibreMap;
 	private readonly marker: Marker;
 	private readonly scale: ScaleControl;
+	private readonly measurement: MeasurementLayer;
 	private readonly markerElement = summitElement();
 	private readonly scrollingPage: MediaQueryList;
 	private readonly events: TopoSceneEvents;
@@ -167,6 +171,12 @@ class MapLibreTopoScene implements TopoMapScene {
 		this.marker = new Marker({ element: this.markerElement.root, anchor: 'center' })
 			.setLngLat([summit.longitude, summit.latitude])
 			.addTo(this.map);
+
+		this.measurement = new MeasurementLayer(
+			this.map,
+			(place) => events.onPick(place),
+			() => this.occupied()
+		);
 
 		this.listen(events);
 		this.scrollingPage.addEventListener('change', this.onGestureContextChange);
@@ -282,6 +292,24 @@ class MapLibreTopoScene implements TopoMapScene {
 		this.intent = 'summit';
 	}
 
+	showMeasurement(drawing: MeasurementDrawing | undefined): void {
+		if (!this.destroyed) {
+			this.measurement.show(drawing);
+		}
+	}
+
+	setPicking(enabled: boolean): void {
+		if (!this.destroyed) {
+			this.measurement.setPicking(enabled);
+		}
+	}
+
+	center(): Coordinates {
+		const { lat, lng } = this.map.getCenter();
+
+		return { latitude: lat, longitude: lng };
+	}
+
 	zoom(direction: TopoZoomDirection): void {
 		if (this.destroyed) {
 			return;
@@ -298,6 +326,7 @@ class MapLibreTopoScene implements TopoMapScene {
 		this.destroyed = true;
 		this.scrollingPage.removeEventListener('change', this.onGestureContextChange);
 		document.removeEventListener('fullscreenchange', this.onGestureContextChange);
+		this.measurement.dispose();
 		this.marker.remove();
 		this.map.remove();
 	}

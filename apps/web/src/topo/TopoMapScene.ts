@@ -1,6 +1,8 @@
+import type { Coordinates } from '../api/contract';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { ScreenBox } from '../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../units/unitSystem';
+import type { MeasurementDrawing } from './measurement';
 
 /** The presented mountain as the map marks it. */
 export interface TopoSummit {
@@ -21,8 +23,8 @@ export interface MapPoint {
 
 /**
  * A topographic map of one summit's surroundings. It owns its renderer and network use; nothing in
- * it reads or moves the 3D stage's camera. Route overlays would join it as their own operations
- * beside the summit, never through the marker. Marks drawn over the map by others place themselves
+ * it reads or moves the 3D stage's camera. The measurement overlay is its own operation beside the
+ * summit, never through the marker, so no switch of the summit's touches it. Marks drawn over the map by others place themselves
  * from `project` and keep clear of `occupied`, read again whenever the scene reports a view change.
  */
 export interface TopoMapScene {
@@ -58,6 +60,20 @@ export interface TopoMapScene {
 	viewSurroundings(): void;
 	/** Puts the map back on the summit, facing north, at the zoom it opened with for the map size. */
 	returnToSummit(): void;
+	/**
+	 * Draws the places chosen for a measurement and the line between them over the map's own layers,
+	 * or takes them away. They keep to their geographic positions through every move of the map and
+	 * belong to no marker switch; the map's camera stays where it is.
+	 */
+	showMeasurement(drawing: MeasurementDrawing | undefined): void;
+	/**
+	 * Whether a deliberate tap or click on the bare map, or Enter on the focused map for its centre,
+	 * is reported as a place. Off, every gesture is the map's own. On, none is taken away from the
+	 * map: dragging, pinching and scrolling the page never report a place.
+	 */
+	setPicking(enabled: boolean): void;
+	/** Where the middle of the map lies now. */
+	center(): Coordinates;
 	zoom(direction: TopoZoomDirection): void;
 	/** Idempotent. After it returns the scene holds no renderer, listener or worker reference. */
 	destroy(): void;
@@ -70,6 +86,8 @@ export interface TopoSceneEvents {
 	onFailure(error: unknown): void;
 	/** The map moved or changed size, or its own marks changed: `project` and `occupied` answer anew. */
 	onViewChange(): void;
+	/** A place the reader chose while picking is on. */
+	onPick(place: Coordinates): void;
 }
 
 export interface TopoSceneRequest {

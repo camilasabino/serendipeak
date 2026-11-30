@@ -1,7 +1,10 @@
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { ScreenBox } from '../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../units/unitSystem';
+import { drawingOf, isPicking } from './measurement';
+import { TopoMeasurement } from './TopoMeasurement';
 import {
+	sameTopoPlace,
 	sameTopoSummit,
 	type CreateTopoMapScene,
 	type MapPoint,
@@ -28,6 +31,9 @@ const NOTHING_OCCUPIED: readonly ScreenBox[] = [];
  * navigation or a Strict Mode remount never leaves a second renderer behind. A failed scene is
  * destroyed too, releasing its WebGL context; trying again takes a new session.
  *
+ * It owns the measurement being made on the map, so it ends with the map: the measurement is dropped
+ * when the summit changes to another place, and a retry starts with none.
+ *
  * It is also the map's view for marks laid over it: they read where places fall through it, and
  * hear from it whenever that changes, including when the scene first becomes available.
  */
@@ -42,11 +48,13 @@ export class TopoMapSession {
 	private oneFinger = false;
 	private unitSystem: UnitSystem;
 	private status: TopoMapStatus = 'loading';
+	readonly measurement = new TopoMeasurement();
 
 	constructor({ container, summit, unitSystem, createScene, onStatus }: TopoMapSessionOptions) {
 		this.summit = summit;
 		this.unitSystem = unitSystem;
 		this.onStatus = onStatus;
+		this.measurement.subscribe(() => this.drawMeasurement());
 		void this.start(container, createScene);
 	}
 
@@ -54,7 +62,11 @@ export class TopoMapSession {
 		if (sameTopoSummit(this.summit, summit)) {
 			return;
 		}
+		const moved = !sameTopoPlace(this.summit, summit);
 		this.summit = summit;
+		if (moved) {
+			this.measurement.stop();
+		}
 		this.scene?.setSummit(summit);
 	}
 
@@ -107,6 +119,14 @@ export class TopoMapSession {
 		this.scene?.zoom(direction);
 	}
 
+	/** Takes the middle of the map as the next place of the measurement; no map, no place. */
+	pickMapCenter(): void {
+		const center = this.scene?.center();
+		if (center) {
+			this.measurement.place(center);
+		}
+	}
+
 	/** Undefined while there is no scene to ask. */
 	project(latitude: number, longitude: number): MapPoint | undefined {
 		return this.scene?.project(latitude, longitude);
@@ -120,6 +140,14 @@ export class TopoMapSession {
 		return this.scene?.occupied() ?? NOTHING_OCCUPIED;
 	}
 
+	/**
+	 * Tells the marks laid over the map to place themselves again, for a surface drawn over it that
+	 * has appeared, gone or changed size: they keep clear of such surfaces as they were when last placed.
+	 */
+	overlayChanged(): void {
+		this.viewChanged();
+	}
+
 	subscribeView(listener: () => void): () => void {
 		this.viewListeners.add(listener);
 
@@ -129,6 +157,7 @@ export class TopoMapSession {
 	dispose(): void {
 		this.abort.abort();
 		this.viewListeners.clear();
+		this.measurement.dispose();
 		this.releaseScene();
 	}
 
@@ -145,7 +174,8 @@ export class TopoMapSession {
 				events: {
 					onReady: () => this.report('ready'),
 					onFailure: (error) => this.fail(error),
-					onViewChange: () => this.viewChanged()
+					onViewChange: () => this.viewChanged(),
+					onPick: (place) => this.measurement.place(place)
 				}
 			});
 		} catch (error) {
@@ -173,7 +203,16 @@ export class TopoMapSession {
 		if (this.oneFinger) {
 			scene.setOneFingerPan(true);
 		}
+		if (this.measurement.snapshot().phase !== 'inactive') {
+			this.drawMeasurement();
+		}
 		this.viewChanged();
+	}
+
+	private drawMeasurement(): void {
+		const state = this.measurement.snapshot();
+		this.scene?.showMeasurement(drawingOf(state));
+		this.scene?.setPicking(isPicking(state));
 	}
 
 	private viewChanged(): void {
