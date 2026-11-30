@@ -11,6 +11,7 @@
 .map .canvas {
 	position: absolute;
 	inset: 0;
+	container-type: size;
 }
 
 .map .canvas :global(.maplibregl-canvas:focus-visible) {
@@ -91,4 +92,220 @@
 	color: var(--sp-snow);
 	font-family: var(--sp-face-ui);
 	font-size: 1rem;
+}
+
+/* The provider's legend, dressed as the stage's own chrome: a round button of the stage's size in the
+   bottom-left stack above the scale, and a basalt panel like the navigation help. The panel's text
+   and rules take the stage's tokens through the control's own variables. */
+.map .canvas :global(.maplibre-legend-control) {
+	--legend-control-font-family: var(--sp-face-ui);
+	--legend-control-toggle-size: 2.75rem;
+	--legend-control-radius: 6px;
+	--legend-control-radius-sm: 4px;
+	--legend-control-color-fg-strong: var(--sp-text);
+	--legend-control-color-fg-muted: var(--sp-text-muted);
+	--legend-control-color-primary: var(--sp-copper);
+	--legend-control-border-color: var(--sp-divider-strong);
+	--legend-control-rule: var(--sp-divider);
+	--legend-control-scrollbar-thumb: var(--sp-divider-strong);
+	--legend-control-width: 14rem;
+	--legend-control-label-font-size: 0.8125rem;
+	--legend-control-label-max-width: 11em;
+	--legend-control-row-height: 1.75rem;
+	--legend-control-swatch-height: 1.25rem;
+	--legend-control-space-3: 0.75rem;
+	--legend-control-toggle-bg: var(--sp-chip);
+	--legend-control-toggle-color: var(--sp-chip-text);
+	--legend-control-toggle-bg-active: var(--sp-surface-raised);
+	--legend-control-toggle-color-active: var(--sp-copper);
+	--legend-control-map: 0 2px 8px -2px rgb(0 0 0 / 50%);
+	--legend-control-shadow: 0 2px 8px -2px rgb(0 0 0 / 50%);
+
+	--legend-inset-left: 0.75rem;
+
+	margin: 0 0 0.75rem var(--legend-inset-left);
+}
+
+.map .canvas :global(.maplibre-legend-control-toggle:not(:empty)) {
+	box-sizing: border-box;
+	border: 1px solid var(--sp-chip-rule);
+	border-radius: 50%;
+	transition:
+		border-color var(--sp-duration-short),
+		background-color var(--sp-duration-short);
+}
+
+.map .canvas :global(.maplibre-legend-control-toggle:not(:empty):hover),
+.map
+	.canvas
+	:global(.maplibre-legend-control-with-toggle:not(.maplibre-legend-control-collapsed))
+	:global(.maplibre-legend-control-toggle:not(:empty)) {
+	border-color: var(--sp-state-accent);
+	transform: none;
+}
+
+.map .canvas :global(.maplibre-legend-control-toggle button) {
+	border-radius: 50%;
+}
+
+.map .canvas :global(.maplibre-legend-control-toggle button:focus-visible) {
+	outline: 2px solid var(--sp-snow);
+	outline-offset: 2px;
+	box-shadow: 0 0 0 5px var(--sp-surface-base);
+}
+
+.map .canvas :global(.maplibre-legend-control-panel) {
+	max-width: calc(100cqw - 1.5rem);
+	border: 1px solid var(--sp-divider-strong);
+	box-shadow: 0 1rem 2rem rgb(0 0 0 / 45%);
+	color: var(--sp-text);
+}
+
+/* The control caps its list at a share of the map's height, ignoring that the logo, the scale and
+   the button sit under the panel: on a short stage it would rise past the top edge. The list stops
+   short of that stack (about 10rem) instead. */
+.map .canvas :global(.maplibre-legend-control-list) {
+	max-height: min(60cqh, calc(100cqh - 10.5rem)) !important;
+	padding: 0 0.75rem 0.5rem;
+	overscroll-behavior: contain;
+}
+
+/* Headings are quiet labels over a hairline, left-aligned like the sheet's own. */
+.map .canvas :global(.maplibre-legend-control-group-name) {
+	margin: 0.625rem 0 0.125rem;
+	font-size: 0.6875rem;
+	letter-spacing: 0.08em;
+	text-align: left;
+}
+
+.map
+	.canvas
+	:global(
+		.maplibre-legend-control-close
+			~ .maplibre-legend-control-list
+			> .maplibre-legend-control-group:first-of-type
+			> .maplibre-legend-control-group-name
+	) {
+	padding: 0 2rem 0 0;
+}
+
+.map
+	.canvas
+	:global(
+		.maplibre-legend-control-group
+			+ .maplibre-legend-control-group
+			> .maplibre-legend-control-group-name
+	) {
+	padding-top: 0.5rem;
+}
+
+.map .canvas :global(.maplibre-legend-control-close) {
+	top: 0.375rem;
+	right: 0.375rem;
+	width: 1.5rem;
+	height: 1.5rem;
+	background: transparent;
+}
+
+.map .canvas :global(.maplibre-legend-control-close:focus-visible) {
+	outline-color: var(--sp-focus-ring);
+}
+
+/* Every sample sits in a preview window of one width, on a ground chosen for what it draws. The
+   map's symbols are untouched. Pale ones (white roads, water, ice, rock, meadow) need a dark ground;
+   thin dark or coloured strokes (borders, contours) and names, drawn with a dark ink for a light
+   ground, need a paper one. Samples are cropped, never scaled, so strokes and type stay as on the map. */
+.map .canvas :global(.maplibre-legend-control-visual) {
+	box-sizing: border-box;
+	width: 5.5rem;
+	min-width: 0;
+	min-height: 1.75rem;
+	margin: 0.125rem 0;
+	padding: 0.125rem 0.25rem;
+	overflow: hidden;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--sp-snow) 10%, var(--sp-basalt-3));
+	justify-content: center;
+}
+
+.map
+	.canvas
+	:global(
+		.maplibre-legend-control-visual:has(
+			.maplibre-legend-control-symbol-text,
+			.maplibre-legend-control-text-on-path
+		)
+	) {
+	background: color-mix(in srgb, var(--sp-snow) 90%, var(--sp-basalt-3));
+}
+
+/* Thin dark or coloured strokes (green and violet boundaries, contours, lifts, railways) hold their
+   colour on a slightly deeper paper than names need. */
+.map
+	.canvas
+	:global(
+		.maplibre-legend-control-entry:is(
+				[data-key^='border:'],
+				[data-key^='relief:'],
+				[data-key^='road:aerialway'],
+				[data-key='road:rail'],
+				[data-key='road:major_dark'],
+				[data-key^='road:restriction']
+			)
+			.maplibre-legend-control-visual
+	) {
+	background: color-mix(in srgb, var(--sp-snow) 78%, var(--sp-basalt-3));
+}
+
+/* The control sizes a symbol to its longest word, which would push a long name past the window and
+   crop it from both sides; the window's width wins, and the crop lands at the end of each line. */
+.map .canvas :global(.maplibre-legend-control-visual > .maplibre-legend-control-symbol) {
+	min-width: 0;
+	max-width: 100%;
+}
+
+/* A name is cropped to whole lines and to the window's width, not allowed to widen the row: two
+   lines on its own, one beside an icon. The line height is set so the crop lands between lines. */
+.map .canvas :global(.maplibre-legend-control-symbol-text) {
+	box-sizing: border-box;
+	width: max-content;
+	min-width: 0 !important;
+	max-width: 100% !important;
+	max-height: 2.4em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: pre;
+	line-height: 1.2;
+}
+
+.map
+	.canvas
+	:global(
+		:is(.maplibre-legend-control-symbol-below, .maplibre-legend-control-symbol-above)
+			.maplibre-legend-control-symbol-text
+	) {
+	max-height: 1.2em;
+}
+
+/* A short stage has its navigation column reach down to the bottom corner, as the toolbar's row does
+   for the top: the legend steps out of the column's way instead of sitting under its last button. */
+@media (max-height: 32rem) {
+	.map .canvas :global(.maplibre-legend-control) {
+		--legend-inset-left: 3.75rem;
+	}
+}
+
+/* On a stage this short a panel above the button would have a line or two of room. Beside the button
+   it keeps the height up to the button's own bottom edge, and still leaves the logo and the credit
+   alone, which lie below it. The mode switch is drawn over the map, so the list also stops under it. */
+@container (max-height: 20rem) {
+	.map .canvas :global(.maplibre-legend-control-with-toggle .maplibre-legend-control-panel) {
+		bottom: 0;
+		left: calc(var(--legend-control-toggle-size) + 0.5rem);
+		max-width: calc(100cqw - var(--legend-inset-left) - 4rem);
+	}
+
+	.map .canvas :global(.maplibre-legend-control-list) {
+		max-height: calc(100cqh - 10rem) !important;
+	}
 }

@@ -1,3 +1,5 @@
+import { LegendControl } from '@maptoolkit/maplibre-legend-control';
+import '@maptoolkit/maplibre-legend-control/style.css';
 import { LogoControl } from '@maptoolkit/maplibre-logo-control';
 import '@maptoolkit/maplibre-logo-control/style.css';
 import { Map as MapLibreMap, Marker, setWorkerUrl, type ErrorEvent } from 'maplibre-gl';
@@ -41,6 +43,20 @@ const CORNER_CONTROLS =
 	'.maplibregl-ctrl-bottom-left > .maplibregl-ctrl, .maplibregl-ctrl-bottom-right > .maplibregl-ctrl';
 
 const ZOOM_STEP = 1;
+
+// The legend reads the style's own `maptoolkit:legend` metadata for what is in view. It starts closed
+// and costs nothing until opened, since the control defers its updates while collapsed. Its ground is
+// the sheet's surface, passed as a variable so the stylesheet owns the colour; names in the map's
+// typeface are capped so one long name does not widen the panel.
+function createLegendControl(): LegendControl {
+	return new LegendControl({
+		button: 'icon',
+		collapsed: true,
+		language: 'en',
+		background: 'var(--sp-surface-sheet)',
+		maxNameWidth: { fraction: 0.5, px: 150 }
+	});
+}
 
 interface SummitElement {
 	root: HTMLElement;
@@ -123,6 +139,7 @@ class MapLibreTopoScene implements TopoMapScene {
 		// edge, and the scale and the north arrow sit above them.
 		this.map.addControl(new LogoControl(), 'bottom-left');
 		this.map.addControl(this.scale, 'bottom-left');
+		this.map.addControl(createLegendControl(), 'bottom-left');
 		this.map.addControl(new NorthIndicator(), 'bottom-right');
 
 		this.map.touchZoomRotate.disableRotation();
