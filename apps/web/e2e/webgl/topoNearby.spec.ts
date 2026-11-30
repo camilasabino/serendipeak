@@ -9,7 +9,7 @@ import {
 	type StageProbe
 } from './support/stage';
 
-const STYLE_URL = 'https://styles.maptoolkit.org/hiking.json';
+const STYLE_URL = 'https://styles.maptoolkit.org/hiking-en.json';
 const FLAT_STYLE = {
 	version: 8,
 	name: 'e2e',
@@ -79,7 +79,7 @@ async function open(
 	mountain: { slug: string },
 	{ stageReady = true } = {}
 ) {
-	probe.tolerate({ requests: /hiking\.json \(net::ERR_ABORTED\)/ });
+	probe.tolerate({ requests: /hiking-en\.json \(net::ERR_ABORTED\)/ });
 	await page.route(STYLE_URL, (route) => route.fulfill({ json: FLAT_STYLE }));
 	await page.goto(`/mountains/${mountain.slug}`);
 	if (stageReady) {

@@ -25,7 +25,7 @@ import styles from './SummitMarker.module.css';
 
 // The Maptoolkit Community style. Its terms require the tile, glyph and sprite references to stay
 // on Maptoolkit's own endpoints, so the style is loaded as published and never rewritten.
-const STYLE_URL = 'https://styles.maptoolkit.org/hiking.json';
+const STYLE_URL = 'https://styles.maptoolkit.org/hiking-en.json';
 
 // The style's terrain comes from Mapterhorn, whose tiles carry no credit through the style.
 const MAPTERHORN_CREDIT = '<a href="https://mapterhorn.com/attribution">&copy; Mapterhorn</a>';

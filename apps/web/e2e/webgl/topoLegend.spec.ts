@@ -8,7 +8,7 @@ import {
 	type StageProbe
 } from './support/stage';
 
-const STYLE_URL = 'https://styles.maptoolkit.org/hiking.json';
+const STYLE_URL = 'https://styles.maptoolkit.org/hiking-en.json';
 const SUMMIT = { latitude: -32.6531487, longitude: -70.0119607 };
 
 // A style carrying the provider's legend contract: one tagged line across the summit, so the legend
@@ -57,7 +57,7 @@ const toggle = (page: Page) =>
 const panel = (page: Page) => region(page).locator('.maplibre-legend-control-panel');
 
 async function openTopo(page: Page, probe: StageProbe) {
-	probe.tolerate({ requests: /hiking\.json \(net::ERR_ABORTED\)/ });
+	probe.tolerate({ requests: /hiking-en\.json \(net::ERR_ABORTED\)/ });
 	await page.route(STYLE_URL, (route) => route.fulfill({ json: LEGEND_STYLE }));
 	await page.goto(`/mountains/${ACONCAGUA.slug}`);
 	await expectReadyStage(page);

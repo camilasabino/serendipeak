@@ -227,7 +227,7 @@ SerendiPeak combines editorial mountain descriptions and geography with third-pa
 
 ### Topographic map provider
 
-The topographic map is drawn with MapLibre GL JS from the [Maptoolkit](https://www.maptoolkit.org/outdoor) Community **Hiking** style (`https://styles.maptoolkit.org/hiking.json`), loaded as published, with the hillshading and relief terrain the style draws from [Mapterhorn](https://mapterhorn.com/attribution). It needs no key or account. The browser fetches it from `styles.maptoolkit.org`, `tiles.maptoolkit.org`, `icons.maptoolkit.org`, `fonts.maptoolkit.org` and `tiles.mapterhorn.com`, the only origins the report-only Content Security Policy adds for it; MapLibre's worker is served from the site's own origin, so `worker-src 'self' blob:` already covers it. Nothing is proxied, mirrored or cached beyond the browser's normal handling.
+The topographic map is drawn with MapLibre GL JS from the [Maptoolkit](https://www.maptoolkit.org/outdoor) Community **Hiking** style (`https://styles.maptoolkit.org/hiking-en.json`), loaded as published, with the hillshading and relief terrain the style draws from [Mapterhorn](https://mapterhorn.com/attribution). It needs no key or account. The browser fetches it from `styles.maptoolkit.org`, `tiles.maptoolkit.org`, `icons.maptoolkit.org`, `fonts.maptoolkit.org` and `tiles.mapterhorn.com`, the only origins the report-only Content Security Policy adds for it; MapLibre's worker is served from the site's own origin, so `worker-src 'self' blob:` already covers it. Nothing is proxied, mirrored or cached beyond the browser's normal handling.
 
 The [Maptoolkit terms](https://www.maptoolkit.org/tos) set the conditions the site must keep meeting:
 
