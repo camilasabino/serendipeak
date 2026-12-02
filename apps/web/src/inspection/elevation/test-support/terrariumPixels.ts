@@ -1,4 +1,4 @@
-import { TILE_SIZE, type TilePixels } from '../elevation/terrariumTile';
+import { TILE_SIZE, type TilePixels } from '../terrariumTile';
 
 /** The Terrarium bytes for a height: the inverse of `decodeTerrarium`, to its 1/256 m. */
 export function terrariumBytes(meters: number): [number, number, number] {

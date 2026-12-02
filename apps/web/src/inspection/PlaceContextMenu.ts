@@ -1,18 +1,18 @@
 import type { Coordinates } from '../api/contract';
-import type { MapPoint } from './TopoMapScene';
+import type { ScreenPoint } from '../stage/globe/atlasMarkers';
 
-/** The place under a right-click, and where on the map the menu for it is drawn. */
+/** The place under a right-click, and where on the view the menu for it is drawn. */
 export interface ContextMenuState {
 	place: Coordinates;
-	at: MapPoint;
+	at: ScreenPoint;
 }
 
 /**
- * The menu of actions for one place on one map, open or not. Opening again replaces the place, and
+ * The menu of actions for one place on one view, open or not. Opening again replaces the place, and
  * closing a menu that is not open announces nothing; the snapshot is the same object until it
  * changes.
  */
-export class TopoContextMenu {
+export class PlaceContextMenu {
 	private readonly listeners = new Set<() => void>();
 	private state: ContextMenuState | undefined;
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Coordinates } from '../api/contract';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { UnitSystem } from '../units/unitSystem';
-import type { TerrainElevationSource } from './elevation/TerrainElevationSource';
+import type { TerrainElevationSource } from '../inspection/elevation/TerrainElevationSource';
 import { pathOf, type LngLat, type MeasurementDrawing } from './measurement';
 import type {
 	CreateTopoMapScene,

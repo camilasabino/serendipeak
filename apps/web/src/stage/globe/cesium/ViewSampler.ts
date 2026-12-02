@@ -1,4 +1,6 @@
 import type { Cartesian3, Viewer } from 'cesium';
+import type { Coordinates } from '../../../api/contract';
+import { normalizeCoordinates } from '../../../inspection/coordinates';
 import { DEFAULT_UNIT_SYSTEM, type UnitSystem } from '../../../units/unitSystem';
 import { greatCircleDistanceMeters } from '../geodesic';
 import { viewHeadingDegrees } from '../orientation';
@@ -104,6 +106,20 @@ export class ViewSampler {
 			spec.maxWidthPx,
 			system
 		);
+	}
+
+	/**
+	 * The place where the ray through a canvas point (CSS pixels) meets the rendered terrain.
+	 * Undefined over the sky or terrain not drawn: the ellipsoid never stands in for it.
+	 */
+	placeAt(x: number, y: number): Coordinates | undefined {
+		if (this.viewer.isDestroyed()) {
+			return undefined;
+		}
+		const hit = this.groundAt(x, y, this.hit);
+		const place = hit && this.geographicOf(hit);
+
+		return place && normalizeCoordinates(place);
 	}
 
 	/**

@@ -1,5 +1,5 @@
 import type { Coordinates } from '../../api/contract';
-import { normalizeCoordinates } from '../measurement';
+import { normalizeCoordinates } from '../coordinates';
 
 /**
  * The one zoom every lookup samples, whatever the map shows. Mapterhorn's planet archive holds

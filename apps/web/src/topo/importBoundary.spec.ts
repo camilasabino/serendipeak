@@ -49,16 +49,12 @@ describe('map renderer import boundary (sources)', () => {
 
 	it.each([
 		'cameraIntent.ts',
-		'inspection.ts',
-		'inspectionCopy.ts',
-		'inspectionFormat.ts',
 		'measurement.ts',
 		'measurementCopy.ts',
 		'measurementFormat.ts',
 		'summitView.ts',
 		'surroundings.ts',
 		'TopoMapScene.ts',
-		'TopoInspection.ts',
 		'TopoMapSession.ts',
 		'TopoMeasurement.ts',
 		'topoCopy.ts'
@@ -66,6 +62,21 @@ describe('map renderer import boundary (sources)', () => {
 		expect(
 			specifiers(join('topo', file)).filter((s) =>
 				/^(maplibre-gl|@maptoolkit\/|react|next)/.test(s)
+			)
+		).toEqual([]);
+	});
+
+	it.each([
+		'coordinates.ts',
+		'inspection.ts',
+		'inspectionCopy.ts',
+		'inspectionFormat.ts',
+		'PlaceContextMenu.ts',
+		'PlaceInspection.ts'
+	])('shared %s stays free of both renderers, React and Next', (file) => {
+		expect(
+			specifiers(join('inspection', file)).filter((s) =>
+				/^(cesium|maplibre-gl|@maptoolkit\/|react|next)/.test(s)
 			)
 		).toEqual([]);
 	});

@@ -6,12 +6,14 @@ import type {
 	ExposeGlobePosition,
 	GlobePosition
 } from './globe/cameraReading';
+import type { ExposeGroundMark, GroundMarkReading } from './globe/ground';
 
 type DiagnosticWindow = Window & {
 	__serendipeakCamera?: () => CameraReading | undefined;
 	__serendipeakGlobe?: () => GlobePosition | undefined;
 	__serendipeakAtlas?: () => AtlasLayerReading | undefined;
 	__serendipeakLook?: () => AtlasLookReading | undefined;
+	__serendipeakGroundMark?: () => GroundMarkReading | undefined;
 };
 
 // Reached only through a dynamic import behind NEXT_PUBLIC_E2E_DIAGNOSTICS, so production builds omit it.
@@ -55,6 +57,17 @@ export const exposeAtlasLook: ExposeAtlasLook = (read) => {
 	return () => {
 		if (target.__serendipeakLook === read) {
 			delete target.__serendipeakLook;
+		}
+	};
+};
+
+export const exposeGroundMark: ExposeGroundMark = (read) => {
+	const target = window as DiagnosticWindow;
+	target.__serendipeakGroundMark = read;
+
+	return () => {
+		if (target.__serendipeakGroundMark === read) {
+			delete target.__serendipeakGroundMark;
 		}
 	};
 };

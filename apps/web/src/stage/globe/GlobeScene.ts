@@ -5,6 +5,7 @@ import type { SceneTarget } from './camera';
 import type { CameraReading } from './cameraReading';
 import type { CameraOutcome } from './choreography';
 import type { LookState } from './glidePath';
+import type { Ground } from './ground';
 import type { MarkerActivation } from './markerActivation';
 import type { MountainPlacement, ResetResult } from './mountainCamera';
 import type { ViewOrientation } from './orientation';
@@ -15,7 +16,7 @@ import type { ZoomDirection, ZoomResult } from './zoomStep';
 
 export type RefitResult = 'refitted' | 'busy' | 'unavailable';
 
-export interface GlobeScene extends Destroyable {
+export interface GlobeScene extends Destroyable, Ground {
 	/** Places the globe look for a cinematic reveal. Returns false when the reveal is direct. */
 	prepareReveal(target: SceneTarget): boolean;
 	showMountain(target: SceneTarget, placement: MountainPlacement): Promise<CameraOutcome>;

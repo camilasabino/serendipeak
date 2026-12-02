@@ -7,11 +7,11 @@ import {
 } from './inspection';
 
 /**
- * The location the reader is inspecting on one map. It holds the state the pure transitions in
+ * The location the reader is inspecting on one map or globe. It holds the state the pure transitions in
  * `inspection.ts` produce and tells whoever draws or words it when that changes. A transition that
  * changes nothing is never announced, and the snapshot is the same object until it does.
  */
-export class TopoInspection {
+export class PlaceInspection {
 	private readonly listeners = new Set<() => void>();
 	private state: InspectionState = INSPECTION_INACTIVE;
 

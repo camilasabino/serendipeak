@@ -351,3 +351,49 @@ describe('ViewSampler.sightBearing', () => {
 		expect(withGlobe(cameraAt(10, -25, perspective())).sightBearing(point).kind).toBe('ahead');
 	});
 });
+
+describe('ViewSampler.placeAt', () => {
+	function samplerOver(hit: cesium.Cartesian3 | undefined) {
+		const asked: { x: number; y: number }[] = [];
+		const viewer = {
+			isDestroyed: () => false,
+			camera: {
+				getPickRay: ({ x, y }: cesium.Cartesian2, ray: cesium.Ray) => {
+					asked.push({ x, y });
+					return ray;
+				}
+			},
+			scene: {
+				globe: {
+					pick: (_ray: cesium.Ray, _scene: unknown, result: cesium.Cartesian3) =>
+						hit && Cartesian3.clone(hit, result)
+				}
+			}
+		};
+
+		return {
+			asked,
+			sampler: new ViewSampler(cesium as unknown as CesiumModule, viewer as unknown as Viewer)
+		};
+	}
+
+	it('reads the place where the ray under the point meets the terrain, whatever its height', () => {
+		const { sampler, asked } = samplerOver(Cartesian3.fromDegrees(-70.011, -32.653, 6961));
+
+		const place = sampler.placeAt(120, 80);
+
+		expect(asked).toEqual([{ x: 120, y: 80 }]);
+		expect(place?.latitude).toBeCloseTo(-32.653, 9);
+		expect(place?.longitude).toBeCloseTo(-70.011, 9);
+	});
+
+	it('words the antimeridian as -180', () => {
+		const { sampler } = samplerOver(Cartesian3.fromDegrees(180, -16.8));
+
+		expect(sampler.placeAt(0, 0)?.longitude).toBeCloseTo(-180, 9);
+	});
+
+	it('reads nothing over the sky, rather than the ellipsoid', () => {
+		expect(samplerOver(undefined).sampler.placeAt(120, 80)).toBeUndefined();
+	});
+});

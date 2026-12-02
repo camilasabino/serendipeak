@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TopoInspection } from './TopoInspection';
+import { PlaceInspection } from './PlaceInspection';
 
 const ACONCAGUA = { latitude: -32.65321, longitude: -70.01112 };
 const TAVEUNI = { latitude: -16.85, longitude: 179.97 };
 
-describe('TopoInspection', () => {
+describe('PlaceInspection', () => {
 	it('starts inactive and moves through the places, telling its listeners each time', () => {
-		const tool = new TopoInspection();
+		const tool = new PlaceInspection();
 		const listener = vi.fn();
 		tool.subscribe(listener);
 
@@ -20,7 +20,7 @@ describe('TopoInspection', () => {
 	});
 
 	it('keeps one snapshot until something changes, and says nothing when nothing does', () => {
-		const tool = new TopoInspection();
+		const tool = new PlaceInspection();
 		const listener = vi.fn();
 		tool.subscribe(listener);
 		tool.start();
@@ -36,7 +36,7 @@ describe('TopoInspection', () => {
 	});
 
 	it('takes no place before it starts', () => {
-		const tool = new TopoInspection();
+		const tool = new PlaceInspection();
 		const listener = vi.fn();
 		tool.subscribe(listener);
 
@@ -47,7 +47,7 @@ describe('TopoInspection', () => {
 	});
 
 	it('forgets the place when it stops', () => {
-		const tool = new TopoInspection();
+		const tool = new PlaceInspection();
 		tool.start();
 		tool.select(ACONCAGUA);
 
@@ -57,7 +57,7 @@ describe('TopoInspection', () => {
 	});
 
 	it('stops telling a listener that unsubscribed, or once disposed', () => {
-		const tool = new TopoInspection();
+		const tool = new PlaceInspection();
 		const gone = vi.fn();
 		const kept = vi.fn();
 		tool.subscribe(gone)();

@@ -25,16 +25,15 @@ import { Tooltip, TooltipSuppressionProvider } from '../stage/controls/Tooltip';
 import type { NavigationHelpContext } from '../stage/stageCopy';
 import type { StageFullscreen } from '../stage/useStageFullscreen';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
-import type { TerrainElevationSource } from './elevation/TerrainElevationSource';
-import { TERRAIN_ELEVATION_IDLE } from './elevation/terrainElevation';
-import { writeToClipboard } from './clipboard';
-import { INSPECTION_INACTIVE } from './inspection';
-import { inspectionAnnouncement } from './inspectionCopy';
-import { InspectControl } from './InspectControl';
-import { formatCoordinates } from './inspectionFormat';
-import { InspectionPanel } from './InspectionPanel';
-import { MapContextMenu } from './MapContextMenu';
-import { MapCenterCrosshair } from './MapCenterCrosshair';
+import type { TerrainElevationSource } from '../inspection/elevation/TerrainElevationSource';
+import { TERRAIN_ELEVATION_IDLE } from '../inspection/elevation/terrainElevation';
+import { CopyNotice } from '../inspection/CopyNotice';
+import { INSPECTION_INACTIVE } from '../inspection/inspection';
+import { inspectionAnnouncement } from '../inspection/inspectionCopy';
+import { InspectControl } from '../inspection/InspectControl';
+import { InspectionPanel } from '../inspection/InspectionPanel';
+import { MapContextMenu } from '../inspection/MapContextMenu';
+import { MapCenterCrosshair } from '../inspection/MapCenterCrosshair';
 import { INACTIVE, isPicking } from './measurement';
 import { measurementAnnouncement } from './measurementCopy';
 import { MeasureControl } from './MeasureControl';
@@ -47,8 +46,6 @@ import { useTouchScrollsPage } from './pageScroll';
 import { TopoMapSession, type TopoMapStatus } from './TopoMapSession';
 import { TopoNearbyMarkers, type TopoMapView } from './TopoNearbyMarkers';
 import {
-	TOPO_INSPECT_COPIED,
-	TOPO_INSPECT_COPY_FAILED,
 	TOPO_LOADING_MESSAGE,
 	TOPO_RESET_LABEL,
 	TOPO_SURROUNDINGS_LABEL,
@@ -58,9 +55,7 @@ import {
 	TOPO_ZOOM_OUT_LABEL,
 	topoRegionLabel
 } from './topoCopy';
-
-/** How long the notice of a copy from the context menu stays on the map. */
-const COPY_NOTICE_MS = 2000;
+import { useCoordinateCopy } from '../inspection/useCoordinateCopy';
 
 export interface TopoMapProps {
 	summit: TopoSummit;
@@ -104,8 +99,7 @@ export function TopoMap({
 	const [attempt, setAttempt] = useState(0);
 	const [helpOpen, setHelpOpen] = useState(false);
 	const [oneFinger, setOneFinger] = useState(false);
-	const [copyNotice, setCopyNotice] = useState('');
-	const copyTimer = useRef<number | undefined>(undefined);
+	const { notice: copyNotice, copyCoordinates } = useCoordinateCopy();
 	const measureButtonRef = useRef<HTMLButtonElement>(null);
 	const inspectButtonRef = useRef<HTMLButtonElement>(null);
 	const markCenterRef = useRef<HTMLButtonElement>(null);
@@ -331,8 +325,6 @@ export function TopoMap({
 		inspectButtonRef.current?.focus();
 	};
 
-	useEffect(() => () => window.clearTimeout(copyTimer.current), []);
-
 	const focusMap = () =>
 		containerRef.current?.querySelector('canvas')?.focus({ preventScroll: true });
 	const closeContextMenu = (restoreFocus: boolean) => {
@@ -345,22 +337,12 @@ export function TopoMap({
 		sessionRef.current?.inspectHere();
 		focusMap();
 	};
-	// Writes only the coordinates: no tool starts, none changes, and no height is looked up.
-	const copyHere = async () => {
+	const copyHere = () => {
 		const place = sessionRef.current?.contextMenu.snapshot()?.place;
-		if (!place) {
-			return;
+		if (place) {
+			closeContextMenu(true);
+			void copyCoordinates(place);
 		}
-		closeContextMenu(true);
-		let outcome = TOPO_INSPECT_COPIED;
-		try {
-			await writeToClipboard(formatCoordinates(place).copy);
-		} catch {
-			outcome = TOPO_INSPECT_COPY_FAILED;
-		}
-		window.clearTimeout(copyTimer.current);
-		setCopyNotice(outcome);
-		copyTimer.current = window.setTimeout(() => setCopyNotice(''), COPY_NOTICE_MS);
 	};
 
 	const retry = () => {
@@ -467,13 +449,11 @@ export function TopoMap({
 							menu={contextMenu}
 							stageRef={containerRef}
 							onInspect={inspectHere}
-							onCopy={() => void copyHere()}
+							onCopy={copyHere}
 							onClose={closeContextMenu}
 						/>
 					)}
-					<p role="status" className={styles.copyNotice}>
-						{copyNotice}
-					</p>
+					<CopyNotice text={copyNotice} />
 					{/* Kept mounted while the map is: a live region inserted already filled is not reliably read. */}
 					<div role="status" className={buttonStyles.spoken}>
 						{measurementAnnouncement(measurement, unitSystem) ||

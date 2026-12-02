@@ -82,6 +82,7 @@ test.describe('@webgl @lifecycle stage boot', () => {
 			'Reset view',
 			'Start mountain orbit',
 			'Hide mountain markers',
+			'Point info',
 			'Enter fullscreen'
 		]);
 	});

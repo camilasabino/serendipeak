@@ -42,11 +42,11 @@ describe('direct fetch boundary', () => {
 
 	it('allows fetch in the terrain tile loader, and in no other file beside it', async () => {
 		expect(
-			await violations('src/topo/elevation/mapterhornTileLoader.ts', 'await fetch(url);')
+			await violations('src/inspection/elevation/mapterhornTileLoader.ts', 'await fetch(url);')
 		).toEqual([]);
 		for (const filePath of [
-			'src/topo/elevation/MapterhornElevationSource.ts',
-			'src/topo/elevation/InspectionElevation.ts',
+			'src/inspection/elevation/MapterhornElevationSource.ts',
+			'src/inspection/elevation/InspectionElevation.ts',
 			'src/topo/TopoMapSession.ts'
 		]) {
 			expect(await violations(filePath, 'await fetch(url);')).not.toHaveLength(0);
@@ -56,7 +56,7 @@ describe('direct fetch boundary', () => {
 	it('keeps the map engines out of the terrain tile loader', async () => {
 		expect(
 			await violations(
-				'src/topo/elevation/mapterhornTileLoader.ts',
+				'src/inspection/elevation/mapterhornTileLoader.ts',
 				"await import('maplibre-gl'); await import('cesium');"
 			)
 		).toHaveLength(2);

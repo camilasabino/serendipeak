@@ -2,12 +2,13 @@ import type { Coordinates } from '../api/contract';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { ScreenBox } from '../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../units/unitSystem';
-import { InspectionElevation } from './elevation/InspectionElevation';
-import type { TerrainElevationSource } from './elevation/TerrainElevationSource';
-import { markerOf, selectedPlace } from './inspection';
-import { drawingOf, isPicking, normalizeCoordinates } from './measurement';
-import { TopoContextMenu } from './TopoContextMenu';
-import { TopoInspection } from './TopoInspection';
+import { InspectionElevation } from '../inspection/elevation/InspectionElevation';
+import type { TerrainElevationSource } from '../inspection/elevation/TerrainElevationSource';
+import { markerOf, selectedPlace } from '../inspection/inspection';
+import { normalizeCoordinates } from '../inspection/coordinates';
+import { drawingOf, isPicking } from './measurement';
+import { PlaceContextMenu } from '../inspection/PlaceContextMenu';
+import { PlaceInspection } from '../inspection/PlaceInspection';
 import { TopoMeasurement } from './TopoMeasurement';
 import {
 	sameTopoPlace,
@@ -64,8 +65,8 @@ export class TopoMapSession {
 	private unitSystem: UnitSystem;
 	private status: TopoMapStatus = 'loading';
 	readonly measurement = new TopoMeasurement();
-	readonly inspection = new TopoInspection();
-	readonly contextMenu = new TopoContextMenu();
+	readonly inspection = new PlaceInspection();
+	readonly contextMenu = new PlaceContextMenu();
 	readonly elevation: InspectionElevation;
 
 	constructor({

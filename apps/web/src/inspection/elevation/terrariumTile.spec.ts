@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { setCell, terrariumBytes, tileOf } from '../test-support/terrariumPixels';
+import { setCell, terrariumBytes, tileOf } from './test-support/terrariumPixels';
 import {
 	decodeTerrarium,
 	ELEVATION_ZOOM,

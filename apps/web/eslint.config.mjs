@@ -114,7 +114,7 @@ export default defineConfig([
 	// from a third-party tile server, which is not the mountain API and has no place behind it. Both
 	// engines stay out of it, as everywhere else.
 	{
-		files: ['src/topo/elevation/mapterhornTileLoader.ts'],
+		files: ['src/inspection/elevation/mapterhornTileLoader.ts'],
 		rules: {
 			'no-restricted-globals': 'off',
 			'no-restricted-syntax': [

@@ -1,10 +1,10 @@
 import type { Coordinates } from '../api/contract';
-import { normalizeCoordinates, type LngLat } from './measurement';
+import { normalizeCoordinates, type LngLat } from './coordinates';
 
 /**
  * Where a location inspection stands. The place is stored as a geographic position, never as a
  * pixel, so it stays where the reader put it through every pan, zoom and resize. It is its own
- * state beside the measurement's: the two tools share a map, not a model.
+ * state beside the measurement's: the two tools share a view, not a model.
  */
 export type InspectionState =
 	{ phase: 'inactive' } | { phase: 'awaiting' } | { phase: 'selected'; place: Coordinates };

@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { locateOnTile } from '../../src/topo/elevation/terrariumTile';
+import { locateOnTile } from '../../src/inspection/elevation/terrariumTile';
 import { METERS_PER_FOOT } from '../../src/units/unitSystem';
 import { resetStub, serveMountain, useScenario } from '../ssr/support';
 import { MAPTERHORN_TILES } from './support/mapterhornTile';

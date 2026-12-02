@@ -876,3 +876,47 @@ describe('navigation guide on the topographic map', () => {
 		);
 	});
 });
+
+describe('StageControls Point info', () => {
+	const control = (active: boolean) =>
+		renderToStaticMarkup(
+			<StageControls
+				snapshot={readyStore().getSnapshot()}
+				onReset={() => {}}
+				onZoom={() => {}}
+				onToggleRotation={() => {}}
+				fullscreen={SUPPORTED}
+				markerToggle={SHOWN}
+				pointInfo={{ active, onToggle: () => {} }}
+			/>
+		);
+
+	it('stands between the markers switch and fullscreen, pressed while on', () => {
+		const html = control(true);
+
+		expect(html.indexOf('Hide mountain markers')).toBeLessThan(html.indexOf('aria-pressed="true"'));
+		expect(html.indexOf('>Point info<')).toBeLessThan(html.indexOf('>Enter fullscreen<'));
+		expect(control(false)).toContain('aria-pressed="false"');
+	});
+
+	it('is absent where the stage offers none', () => {
+		expect(render(readyStore().getSnapshot(), SUPPORTED, SHOWN)).not.toContain('Point info');
+	});
+
+	it('is explained by the mountain guide only where offered, never by the atlas', () => {
+		const actions = (context: NavigationHelpContext, tab: 'mouse' | 'touch' | 'controls') =>
+			navigationGuide(context)[tab].rows.map((row) => row.action);
+		const offered = { ...MOUNTAIN, inspect: true } as NavigationHelpContext;
+
+		expect(actions(offered, 'mouse')).toEqual(
+			expect.arrayContaining(['Point info', 'Right-click'])
+		);
+		expect(actions(offered, 'touch')).toContain('Point info');
+		expect(actions(offered, 'touch')).not.toContain('Right-click');
+		expect(actions(offered, 'controls')).toContain('Point info');
+		for (const tab of ['mouse', 'touch', 'controls'] as const) {
+			expect(actions(MOUNTAIN, tab)).not.toContain('Point info');
+			expect(actions(ATLAS, tab)).not.toContain('Point info');
+		}
+	});
+});

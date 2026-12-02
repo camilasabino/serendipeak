@@ -105,6 +105,8 @@ export type NavigationHelpContext =
 			orbit: boolean;
 			/** Whether the camera is circling the summit now, so the button offers a pause. */
 			orbiting?: boolean;
+			/** Whether the stage offers Point info. */
+			inspect?: boolean;
 			fullscreen: boolean;
 			fullscreenActive?: boolean;
 	  }
@@ -240,6 +242,7 @@ function gestureRows(tab: 'mouse' | 'touch', context: NavigationHelpContext): re
 		);
 	}
 	const openable = context.kind === 'atlas' && context.markersHidden !== true;
+	const inspectable = context.kind === 'mountain' && context.inspect === true;
 	if (tab === 'mouse') {
 		return [
 			{ icon: 'move', action: 'Move', description: 'Drag the globe' },
@@ -247,6 +250,20 @@ function gestureRows(tab: 'mouse' | 'touch', context: NavigationHelpContext): re
 			{ icon: 'tilt-rotate', action: 'Tilt & rotate', description: 'Ctrl + drag' },
 			...(openable
 				? [{ icon: 'open' as const, action: 'Open', description: 'Click a point or name' }]
+				: []),
+			...(inspectable
+				? [
+						{
+							icon: 'inspect' as const,
+							action: 'Point info',
+							description: 'With Point info on, click the terrain'
+						},
+						{
+							icon: 'inspect' as const,
+							action: 'Right-click',
+							description: 'Point info here, or copy the coordinates under the pointer'
+						}
+					]
 				: [])
 		];
 	}
@@ -258,6 +275,16 @@ function gestureRows(tab: 'mouse' | 'touch', context: NavigationHelpContext): re
 		{ icon: 'twist', action: 'Turn', description: 'Twist two fingers' },
 		...(openable
 			? [{ icon: 'open' as const, action: 'Open', description: 'Tap a point or name' }]
+			: []),
+		...(inspectable
+			? [
+					{
+						icon: 'inspect' as const,
+						action: 'Point info',
+						description:
+							'With Point info on, tap the terrain. Dragging or pinching never selects a point'
+					}
+				]
 			: [])
 	];
 }
@@ -340,6 +367,16 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 								: 'Hide the summit marker'
 						}
 					]),
+			...(context.inspect === true
+				? [
+						{
+							icon: 'inspect' as const,
+							action: 'Point info',
+							description:
+								'Coordinates in WGS 84 and approximate terrain elevation of a point. Use map center takes the middle of the view'
+						}
+					]
+				: []),
 			...(context.fullscreen ? [fullscreenRow(context.fullscreenActive)] : [])
 		];
 	}

@@ -37,29 +37,6 @@
 	margin: 0;
 }
 
-/* The notice of a copy from the context menu, low and central where the map has no control. It stays
-   in the accessibility tree while empty, so its words are read as they arrive. */
-.copyNotice {
-	position: absolute;
-	z-index: 3;
-	bottom: 3rem;
-	left: 50%;
-	margin: 0;
-	padding: 0.375rem 0.75rem;
-	border: 1px solid var(--sp-chip-rule);
-	border-radius: 6px;
-	background: color-mix(in srgb, var(--sp-basalt) 92%, transparent);
-	color: var(--sp-text);
-	font-family: var(--sp-face-ui);
-	font-size: 0.875rem;
-	pointer-events: none;
-	transform: translateX(-50%);
-}
-
-.copyNotice:empty {
-	opacity: 0;
-}
-
 .failure {
 	z-index: 3;
 	background: var(--sp-surface-base);

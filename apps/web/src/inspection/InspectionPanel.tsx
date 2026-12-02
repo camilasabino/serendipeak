@@ -14,21 +14,21 @@ import { inspectionPrompt } from './inspectionCopy';
 import { formatCoordinates, formatTerrainElevation } from './inspectionFormat';
 import styles from './InspectionPanel.module.css';
 import {
-	TOPO_INSPECT_CENTER_LABEL,
-	TOPO_INSPECT_COORDINATES_LABEL,
-	TOPO_INSPECT_COPIED,
-	TOPO_INSPECT_COPY_FAILED,
-	TOPO_INSPECT_DATUM_LABEL,
-	TOPO_INSPECT_DONE_LABEL,
-	TOPO_INSPECT_ELEVATION_LABEL,
-	TOPO_INSPECT_ELEVATION_LOADING,
-	TOPO_INSPECT_ELEVATION_UNAVAILABLE,
-	TOPO_INSPECT_COPY_NAME,
-	TOPO_INSPECT_HEADING,
-	TOPO_INSPECT_UPDATE_HINT,
-	TOPO_INSPECT_LATITUDE_LABEL,
-	TOPO_INSPECT_LONGITUDE_LABEL
-} from './topoCopy';
+	INSPECT_CENTER_LABEL,
+	INSPECT_COORDINATES_LABEL,
+	INSPECT_COPIED,
+	INSPECT_COPY_FAILED,
+	INSPECT_DATUM_LABEL,
+	INSPECT_DONE_LABEL,
+	INSPECT_ELEVATION_LABEL,
+	INSPECT_ELEVATION_LOADING,
+	INSPECT_ELEVATION_UNAVAILABLE,
+	INSPECT_COPY_NAME,
+	INSPECT_HEADING,
+	INSPECT_UPDATE_HINT,
+	INSPECT_LATITUDE_LABEL,
+	INSPECT_LONGITUDE_LABEL
+} from './inspectionCopy';
 import { COPY_GLYPH } from '../stage/controls/controlGlyphs';
 import { Tooltip } from '../stage/controls/Tooltip';
 import toolStyles from './ToolPanel.module.css';
@@ -42,6 +42,11 @@ interface InspectionPanelProps {
 	elevation?: TerrainElevationState;
 	onMarkCenter: () => void;
 	onDone: () => void;
+	/**
+	 * Why the last request for the middle of the view took nothing, or '' while there is nothing to
+	 * say. Given only where the middle can show no terrain; its region is then always mounted.
+	 */
+	notice?: string;
 	markCenterRef: Ref<HTMLButtonElement>;
 	/** Writes the text to the clipboard; rejects where the browser refuses. */
 	writeText?: (text: string) => Promise<void>;
@@ -61,6 +66,7 @@ export function InspectionPanel({
 	elevation = TERRAIN_ELEVATION_IDLE,
 	onMarkCenter,
 	onDone,
+	notice: miss,
 	markCenterRef,
 	writeText = writeToClipboard
 }: InspectionPanelProps) {
@@ -86,11 +92,11 @@ export function InspectionPanel({
 		if (!formatted) {
 			return;
 		}
-		let outcome = TOPO_INSPECT_COPIED;
+		let outcome = INSPECT_COPIED;
 		try {
 			await writeText(formatted.copy);
 		} catch {
-			outcome = TOPO_INSPECT_COPY_FAILED;
+			outcome = INSPECT_COPY_FAILED;
 		}
 		window.clearTimeout(timer.current);
 		setNotice({ place: formatted.place, text: outcome });
@@ -114,7 +120,7 @@ export function InspectionPanel({
 			onKeyDown={onKeyDown}
 		>
 			<p id={headingId} className={toolStyles.heading}>
-				{TOPO_INSPECT_HEADING}
+				{INSPECT_HEADING}
 			</p>
 			{formatted ? (
 				<>
@@ -123,24 +129,24 @@ export function InspectionPanel({
 							{/* The copy notice is written over the label in the same cell, so the card keeps its height. */}
 							<p className={styles.sectionLabel}>
 								<span data-hidden={shownNotice !== '' ? '' : undefined}>
-									{TOPO_INSPECT_COORDINATES_LABEL}
+									{INSPECT_COORDINATES_LABEL}
 									<span className={styles.datum}>
 										<span aria-hidden="true" className={styles.dot}>
 											{' '}
 											·{' '}
 										</span>
-										{TOPO_INSPECT_DATUM_LABEL}
+										{INSPECT_DATUM_LABEL}
 									</span>
 								</span>
 								<span role="status" className={styles.notice}>
 									{shownNotice}
 								</span>
 							</p>
-							<Tooltip text={TOPO_INSPECT_COPY_NAME} side="start">
+							<Tooltip text={INSPECT_COPY_NAME} side="start">
 								<button
 									type="button"
 									className={styles.copy}
-									aria-label={TOPO_INSPECT_COPY_NAME}
+									aria-label={INSPECT_COPY_NAME}
 									onClick={() => void copy()}
 								>
 									<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -151,18 +157,18 @@ export function InspectionPanel({
 						</div>
 						<dl className={styles.coordinates}>
 							<div>
-								<dt>{TOPO_INSPECT_LATITUDE_LABEL}</dt>
+								<dt>{INSPECT_LATITUDE_LABEL}</dt>
 								<dd>{formatted.latitudeLabel}</dd>
 							</div>
 							<div>
-								<dt>{TOPO_INSPECT_LONGITUDE_LABEL}</dt>
+								<dt>{INSPECT_LONGITUDE_LABEL}</dt>
 								<dd>{formatted.longitudeLabel}</dd>
 							</div>
 						</dl>
 					</div>
 					{shownElevation ? (
 						<div className={styles.terrain}>
-							<p className={styles.terrainLabel}>{TOPO_INSPECT_ELEVATION_LABEL}</p>
+							<p className={styles.terrainLabel}>{INSPECT_ELEVATION_LABEL}</p>
 							<p
 								className={styles.terrainValue}
 								data-figure={shownElevation.phase === 'available' ? '' : undefined}
@@ -171,11 +177,16 @@ export function InspectionPanel({
 							</p>
 						</div>
 					) : null}
-					<p className={styles.hint}>{TOPO_INSPECT_UPDATE_HINT}</p>
+					<p className={styles.hint}>{INSPECT_UPDATE_HINT}</p>
 				</>
 			) : (
 				<p id={promptId} className={toolStyles.prompt}>
 					{prompt}
+				</p>
+			)}
+			{miss !== undefined && (
+				<p role="status" className={styles.miss}>
+					{miss}
 				</p>
 			)}
 			<div className={`${toolStyles.actions} ${styles.actions}`}>
@@ -186,10 +197,10 @@ export function InspectionPanel({
 					aria-describedby={formatted ? undefined : promptId}
 					onClick={onMarkCenter}
 				>
-					{TOPO_INSPECT_CENTER_LABEL}
+					{INSPECT_CENTER_LABEL}
 				</button>
 				<button type="button" className={toolStyles.action} onClick={onDone}>
-					{TOPO_INSPECT_DONE_LABEL}
+					{INSPECT_DONE_LABEL}
 				</button>
 			</div>
 		</div>
@@ -201,8 +212,8 @@ function elevationText(elevation: PlaceElevation, system: UnitSystem): string {
 		case 'available':
 			return formatTerrainElevation(elevation.meters, system).text;
 		case 'unavailable':
-			return TOPO_INSPECT_ELEVATION_UNAVAILABLE;
+			return INSPECT_ELEVATION_UNAVAILABLE;
 		case 'loading':
-			return TOPO_INSPECT_ELEVATION_LOADING;
+			return INSPECT_ELEVATION_LOADING;
 	}
 }

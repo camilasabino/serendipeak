@@ -1,5 +1,7 @@
-import { useImperativeHandle, type ReactNode, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 import { readCesiumConfig } from '../config/readPublicConfig';
+import { InspectionElevation } from '../inspection/elevation/InspectionElevation';
+import { pageElevationSource } from '../inspection/elevation/pageElevationSource';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import { cesiumSceneFactory } from './cesiumSceneFactory';
 import { sceneCanRetry } from './experience';
@@ -10,7 +12,9 @@ import type { CameraReading } from './globe/cameraReading';
 import type { MarkerActivation } from './globe/markerActivation';
 import type { ResetResult } from './globe/mountainCamera';
 import type { SightedSummit, SummitSightings } from './globe/summitSighting';
+import { GroundInspectionLayer, useGroundSnapshot } from './controls/GroundInspectionLayer';
 import { StageControls, type MarkerToggle } from './controls/StageControls';
+import { GroundInspection } from './GroundInspection';
 import styles from './MountainScene.module.css';
 import type { PresentationObserver } from './SceneSession';
 import type { SceneStore } from './SceneStore';
@@ -51,6 +55,11 @@ interface MountainSceneProps {
 	fullscreen: StageFullscreen;
 	/** Offers the reader an orbit around the presented mountain; never shown on the atlas. */
 	mountainOrbit?: boolean;
+	/**
+	 * Offers Point info on the presented mountain, never on the atlas. False while another view
+	 * covers the globe, which ends the tool.
+	 */
+	pointInfo?: boolean;
 	/** Summits near the presented mountain, followed relative to the camera; none off a mountain. */
 	nearbySummits?: readonly SightedSummit[];
 	/** Where the nearby summits lie relative to the camera, once the mountain is presented. */
@@ -73,6 +82,7 @@ export default function MountainScene({
 	markerToggle,
 	fullscreen,
 	mountainOrbit = false,
+	pointInfo = false,
 	nearbySummits,
 	onSightings,
 	observer,
@@ -82,6 +92,16 @@ export default function MountainScene({
 	children
 }: MountainSceneProps) {
 	const unitSystem = useUnitSystem();
+	const [ground] = useState(
+		() => new GroundInspection(new InspectionElevation(pageElevationSource))
+	);
+	const inspection = useGroundSnapshot(ground.inspection);
+	const pointInfoButtonRef = useRef<HTMLButtonElement>(null);
+	const focusPointInfoRef = useRef(false);
+	const [helpOpen, setHelpOpen] = useState(false);
+	// The one mountain places are taken around: leaving it, however, ends the tool.
+	const inspected = pointInfo ? target?.slug : undefined;
+	useEffect(() => ground.setSubject(inspected), [ground, inspected]);
 	const {
 		viewportRef,
 		snapshot,
@@ -105,7 +125,8 @@ export default function MountainScene({
 		observer,
 		onMarkerActivate,
 		onSightings,
-		onStageResize
+		onStageResize,
+		ground
 	});
 	useImperativeHandle(controllerRef, () => ({ readCamera, resetView, highlightMarker }), [
 		readCamera,
@@ -113,6 +134,15 @@ export default function MountainScene({
 		highlightMarker
 	]);
 	const { state } = snapshot;
+	const offersPointInfo = inspected !== undefined;
+	const togglePointInfo = () => {
+		if (inspection.phase !== 'inactive') {
+			ground.stop();
+			return;
+		}
+		focusPointInfoRef.current = true;
+		ground.start();
+	};
 
 	return (
 		<div className={styles.scene}>
@@ -125,8 +155,26 @@ export default function MountainScene({
 				onToggleMountainOrbit={mountainOrbit ? toggleMountainOrbit : undefined}
 				fullscreen={fullscreen}
 				markerToggle={markerToggle}
+				pointInfo={
+					offersPointInfo
+						? {
+								active: inspection.phase !== 'inactive',
+								onToggle: togglePointInfo,
+								buttonRef: pointInfoButtonRef
+							}
+						: undefined
+				}
+				onHelpOpenChange={setHelpOpen}
 				onAtlas={atlas !== undefined}
 			/>
+			{offersPointInfo && state.status === 'ready' && (
+				<GroundInspectionLayer
+					tool={ground}
+					buttonRef={pointInfoButtonRef}
+					focusRequestRef={focusPointInfoRef}
+					tooltipsSuppressed={helpOpen}
+				/>
+			)}
 			{children}
 			<SceneStatus state={state} onRetry={sceneCanRetry(state) ? retry : undefined} />
 		</div>

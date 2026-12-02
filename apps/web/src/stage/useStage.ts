@@ -19,6 +19,7 @@ import {
 import type { MarkerActivation } from './globe/markerActivation';
 import type { ResetResult } from './globe/mountainCamera';
 import type { ZoomDirection, ZoomResult } from './globe/zoomStep';
+import type { GroundTool } from './GroundInspection';
 import type { PresentationObserver } from './SceneSession';
 import type { SceneStore, SceneSnapshot } from './SceneStore';
 import { sameSceneTarget } from './sceneTarget';
@@ -45,6 +46,8 @@ export interface UseStageOptions {
 	/** Read when sightings arrive, so a new function never rebuilds the stage. */
 	onSightings?: (sightings: SummitSightings | undefined) => void;
 	onStageResize?: () => void;
+	/** Point info, attached to each scene the stage builds; keep it stable. */
+	ground?: GroundTool;
 }
 
 export interface UseStageResult {
@@ -72,7 +75,8 @@ export function useStage({
 	observer,
 	onMarkerActivate,
 	onSightings,
-	onStageResize
+	onStageResize,
+	ground
 }: UseStageOptions): UseStageResult {
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const bindingRef = useRef<StageBinding | undefined>(undefined);
@@ -171,7 +175,8 @@ export function useStage({
 			observer,
 			onMarkerActivate: (activation) => activateRef.current?.(activation),
 			onSightings: (sightings) => sightingsRef.current?.(sightings),
-			onStageResize: () => resizeRef.current?.()
+			onStageResize: () => resizeRef.current?.(),
+			ground
 		});
 		bindingRef.current = binding;
 
@@ -179,7 +184,7 @@ export function useStage({
 			binding.dispose();
 			bindingRef.current = undefined;
 		};
-	}, [store, ionToken, sceneFactory, observer]);
+	}, [store, ionToken, sceneFactory, observer, ground]);
 
 	const resetView = useCallback(() => bindingRef.current?.resetView() ?? 'unavailable', []);
 

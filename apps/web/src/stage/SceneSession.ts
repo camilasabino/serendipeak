@@ -13,6 +13,7 @@ import type { LookState } from './globe/glidePath';
 import type { GlobeScene } from './globe/GlobeScene';
 import { MissingIonTokenError, requireIonToken } from './globe/ionToken';
 import type { MarkerActivation } from './globe/markerActivation';
+import type { GroundTool } from './GroundInspection';
 import type { ResetResult } from './globe/mountainCamera';
 import { MOUNTAIN_ORBIT_PERIOD_SECONDS } from './globe/mountainOrbit';
 import { stageAspect, type StageSize } from './globe/stageFrame';
@@ -49,6 +50,8 @@ export interface SceneSessionOptions {
 	 * presentation is over and there are nearby summits; `undefined` whenever that ends.
 	 */
 	onSightings?: (sightings: SummitSightings | undefined) => void;
+	/** Point info, drawn on whichever scene the session holds and let go with it. */
+	ground?: GroundTool;
 }
 
 const noop = () => {};
@@ -73,6 +76,7 @@ export class SceneSession {
 	private readonly observer: PresentationObserver | undefined;
 	private readonly onMarkerActivate: ((activation: MarkerActivation) => void) | undefined;
 	private readonly onSightings: ((sightings: SummitSightings | undefined) => void) | undefined;
+	private readonly ground: GroundTool | undefined;
 	private scene: GlobeScene | undefined;
 	private releaseOrientation: () => void = noop;
 	private releaseScale: () => void = noop;
@@ -82,6 +86,7 @@ export class SceneSession {
 	private releaseFailure: () => void = noop;
 	private releaseFlight: () => void = noop;
 	private releaseSightings: () => void = noop;
+	private releaseGround: () => void = noop;
 	private stopScene: () => void = noop;
 	private imageryDegraded = false;
 	private settled = false;
@@ -113,13 +118,15 @@ export class SceneSession {
 		onError,
 		observer,
 		onMarkerActivate,
-		onSightings
+		onSightings,
+		ground
 	}: SceneSessionOptions) {
 		this.store = store;
 		this.onError = onError;
 		this.observer = observer;
 		this.onMarkerActivate = onMarkerActivate;
 		this.onSightings = onSightings;
+		this.ground = ground;
 
 		let token: string;
 		try {
@@ -369,6 +376,7 @@ export class SceneSession {
 			releaseFailure,
 			releaseFlight,
 			releaseSightings,
+			releaseGround,
 			stopScene
 		} = this;
 		this.releaseOrientation = noop;
@@ -379,6 +387,7 @@ export class SceneSession {
 		this.releaseFailure = noop;
 		this.releaseFlight = noop;
 		this.releaseSightings = noop;
+		this.releaseGround = noop;
 		this.stopScene = noop;
 
 		// The scene goes last: a retry must never meet a live Viewer because a release threw.
@@ -391,6 +400,7 @@ export class SceneSession {
 			['render failure subscription', releaseFailure],
 			['flight subscription', releaseFlight],
 			['sighting subscription', releaseSightings],
+			['ground tool', releaseGround],
 			['scene', stopScene]
 		]);
 	}
@@ -452,6 +462,7 @@ export class SceneSession {
 			this.flying = flying;
 			this.publishMountainOrbit();
 		});
+		this.releaseGround = this.ground?.attach(ready) ?? noop;
 		const onMarkerActivate = this.onMarkerActivate;
 		if (onMarkerActivate) {
 			this.releaseActivation = ready.subscribeMarkerActivation((activation) => {

@@ -277,3 +277,27 @@ describe('inspection announcements with the terrain elevation', () => {
 		);
 	});
 });
+
+describe('InspectionPanel without terrain at the middle', () => {
+	const panel = (notice: string | undefined) =>
+		renderToStaticMarkup(
+			<InspectionPanel
+				state={awaiting}
+				notice={notice}
+				markCenterRef={null}
+				onMarkCenter={() => undefined}
+				onDone={() => undefined}
+			/>
+		);
+
+	it('says why in a live region that is mounted before it has anything to say', () => {
+		expect(panel('')).toMatch(/<p role="status" class="[^"]*"><\/p>/);
+		expect(textsOf(panel('No terrain at the center of the view.'), 'p')).toContain(
+			'No terrain at the center of the view.'
+		);
+	});
+
+	it('draws no such region where the middle always has a place', () => {
+		expect(panel(undefined).match(/role="status"/g)).toBeNull();
+	});
+});

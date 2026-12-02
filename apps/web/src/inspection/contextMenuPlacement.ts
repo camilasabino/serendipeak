@@ -1,4 +1,4 @@
-import type { MapPoint } from './TopoMapScene';
+import type { ScreenPoint } from '../stage/globe/atlasMarkers';
 
 export interface BoxSize {
 	width: number;
@@ -11,11 +11,11 @@ export interface BoxSize {
  * keeps its top left.
  */
 export function clampMenuPosition(
-	anchor: MapPoint,
+	anchor: ScreenPoint,
 	menu: BoxSize,
 	stage: BoxSize,
 	margin: number
-): MapPoint {
+): ScreenPoint {
 	return {
 		x: clamp(anchor.x, margin, stage.width - menu.width - margin),
 		y: clamp(anchor.y, margin, stage.height - menu.height - margin)

@@ -3,7 +3,7 @@ import { useUnitSystem } from '../units/UnitPreferenceContext';
 import { pathOf, type MeasurementState } from './measurement';
 import { describeSegments, measurementPrompt } from './measurementCopy';
 import { describeMeasuredDistance } from './measurementFormat';
-import styles from './ToolPanel.module.css';
+import styles from '../inspection/ToolPanel.module.css';
 import {
 	TOPO_MEASURE_CENTER_LABEL,
 	TOPO_MEASURE_CLEAR_LABEL,

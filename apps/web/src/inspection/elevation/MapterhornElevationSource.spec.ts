@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tileOf } from '../test-support/terrariumPixels';
+import { tileOf } from './test-support/terrariumPixels';
 import { MapterhornElevationSource } from './MapterhornElevationSource';
 import type { TileLoader } from './mapterhornTileLoader';
 import { tileKey, type TileAddress, type TilePixels } from './terrariumTile';

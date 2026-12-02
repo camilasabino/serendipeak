@@ -1,4 +1,5 @@
 import type { Coordinates } from '../api/contract';
+import { normalizeCoordinates, type LngLat } from '../inspection/coordinates';
 import { EARTH_RADIUS_KM, greatCircleDistanceKm } from '../nearby/greatCircle';
 
 /**
@@ -26,8 +27,7 @@ export type MeasurementState =
 
 export const INACTIVE: MeasurementState = { phase: 'inactive' };
 
-/** Longitude, latitude: the order GeoJSON and the map take. */
-export type LngLat = readonly [longitude: number, latitude: number];
+export type { LngLat };
 
 /** What the map draws for a measurement: the places chosen, and the line through them if any. */
 export interface MeasurementDrawing {
@@ -64,29 +64,6 @@ export function isPicking(state: MeasurementState): boolean {
 /** The places chosen, if any have been. */
 export function pathOf(state: MeasurementState): MeasuredPath | undefined {
 	return state.phase === 'extending' || state.phase === 'finished' ? state.path : undefined;
-}
-
-/**
- * A place the map can report, with its longitude as the equivalent within [-180, 180). Undefined
- * for a position that is not finite or lies beyond the poles.
- */
-export function normalizeCoordinates({
-	latitude,
-	longitude
-}: Coordinates): Coordinates | undefined {
-	if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90) {
-		return undefined;
-	}
-
-	// A longitude already in range is kept to the digit: wrapping would nudge it by rounding.
-	return {
-		latitude,
-		longitude: longitude >= -180 && longitude < 180 ? longitude : wrapLongitude(longitude)
-	};
-}
-
-function wrapLongitude(longitude: number): number {
-	return ((((longitude + 180) % 360) + 360) % 360) - 180;
 }
 
 /** Enters the mode, waiting for the first place. Already measuring, nothing changes. */

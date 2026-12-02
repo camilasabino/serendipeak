@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { InspectControl } from '../../topo/InspectControl';
+import { InspectControl } from '../../inspection/InspectControl';
 import { MeasureControl } from '../../topo/MeasureControl';
 import { OneFingerControl } from '../../topo/OneFingerControl';
 import {

@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TopoContextMenu } from './TopoContextMenu';
+import { PlaceContextMenu } from './PlaceContextMenu';
 
 const OPEN = { place: { latitude: 46.5, longitude: 8.1 }, at: { x: 10, y: 20 } };
 
-describe('TopoContextMenu', () => {
+describe('PlaceContextMenu', () => {
 	it('starts closed and announces opening, replacing and closing', () => {
-		const menu = new TopoContextMenu();
+		const menu = new PlaceContextMenu();
 		const heard = vi.fn();
 		menu.subscribe(heard);
 
@@ -20,7 +20,7 @@ describe('TopoContextMenu', () => {
 	});
 
 	it('does not announce closing what is not open', () => {
-		const menu = new TopoContextMenu();
+		const menu = new PlaceContextMenu();
 		const heard = vi.fn();
 		menu.subscribe(heard);
 
@@ -30,7 +30,7 @@ describe('TopoContextMenu', () => {
 	});
 
 	it('forgets its listeners and its place when disposed', () => {
-		const menu = new TopoContextMenu();
+		const menu = new PlaceContextMenu();
 		const heard = vi.fn();
 		menu.subscribe(heard);
 		menu.open(OPEN);

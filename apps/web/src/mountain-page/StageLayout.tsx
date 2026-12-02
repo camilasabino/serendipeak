@@ -165,6 +165,7 @@ export function StageLayout({
 									markerToggle={markerToggle}
 									fullscreen={fullscreen}
 									mountainOrbit
+									pointInfo={stageMode !== 'topo'}
 									nearbySummits={nearbySummits}
 									onSightings={sightings.publish}
 									observer={coordinator}

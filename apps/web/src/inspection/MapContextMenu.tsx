@@ -1,19 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { clampMenuPosition } from './contextMenuPlacement';
 import styles from './MapContextMenu.module.css';
-import type { ContextMenuState } from './TopoContextMenu';
-import {
-	TOPO_CONTEXT_COPY_LABEL,
-	TOPO_CONTEXT_INSPECT_LABEL,
-	TOPO_CONTEXT_MENU_LABEL
-} from './topoCopy';
+import type { ContextMenuState } from './PlaceContextMenu';
+import { CONTEXT_COPY_LABEL, CONTEXT_INSPECT_LABEL, CONTEXT_MENU_LABEL } from './inspectionCopy';
 
 /** Keeps the menu off the stage's edges, as the other overlays keep off them. */
 const EDGE_MARGIN_PX = 8;
 
 interface MapContextMenuProps {
 	menu: ContextMenuState;
-	/** The map's own box, which the menu is placed in and which its canvas fills. */
+	/** The box the menu is placed in, which the map's or the globe's canvas fills. */
 	stageRef: RefObject<HTMLElement | null>;
 	onInspect: () => void;
 	onCopy: () => void;
@@ -114,7 +110,7 @@ export function MapContextMenu({
 		<div
 			ref={rootRef}
 			role="group"
-			aria-label={TOPO_CONTEXT_MENU_LABEL}
+			aria-label={CONTEXT_MENU_LABEL}
 			className={styles.menu}
 			data-map-context-menu=""
 			onKeyDown={onMenuKeyDown}
@@ -127,10 +123,10 @@ export function MapContextMenu({
 			}}
 		>
 			<button type="button" className={styles.item} onClick={onInspect}>
-				{TOPO_CONTEXT_INSPECT_LABEL}
+				{CONTEXT_INSPECT_LABEL}
 			</button>
 			<button type="button" className={styles.item} onClick={onCopy}>
-				{TOPO_CONTEXT_COPY_LABEL}
+				{CONTEXT_COPY_LABEL}
 			</button>
 		</div>
 	);

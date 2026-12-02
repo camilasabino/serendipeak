@@ -8,11 +8,30 @@
 	gap: 0.5rem;
 }
 
+/* With one button more, a column stops above the compass in the bottom corner, and on a stage too
+   short for every button the rest flow into a second column beside the first. */
+.wrapping {
+	flex-wrap: wrap-reverse;
+	align-content: flex-start;
+	max-height: calc(100% - 8.3rem);
+}
+
+@media (max-width: 56rem) {
+	.wrapping {
+		max-height: calc(100% - 7.2rem);
+	}
+}
+
 /* Four buttons stacked reach the compass once the stage is short, whatever the layout around it,
    and the stage's height follows the window's. A row across the top keeps them clear of it. */
 @media (max-height: 32rem) {
 	.toolbar {
 		flex-direction: row;
+	}
+
+	.wrapping {
+		flex-wrap: nowrap;
+		max-height: none;
 	}
 }
 

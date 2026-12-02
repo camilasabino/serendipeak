@@ -7,6 +7,7 @@ import type { CameraReading } from './globe/cameraReading';
 import type { ResetResult } from './globe/mountainCamera';
 import type { StageSize } from './globe/stageFrame';
 import type { SightedSummit, SummitSightings } from './globe/summitSighting';
+import type { GroundTool } from './GroundInspection';
 import type { ZoomDirection, ZoomResult } from './globe/zoomStep';
 import { SceneSession, type PresentationObserver, type SceneSessionOptions } from './SceneSession';
 import { sceneCanRetry } from './experience';
@@ -37,6 +38,8 @@ export interface StageBindingOptions {
 	observer?: PresentationObserver;
 	onMarkerActivate?: (activation: MarkerActivation) => void;
 	onSightings?: (sightings: SummitSightings | undefined) => void;
+	/** Point info, attached to whichever scene the binding holds. */
+	ground?: GroundTool;
 	/** The stage changed shape after it was first measured. */
 	onStageResize?: () => void;
 }
@@ -169,8 +172,16 @@ export class StageBinding {
 	}
 
 	private openSession(): SceneSession {
-		const { store, ionToken, createScene, onError, observer, onMarkerActivate, onSightings } =
-			this.options;
+		const {
+			store,
+			ionToken,
+			createScene,
+			onError,
+			observer,
+			onMarkerActivate,
+			onSightings,
+			ground
+		} = this.options;
 		const session = new SceneSession({
 			ionToken,
 			createScene,
@@ -178,7 +189,8 @@ export class StageBinding {
 			onError: onError ?? reportInitializationFailure,
 			observer,
 			onMarkerActivate,
-			onSightings
+			onSightings,
+			ground
 		});
 		const { state } = store.getSnapshot();
 		if (state.status === 'failed' && state.failure === 'missing-token') {

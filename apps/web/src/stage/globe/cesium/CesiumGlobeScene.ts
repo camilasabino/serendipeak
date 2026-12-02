@@ -3,6 +3,7 @@ import { DEFAULT_UNIT_SYSTEM, type UnitSystem } from '../../../units/unitSystem'
 import type { AtlasLookReading, ExposeAtlasLook } from '../atlasLook';
 import type { AtlasLayerReading, AtlasMarker, ExposeAtlasLayer } from '../atlasMarkers';
 import type { SceneTarget } from '../camera';
+import type { Coordinates } from '../../../api/contract';
 import type {
 	CameraReading,
 	ExposeCameraReading,
@@ -13,6 +14,7 @@ import { CameraDirector, RESET_FLIGHT_SECONDS, type CameraOutcome } from '../cho
 import type { GlobeScene, RefitResult } from '../GlobeScene';
 import { FailedLayerRemoval } from '../failedLayerRemoval';
 import type { LookState } from '../glidePath';
+import type { ExposeGroundMark, GroundListener, GroundMarkReading } from '../ground';
 import { ImageryMonitor } from '../imageryMonitor';
 import type { LabelSize } from '../labelDeclutter';
 import type { MarkerActivation } from '../markerActivation';
@@ -51,6 +53,8 @@ import { AtlasLook } from './AtlasLook';
 import { AtlasMarkers } from './AtlasMarkers';
 import { AtlasPicker } from './AtlasPicker';
 import type { CesiumModule } from './CesiumModule';
+import { GroundMark } from './GroundMark';
+import { GroundPicker } from './GroundPicker';
 import { createCesiumTerrainSource } from './cesiumTerrain';
 import { SummitMarkers } from './SummitMarkers';
 import { ViewerCameraFlight } from './ViewerCameraFlight';
@@ -74,6 +78,7 @@ export interface CesiumSceneConfig {
 	exposeGlobePosition?: ExposeGlobePosition;
 	exposeAtlasLayer?: ExposeAtlasLayer;
 	exposeAtlasLook?: ExposeAtlasLook;
+	exposeGroundMark?: ExposeGroundMark;
 }
 
 interface ViewReadyWaiter {
@@ -111,6 +116,8 @@ export class CesiumGlobeScene implements GlobeScene {
 	private readonly atlasMarkers: AtlasMarkers;
 	private readonly atlasPicker: AtlasPicker;
 	private readonly atlasLook: AtlasLook;
+	private readonly groundPicker: GroundPicker;
+	private readonly groundMark: GroundMark;
 	private readonly camera: MountainCamera;
 	private readonly terrainSession: TerrainCameraSession;
 	private readonly reducedMotion: MediaQueryList;
@@ -124,6 +131,7 @@ export class CesiumGlobeScene implements GlobeScene {
 	private releaseGlobePosition: () => void = noop;
 	private releaseAtlasLayer: () => void = noop;
 	private releaseAtlasLook: () => void = noop;
+	private releaseGroundMarkReading: () => void = noop;
 	private releaseInteraction: () => void = noop;
 	private releaseFailure: () => void = noop;
 	private flightListener: ((flying: boolean) => void) | undefined;
@@ -142,7 +150,8 @@ export class CesiumGlobeScene implements GlobeScene {
 			exposeCameraReading,
 			exposeGlobePosition,
 			exposeAtlasLayer,
-			exposeAtlasLook
+			exposeAtlasLook,
+			exposeGroundMark
 		}: CesiumSceneConfig,
 		signal: AbortSignal
 	): Promise<CesiumGlobeScene> {
@@ -224,6 +233,7 @@ export class CesiumGlobeScene implements GlobeScene {
 			built.releaseGlobePosition = exposeGlobePosition?.(() => built.globePosition()) ?? noop;
 			built.releaseAtlasLayer = exposeAtlasLayer?.(() => built.readAtlasLayer()) ?? noop;
 			built.releaseAtlasLook = exposeAtlasLook?.(() => built.readAtlasLook()) ?? noop;
+			built.releaseGroundMarkReading = exposeGroundMark?.(() => built.readGroundMark()) ?? noop;
 		} catch (error) {
 			if (scene) {
 				scene.destroy();
@@ -281,12 +291,18 @@ export class CesiumGlobeScene implements GlobeScene {
 		this.atlasLook = new AtlasLook(viewer.scene, {
 			reducedMotion: () => this.reducedMotion.matches
 		});
+		this.groundPicker = new GroundPicker(cesium, viewer.scene.canvas, {
+			placeAt: ({ x, y }) => this.sampler.placeAt(x, y),
+			watchView: (onChange) => this.listenForViewChanges(onChange, 'preUpdate', false)
+		});
+		this.groundMark = new GroundMark(cesium, viewer);
 
 		const markers = new SummitMarkers(cesium, viewer, sprites);
 		this.summitMarkers = markers;
 		this.resolution.listen(() => {
 			markers.redrawForDensity();
 			this.atlasMarkers.redrawForDensity();
+			this.groundMark.redrawForDensity();
 		});
 		const terrain = createCesiumTerrainSource(cesium, terrainProvider);
 		this.director = new CameraDirector(this.flight, markers, {
@@ -449,6 +465,31 @@ export class CesiumGlobeScene implements GlobeScene {
 
 	subscribeMarkerActivation(listener: (activation: MarkerActivation) => void): () => void {
 		return this.destroyed ? noop : this.atlasPicker.subscribe(listener);
+	}
+
+	subscribeGround(listener: GroundListener): () => void {
+		return this.destroyed ? noop : this.groundPicker.subscribe(listener);
+	}
+
+	setGroundPicking(picking: boolean): void {
+		if (!this.destroyed) {
+			this.groundPicker.setPicking(picking);
+		}
+	}
+
+	groundAtViewCenter(): Coordinates | undefined {
+		if (this.destroyed) {
+			return undefined;
+		}
+		const { width, height } = this.sampler.viewport();
+
+		return this.sampler.placeAt(width / 2, height / 2);
+	}
+
+	showGroundMark(place: Coordinates | undefined): void {
+		if (!this.destroyed) {
+			this.groundMark.show(place);
+		}
 	}
 
 	subscribeFlight(listener: (flying: boolean) => void): () => void {
@@ -744,6 +785,7 @@ export class CesiumGlobeScene implements GlobeScene {
 		const releaseGlobePosition = this.releaseGlobePosition;
 		const releaseAtlasLayer = this.releaseAtlasLayer;
 		const releaseAtlasLook = this.releaseAtlasLook;
+		const releaseGroundMarkReading = this.releaseGroundMarkReading;
 		const releaseInteraction = this.releaseInteraction;
 		const releaseFailure = this.releaseFailure;
 		const releaseOrientation = this.releaseOrientation;
@@ -753,6 +795,7 @@ export class CesiumGlobeScene implements GlobeScene {
 		this.releaseGlobePosition = noop;
 		this.releaseAtlasLayer = noop;
 		this.releaseAtlasLook = noop;
+		this.releaseGroundMarkReading = noop;
 		this.releaseInteraction = noop;
 		this.releaseFailure = noop;
 		this.releaseOrientation = noop;
@@ -765,6 +808,7 @@ export class CesiumGlobeScene implements GlobeScene {
 			['globe position', releaseGlobePosition],
 			['atlas layer reading', releaseAtlasLayer],
 			['atlas look reading', releaseAtlasLook],
+			['ground mark reading', releaseGroundMarkReading],
 			['interaction listeners', releaseInteraction],
 			['render failure listener', releaseFailure],
 			['orbit', () => this.orbit.stop()],
@@ -778,6 +822,8 @@ export class CesiumGlobeScene implements GlobeScene {
 			['render resolution', () => this.resolution.release()],
 			['atlas look', () => this.atlasLook.release()],
 			['atlas picker', () => this.atlasPicker.release()],
+			['ground picker', () => this.groundPicker.release()],
+			['ground mark', () => this.groundMark.release()],
 			['atlas markers', () => this.atlasMarkers.release()],
 			['summit markers', () => this.summitMarkers.hide()],
 			['camera', () => this.camera.stop()],
@@ -812,6 +858,24 @@ export class CesiumGlobeScene implements GlobeScene {
 
 	private readAtlasLook(): AtlasLookReading | undefined {
 		return this.destroyed ? undefined : this.atlasLook.read();
+	}
+
+	// Diagnostic only: where the mark's place falls on the canvas now.
+	private readGroundMark(): GroundMarkReading | undefined {
+		const place = this.destroyed ? undefined : this.groundMark.shown;
+		if (!place) {
+			return undefined;
+		}
+		const { Cartesian3, Cartographic, SceneTransforms } = this.cesium;
+		const { scene } = this.viewer;
+		const height =
+			scene.globe.getHeight(Cartographic.fromDegrees(place.longitude, place.latitude)) ?? 0;
+		const projected = SceneTransforms.worldToWindowCoordinates(
+			scene,
+			Cartesian3.fromDegrees(place.longitude, place.latitude, height)
+		);
+
+		return { ...place, window: projected && { x: projected.x, y: projected.y } };
 	}
 
 	private globePosition(): GlobePosition | undefined {
@@ -869,7 +933,8 @@ export class CesiumGlobeScene implements GlobeScene {
 	// that must land in the same paint as the globe, as overlays anchored to a point on it.
 	private listenForViewChanges(
 		onChange: () => void,
-		phase: 'preUpdate' | 'postRender' = 'preUpdate'
+		phase: 'preUpdate' | 'postRender' = 'preUpdate',
+		onTiles = true
 	): () => void {
 		const { Cartesian3 } = this.cesium;
 		const { camera, scene } = this.viewer;
@@ -902,11 +967,13 @@ export class CesiumGlobeScene implements GlobeScene {
 			Cartesian3.clone(camera.directionWC, direction);
 			onChange();
 		});
-		const removeTiles = scene.globe.tileLoadProgressEvent.addEventListener((pending) => {
-			if (pending === 0) {
-				onChange();
-			}
-		});
+		const removeTiles = onTiles
+			? scene.globe.tileLoadProgressEvent.addEventListener((pending) => {
+					if (pending === 0) {
+						onChange();
+					}
+				})
+			: noop;
 
 		return () => {
 			removeFrame();

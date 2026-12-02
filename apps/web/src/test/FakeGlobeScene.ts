@@ -1,3 +1,4 @@
+import type { Coordinates } from '../api/contract';
 import type { UnitSystem } from '../units/unitSystem';
 import type { AtlasMarker } from '../stage/globe/atlasMarkers';
 import type { SceneTarget } from '../stage/globe/camera';
@@ -5,6 +6,7 @@ import type { CameraReading } from '../stage/globe/cameraReading';
 import type { CameraOutcome } from '../stage/globe/choreography';
 import type { LookState } from '../stage/globe/glidePath';
 import type { GlobeScene, RefitResult } from '../stage/globe/GlobeScene';
+import type { GroundListener } from '../stage/globe/ground';
 import type { MarkerActivation } from '../stage/globe/markerActivation';
 import type { MountainPlacement, ResetResult } from '../stage/globe/mountainCamera';
 import type { ViewOrientation } from '../stage/globe/orientation';
@@ -131,6 +133,13 @@ export class FakeGlobeScene implements GlobeScene {
 	readonly orbits: { periodSeconds: number; running: boolean; onHalted: () => void }[] = [];
 	/** Every orbit around the presented mountain started, with whether it is still turning. */
 	readonly mountainOrbits: { periodSeconds: number; running: boolean; onHalted: () => void }[] = [];
+	/** The listener of the ground now, if any. */
+	ground: GroundListener | undefined;
+	/** Every picking state and every mark the scene was told, in order. */
+	readonly pickingStates: boolean[] = [];
+	readonly groundMarks: (Coordinates | undefined)[] = [];
+	/** What the middle of the view meets; undefined stands for the sky. */
+	viewCenter: Coordinates | undefined;
 	private flightActive = false;
 	private flightListener: ((flying: boolean) => void) | undefined;
 
@@ -371,6 +380,34 @@ export class FakeGlobeScene implements GlobeScene {
 		}
 	}
 
+	subscribeGround(listener: GroundListener): () => void {
+		if (this.destroyed) {
+			return () => {};
+		}
+		this.ground = listener;
+		return () => {
+			if (this.ground === listener) {
+				this.ground = undefined;
+			}
+		};
+	}
+
+	setGroundPicking(picking: boolean): void {
+		if (!this.destroyed) {
+			this.pickingStates.push(picking);
+		}
+	}
+
+	groundAtViewCenter(): Coordinates | undefined {
+		return this.destroyed ? undefined : this.viewCenter;
+	}
+
+	showGroundMark(place: Coordinates | undefined): void {
+		if (!this.destroyed) {
+			this.groundMarks.push(place);
+		}
+	}
+
 	subscribeFlight(listener: (flying: boolean) => void): () => void {
 		if (this.destroyed) {
 			return () => {};
@@ -522,6 +559,7 @@ export class FakeGlobeScene implements GlobeScene {
 		this.sightings.end();
 		this.imagery.clear();
 		this.interaction = undefined;
+		this.ground = undefined;
 		this.activation = undefined;
 		this.failure = undefined;
 		this.stopOrbit();

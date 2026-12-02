@@ -27,7 +27,8 @@ export function cesiumSceneFactory({
 					exposeCameraReading: diagnostics?.exposeCameraReading,
 					exposeGlobePosition: diagnostics?.exposeGlobePosition,
 					exposeAtlasLayer: diagnostics?.exposeAtlasLayer,
-					exposeAtlasLook: diagnostics?.exposeAtlasLook
+					exposeAtlasLook: diagnostics?.exposeAtlasLook,
+					exposeGroundMark: diagnostics?.exposeGroundMark
 				},
 				signal
 			);

@@ -2,7 +2,7 @@ import type { Ref } from 'react';
 import { INSPECT_GLYPH } from '../stage/controls/controlGlyphs';
 import buttonStyles from '../stage/controls/StageButton.module.css';
 import { Tooltip } from '../stage/controls/Tooltip';
-import { TOPO_INSPECT_LABEL } from './topoCopy';
+import { INSPECT_LABEL } from './inspectionCopy';
 
 interface InspectControlProps {
 	/** Whether the map is taking a place to inspect now. */
@@ -15,7 +15,7 @@ interface InspectControlProps {
 // pressed state says the tool is on: it is a mode that changes what a click on the map does.
 export function InspectControl({ active, onToggle, buttonRef }: InspectControlProps) {
 	return (
-		<Tooltip text={TOPO_INSPECT_LABEL} side="start">
+		<Tooltip text={INSPECT_LABEL} side="start">
 			<button
 				ref={buttonRef}
 				type="button"
@@ -26,7 +26,7 @@ export function InspectControl({ active, onToggle, buttonRef }: InspectControlPr
 				<svg viewBox="0 0 24 24" aria-hidden="true">
 					{INSPECT_GLYPH}
 				</svg>
-				<span className={buttonStyles.spoken}>{TOPO_INSPECT_LABEL}</span>
+				<span className={buttonStyles.spoken}>{INSPECT_LABEL}</span>
 			</button>
 		</Tooltip>
 	);
