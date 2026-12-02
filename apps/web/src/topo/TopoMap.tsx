@@ -27,10 +27,13 @@ import type { StageFullscreen } from '../stage/useStageFullscreen';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import type { TerrainElevationSource } from './elevation/TerrainElevationSource';
 import { TERRAIN_ELEVATION_IDLE } from './elevation/terrainElevation';
+import { writeToClipboard } from './clipboard';
 import { INSPECTION_INACTIVE } from './inspection';
 import { inspectionAnnouncement } from './inspectionCopy';
 import { InspectControl } from './InspectControl';
+import { formatCoordinates } from './inspectionFormat';
 import { InspectionPanel } from './InspectionPanel';
+import { MapContextMenu } from './MapContextMenu';
 import { MapCenterCrosshair } from './MapCenterCrosshair';
 import { INACTIVE, isPicking } from './measurement';
 import { measurementAnnouncement } from './measurementCopy';
@@ -44,6 +47,8 @@ import { useTouchScrollsPage } from './pageScroll';
 import { TopoMapSession, type TopoMapStatus } from './TopoMapSession';
 import { TopoNearbyMarkers, type TopoMapView } from './TopoNearbyMarkers';
 import {
+	TOPO_INSPECT_COPIED,
+	TOPO_INSPECT_COPY_FAILED,
 	TOPO_LOADING_MESSAGE,
 	TOPO_RESET_LABEL,
 	TOPO_SURROUNDINGS_LABEL,
@@ -53,6 +58,9 @@ import {
 	TOPO_ZOOM_OUT_LABEL,
 	topoRegionLabel
 } from './topoCopy';
+
+/** How long the notice of a copy from the context menu stays on the map. */
+const COPY_NOTICE_MS = 2000;
 
 export interface TopoMapProps {
 	summit: TopoSummit;
@@ -96,6 +104,8 @@ export function TopoMap({
 	const [attempt, setAttempt] = useState(0);
 	const [helpOpen, setHelpOpen] = useState(false);
 	const [oneFinger, setOneFinger] = useState(false);
+	const [copyNotice, setCopyNotice] = useState('');
+	const copyTimer = useRef<number | undefined>(undefined);
 	const measureButtonRef = useRef<HTMLButtonElement>(null);
 	const inspectButtonRef = useRef<HTMLButtonElement>(null);
 	const markCenterRef = useRef<HTMLButtonElement>(null);
@@ -171,6 +181,19 @@ export function TopoMap({
 		subscribeElevation,
 		() => sessionRef.current?.elevation.snapshot() ?? TERRAIN_ELEVATION_IDLE,
 		() => TERRAIN_ELEVATION_IDLE
+	);
+	// The context menu belongs to the session too, which closes it with any move of the map.
+	const subscribeContextMenu = useCallback(
+		(listener: () => void) =>
+			status === 'ready'
+				? (sessionRef.current?.contextMenu.subscribe(listener) ?? (() => undefined))
+				: () => undefined,
+		[status]
+	);
+	const contextMenu = useSyncExternalStore(
+		subscribeContextMenu,
+		() => sessionRef.current?.contextMenu.snapshot(),
+		() => undefined
 	);
 	const helpContext = useMemo<NavigationHelpContext>(
 		() => ({
@@ -308,6 +331,38 @@ export function TopoMap({
 		inspectButtonRef.current?.focus();
 	};
 
+	useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+
+	const focusMap = () =>
+		containerRef.current?.querySelector('canvas')?.focus({ preventScroll: true });
+	const closeContextMenu = (restoreFocus: boolean) => {
+		sessionRef.current?.contextMenu.close();
+		if (restoreFocus) {
+			focusMap();
+		}
+	};
+	const inspectHere = () => {
+		sessionRef.current?.inspectHere();
+		focusMap();
+	};
+	// Writes only the coordinates: no tool starts, none changes, and no height is looked up.
+	const copyHere = async () => {
+		const place = sessionRef.current?.contextMenu.snapshot()?.place;
+		if (!place) {
+			return;
+		}
+		closeContextMenu(true);
+		let outcome = TOPO_INSPECT_COPIED;
+		try {
+			await writeToClipboard(formatCoordinates(place).copy);
+		} catch {
+			outcome = TOPO_INSPECT_COPY_FAILED;
+		}
+		window.clearTimeout(copyTimer.current);
+		setCopyNotice(outcome);
+		copyTimer.current = window.setTimeout(() => setCopyNotice(''), COPY_NOTICE_MS);
+	};
+
 	const retry = () => {
 		setStatus('loading');
 		setAttempt((count) => count + 1);
@@ -407,6 +462,18 @@ export function TopoMap({
 							onDone={doneInspecting}
 						/>
 					</TooltipSuppressionProvider>
+					{contextMenu && (
+						<MapContextMenu
+							menu={contextMenu}
+							stageRef={containerRef}
+							onInspect={inspectHere}
+							onCopy={() => void copyHere()}
+							onClose={closeContextMenu}
+						/>
+					)}
+					<p role="status" className={styles.copyNotice}>
+						{copyNotice}
+					</p>
 					{/* Kept mounted while the map is: a live region inserted already filled is not reliably read. */}
 					<div role="status" className={buttonStyles.spoken}>
 						{measurementAnnouncement(measurement, unitSystem) ||

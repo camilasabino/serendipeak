@@ -5,7 +5,8 @@ import type { UnitSystem } from '../units/unitSystem';
 import { InspectionElevation } from './elevation/InspectionElevation';
 import type { TerrainElevationSource } from './elevation/TerrainElevationSource';
 import { markerOf, selectedPlace } from './inspection';
-import { drawingOf, isPicking } from './measurement';
+import { drawingOf, isPicking, normalizeCoordinates } from './measurement';
+import { TopoContextMenu } from './TopoContextMenu';
 import { TopoInspection } from './TopoInspection';
 import { TopoMeasurement } from './TopoMeasurement';
 import {
@@ -44,6 +45,10 @@ const NOTHING_OCCUPIED: readonly ScreenBox[] = [];
  * tools are never on together: starting either one stops the other, whoever starts it, and a pick
  * reaches only the tool that is on.
  *
+ * The context menu is the reader's way to either tool, or to a place's coordinates, without turning
+ * one on: opening it touches neither tool, Point info here starts the inspection like its button and
+ * takes the place, and the menu closes with any change of the view, the summit or the map.
+ *
  * It is also the map's view for marks laid over it: they read where places fall through it, and
  * hear from it whenever that changes, including when the scene first becomes available.
  */
@@ -60,6 +65,7 @@ export class TopoMapSession {
 	private status: TopoMapStatus = 'loading';
 	readonly measurement = new TopoMeasurement();
 	readonly inspection = new TopoInspection();
+	readonly contextMenu = new TopoContextMenu();
 	readonly elevation: InspectionElevation;
 
 	constructor({
@@ -88,6 +94,7 @@ export class TopoMapSession {
 		if (moved) {
 			this.measurement.stop();
 			this.inspection.stop();
+			this.contextMenu.close();
 		}
 		this.scene?.setSummit(summit);
 	}
@@ -149,6 +156,20 @@ export class TopoMapSession {
 		}
 	}
 
+	/**
+	 * Takes the place of the open context menu for the inspection, starting it where it is not on, which
+	 * stops a measurement as the Point info button does. Nothing happens once the menu is closed.
+	 */
+	inspectHere(): void {
+		const menu = this.contextMenu.snapshot();
+		if (!menu) {
+			return;
+		}
+		this.contextMenu.close();
+		this.inspection.start();
+		this.inspection.select(menu.place);
+	}
+
 	/** Undefined while there is no scene to ask. */
 	project(latitude: number, longitude: number): MapPoint | undefined {
 		return this.scene?.project(latitude, longitude);
@@ -181,6 +202,7 @@ export class TopoMapSession {
 		this.viewListeners.clear();
 		this.measurement.dispose();
 		this.inspection.dispose();
+		this.contextMenu.dispose();
 		this.elevation.dispose();
 		this.releaseScene();
 	}
@@ -198,8 +220,12 @@ export class TopoMapSession {
 				events: {
 					onReady: () => this.report('ready'),
 					onFailure: (error) => this.fail(error),
-					onViewChange: () => this.viewChanged(),
-					onPick: (place) => this.pick(place)
+					onViewChange: () => {
+						this.contextMenu.close();
+						this.viewChanged();
+					},
+					onPick: (place) => this.pick(place),
+					onContextMenu: (place, at) => this.openContextMenu(place, at)
 				}
 			});
 		} catch (error) {
@@ -234,6 +260,13 @@ export class TopoMapSession {
 			this.drawInspection();
 		}
 		this.viewChanged();
+	}
+
+	private openContextMenu(rawPlace: Coordinates, at: MapPoint): void {
+		const place = normalizeCoordinates(rawPlace);
+		if (place) {
+			this.contextMenu.open({ place, at });
+		}
 	}
 
 	private pick(place: Coordinates): void {

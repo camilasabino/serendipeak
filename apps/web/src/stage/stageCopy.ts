@@ -170,6 +170,11 @@ function topoGestureRows(
 							icon: 'inspect' as const,
 							action: 'Point info',
 							description: 'With Point info on, click a point'
+						},
+						{
+							icon: 'inspect' as const,
+							action: 'Right-click',
+							description: 'Point info here, or copy the coordinates under the pointer'
 						}
 					]
 				: [])

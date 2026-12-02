@@ -61,6 +61,10 @@ export const TOPO_INSPECT_DONE_LABEL = 'Done';
 export const TOPO_INSPECT_COPIED = 'Coordinates copied';
 export const TOPO_INSPECT_COPY_FAILED = 'Could not copy coordinates';
 
+export const TOPO_CONTEXT_MENU_LABEL = 'Location actions';
+export const TOPO_CONTEXT_INSPECT_LABEL = 'Point info here';
+export const TOPO_CONTEXT_COPY_LABEL = 'Copy coordinates';
+
 export function summitMarkerLabel(mountainName: string, elevationText: string): string {
 	return `${mountainName} summit, ${elevationText}`;
 }

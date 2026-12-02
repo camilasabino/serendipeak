@@ -94,6 +94,12 @@ export interface TopoSceneEvents {
 	onViewChange(): void;
 	/** A place the reader chose while picking is on; the session decides which tool takes it. */
 	onPick(place: Coordinates): void;
+	/**
+	 * A deliberate right-click on the bare map, with the place beneath it and where on the map it
+	 * was made. Never heard for a touch, for a click that a drag ends, or over a control, a marker
+	 * or what the provider's credit covers; only a click it reports has the browser's own menu held back.
+	 */
+	onContextMenu(place: Coordinates, at: MapPoint): void;
 }
 
 export interface TopoSceneRequest {

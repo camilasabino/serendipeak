@@ -1192,3 +1192,133 @@ describe('TopoMapSession terrain elevation', () => {
 		return { ...started, factory };
 	}
 });
+
+describe('TopoMapSession context menu', () => {
+	const EIGER = { latitude: 46.5775, longitude: 8.0053 };
+	const MATTERHORN = { latitude: 45.9763, longitude: 7.6586 };
+	const AT = { x: 120, y: 80 };
+
+	async function ready() {
+		const factory = new FakeFactory();
+		const source = new FakeElevationSource();
+		const started = start(factory, ACONCAGUA, 'metric', source);
+		await factory.resolve();
+
+		return {
+			...started,
+			source,
+			scene: factory.scenes[0]!,
+			events: factory.requests[0]!.events
+		};
+	}
+
+	it('opens at the place and spot the scene reports, wrapped into range', async () => {
+		const { session, events } = await ready();
+
+		events.onContextMenu({ latitude: -20, longitude: 190 }, AT);
+
+		expect(session.contextMenu.snapshot()).toEqual({
+			place: { latitude: -20, longitude: -170 },
+			at: AT
+		});
+	});
+
+	it('opens again at a new place', async () => {
+		const { session, events } = await ready();
+
+		events.onContextMenu(EIGER, AT);
+		events.onContextMenu(MATTERHORN, { x: 5, y: 6 });
+
+		expect(session.contextMenu.snapshot()).toEqual({ place: MATTERHORN, at: { x: 5, y: 6 } });
+	});
+
+	it('leaves tools, the picking mode and the lookups alone while it is open', async () => {
+		const { session, scene, source, events } = await ready();
+		session.measurement.start();
+		events.onPick(EIGER);
+		const measurement = session.measurement.snapshot();
+		const picking = scene.picking.length;
+
+		events.onContextMenu(MATTERHORN, AT);
+
+		expect(session.measurement.snapshot()).toBe(measurement);
+		expect(session.inspection.snapshot()).toEqual({ phase: 'inactive' });
+		expect(scene.picking).toHaveLength(picking);
+		expect(source.lookups).toEqual([]);
+	});
+
+	it('starts Point info on the place, looks its height up, and closes', async () => {
+		const { session, source, events } = await ready();
+		events.onContextMenu(MATTERHORN, AT);
+
+		session.inspectHere();
+
+		expect(session.contextMenu.snapshot()).toBeUndefined();
+		expect(session.inspection.snapshot()).toEqual({ phase: 'selected', place: MATTERHORN });
+		expect(source.lookups.map((lookup) => lookup.place)).toEqual([MATTERHORN]);
+	});
+
+	it('replaces the place of an inspection that is already on', async () => {
+		const { session, events } = await ready();
+		session.inspection.start();
+		session.inspection.select(EIGER);
+		events.onContextMenu(MATTERHORN, AT);
+
+		session.inspectHere();
+
+		expect(session.inspection.snapshot()).toEqual({ phase: 'selected', place: MATTERHORN });
+	});
+
+	it('stops a measurement only once Point info here is chosen', async () => {
+		const { session, scene, events } = await ready();
+		session.measurement.start();
+		events.onPick(EIGER);
+		events.onContextMenu(MATTERHORN, AT);
+		expect(session.measurement.snapshot().phase).not.toBe('inactive');
+
+		session.inspectHere();
+
+		expect(session.measurement.snapshot()).toEqual({ phase: 'inactive' });
+		expect(scene.drawings.at(-1)).toBeUndefined();
+		expect(session.inspection.snapshot()).toEqual({ phase: 'selected', place: MATTERHORN });
+	});
+
+	it('does nothing for Point info here once the menu is closed', async () => {
+		const { session } = await ready();
+
+		session.inspectHere();
+
+		expect(session.inspection.snapshot()).toEqual({ phase: 'inactive' });
+	});
+
+	it('closes when the map moves or changes size, but not for a card that appears over it', async () => {
+		const { session, events } = await ready();
+		events.onContextMenu(EIGER, AT);
+
+		session.overlayChanged();
+		expect(session.contextMenu.snapshot()).toBeDefined();
+
+		events.onViewChange();
+		expect(session.contextMenu.snapshot()).toBeUndefined();
+	});
+
+	it('closes when the summit changes to another place, not for a rewording', async () => {
+		const { session, events } = await ready();
+		events.onContextMenu(EIGER, AT);
+
+		session.setSummit({ ...ACONCAGUA, elevationText: '22,838 ft' });
+		expect(session.contextMenu.snapshot()).toBeDefined();
+
+		session.setSummit({ ...ACONCAGUA, latitude: 1, longitude: 2 });
+		expect(session.contextMenu.snapshot()).toBeUndefined();
+	});
+
+	it('is gone with the session', async () => {
+		const { session, events } = await ready();
+		events.onContextMenu(EIGER, AT);
+
+		session.dispose();
+
+		expect(session.contextMenu.snapshot()).toBeUndefined();
+	});
+});

@@ -35,6 +35,7 @@ import {
 	type TopoZoomDirection
 } from '../TopoMapScene';
 import { InspectionLayer } from './InspectionLayer';
+import { MapContextMenuTrigger } from './MapContextMenuTrigger';
 import { MapPicker } from './MapPicker';
 import { MeasurementLayer } from './MeasurementLayer';
 import { NorthIndicator } from './NorthIndicator';
@@ -115,6 +116,7 @@ class MapLibreTopoScene implements TopoMapScene {
 	private readonly measurement: MeasurementLayer;
 	private readonly inspection: InspectionLayer;
 	private readonly picker: MapPicker;
+	private readonly contextMenu: MapContextMenuTrigger;
 	private readonly markerElement = summitElement();
 	private readonly scrollingPage: MediaQueryList;
 	private readonly events: TopoSceneEvents;
@@ -180,6 +182,11 @@ class MapLibreTopoScene implements TopoMapScene {
 		this.measurement = new MeasurementLayer(this.map, reserved);
 		this.inspection = new InspectionLayer(this.map);
 		this.picker = new MapPicker(this.map, (place) => events.onPick(place), reserved);
+		this.contextMenu = new MapContextMenuTrigger(
+			this.map,
+			(place, at) => events.onContextMenu(place, at),
+			reserved
+		);
 
 		this.listen(events);
 		this.scrollingPage.addEventListener('change', this.onGestureContextChange);
@@ -337,6 +344,7 @@ class MapLibreTopoScene implements TopoMapScene {
 		this.scrollingPage.removeEventListener('change', this.onGestureContextChange);
 		document.removeEventListener('fullscreenchange', this.onGestureContextChange);
 		this.picker.dispose();
+		this.contextMenu.dispose();
 		this.measurement.dispose();
 		this.inspection.dispose();
 		this.marker.remove();

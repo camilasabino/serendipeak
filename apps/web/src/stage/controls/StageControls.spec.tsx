@@ -818,9 +818,14 @@ describe('navigation guide on the topographic map', () => {
 			'Zoom',
 			'Open',
 			'Measure',
-			'Point info'
+			'Point info',
+			'Right-click'
 		]);
 		expect(actions(inspecting.touch.rows).slice(-2)).toEqual(['Measure', 'Point info']);
+		expect(actions(inspecting.touch.rows)).not.toContain('Right-click');
+		expect(inspecting.mouse.rows.find((r) => r.action === 'Right-click')?.description).toMatch(
+			/Point info here, or copy the coordinates/
+		);
 		expect(actions(inspecting.controls.rows)).toEqual([
 			'+ and −',
 			'Return to the summit',

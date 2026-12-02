@@ -9,6 +9,7 @@ import {
 	type TerrainElevationState
 } from './elevation/terrainElevation';
 import type { InspectionState } from './inspection';
+import { writeToClipboard } from './clipboard';
 import { inspectionPrompt } from './inspectionCopy';
 import { formatCoordinates, formatTerrainElevation } from './inspectionFormat';
 import styles from './InspectionPanel.module.css';
@@ -204,10 +205,4 @@ function elevationText(elevation: PlaceElevation, system: UnitSystem): string {
 		case 'loading':
 			return TOPO_INSPECT_ELEVATION_LOADING;
 	}
-}
-
-function writeToClipboard(text: string): Promise<void> {
-	return typeof navigator.clipboard?.writeText === 'function'
-		? navigator.clipboard.writeText(text)
-		: Promise.reject(new Error('The clipboard is not available'));
 }
