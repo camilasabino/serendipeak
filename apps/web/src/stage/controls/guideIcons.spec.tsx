@@ -132,19 +132,19 @@ describe('navigation guide icons match the toolbar', () => {
 		expect(rowIcon(TOPO, 'touch', 'One finger')).toBe('one-finger-move');
 	});
 
-	it('draws Measure distance and Get coordinates as their buttons do, in both tabs of the map', () => {
+	it('draws Measure distance and Point info as their buttons do, in both tabs of the map', () => {
 		const measure = toolbarGlyph(<MeasureControl active={false} onToggle={noop} />);
 		const inspect = toolbarGlyph(<InspectControl active={false} onToggle={noop} />);
 
 		expectGuideToShow(TOPO, 'controls', 'Measure distance', measure);
 		expectGuideToShow(TOPO, 'mouse', 'Measure', measure);
 		expectGuideToShow(TOPO, 'touch', 'Measure', measure);
-		expectGuideToShow(TOPO, 'controls', 'Get coordinates', inspect);
-		expectGuideToShow(TOPO, 'mouse', 'Inspect', inspect);
-		expectGuideToShow(TOPO, 'touch', 'Inspect', inspect);
+		expectGuideToShow(TOPO, 'controls', 'Point info', inspect);
+		expectGuideToShow(TOPO, 'mouse', 'Point info', inspect);
+		expectGuideToShow(TOPO, 'touch', 'Point info', inspect);
 	});
 
-	it('keeps no pointer arrow for Get coordinates', () => {
+	it('keeps no pointer arrow for Point info', () => {
 		const pointer = 'M5 3.5l14 6.5-6 2.2-2.2 6.3z';
 		const icons = [
 			...navigationGuide(TOPO).controls.rows,
@@ -222,7 +222,7 @@ describe('navigation guide shows only the controls the stage offers', () => {
 			'View surroundings'
 		);
 		expect(actions({ ...TOPO, measure: false }, 'controls')).not.toContain('Measure distance');
-		expect(actions({ ...TOPO, inspect: false }, 'controls')).not.toContain('Get coordinates');
+		expect(actions({ ...TOPO, inspect: false }, 'controls')).not.toContain('Point info');
 		expect(actions({ ...TOPO, fullscreen: false }, 'controls')).not.toContain('Fullscreen');
 		expect(actions({ ...ATLAS, markersHidden: undefined }, 'controls')).not.toContain('Markers');
 	});

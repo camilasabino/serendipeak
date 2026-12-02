@@ -40,6 +40,28 @@ describe('direct fetch boundary', () => {
 		expect(await violations('src/api/HttpMountainApi.ts', source)).toEqual([]);
 	});
 
+	it('allows fetch in the terrain tile loader, and in no other file beside it', async () => {
+		expect(
+			await violations('src/topo/elevation/mapterhornTileLoader.ts', 'await fetch(url);')
+		).toEqual([]);
+		for (const filePath of [
+			'src/topo/elevation/MapterhornElevationSource.ts',
+			'src/topo/elevation/InspectionElevation.ts',
+			'src/topo/TopoMapSession.ts'
+		]) {
+			expect(await violations(filePath, 'await fetch(url);')).not.toHaveLength(0);
+		}
+	});
+
+	it('keeps the map engines out of the terrain tile loader', async () => {
+		expect(
+			await violations(
+				'src/topo/elevation/mapterhornTileLoader.ts',
+				"await import('maplibre-gl'); await import('cesium');"
+			)
+		).toHaveLength(2);
+	});
+
 	it('allows tests and fakes to inject a fetch stub without calling the global', async () => {
 		const source = [
 			"import { vi } from 'vitest';",

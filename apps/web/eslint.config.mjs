@@ -3,7 +3,7 @@ import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTypescript from 'eslint-config-next/typescript';
 
 const FETCH_BOUNDARY_MESSAGE =
-	'Call the API through MountainApi. Only src/api/HttpMountainApi.ts may use fetch.';
+	'Call the API through MountainApi. Only src/api/HttpMountainApi.ts and the terrain tile loader may use fetch.';
 const FETCH_HOLDERS = '/^(globalThis|window|self)$/';
 const CESIUM_BOUNDARY_MESSAGE =
 	'Reach the engine through GlobeScene. Only src/stage/globe/cesium/ may import cesium.';
@@ -108,6 +108,20 @@ export default defineConfig([
 			...FETCH_RULES,
 			'no-restricted-imports': CESIUM_IMPORT_RULE,
 			'no-restricted-syntax': ['error', ...FETCH_SELECTORS, CESIUM_DYNAMIC_IMPORT_SELECTOR]
+		}
+	},
+	// The one place besides HttpMountainApi that reads from the network: it downloads a terrain tile
+	// from a third-party tile server, which is not the mountain API and has no place behind it. Both
+	// engines stay out of it, as everywhere else.
+	{
+		files: ['src/topo/elevation/mapterhornTileLoader.ts'],
+		rules: {
+			'no-restricted-globals': 'off',
+			'no-restricted-syntax': [
+				'error',
+				CESIUM_DYNAMIC_IMPORT_SELECTOR,
+				MAPLIBRE_DYNAMIC_IMPORT_SELECTOR
+			]
 		}
 	}
 ]);

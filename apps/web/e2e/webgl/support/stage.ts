@@ -1,5 +1,6 @@
 import { expect, test as base, type Page, type Route } from '@playwright/test';
 import { fixture } from '../../ssr/support';
+import { FLAT_TERRAIN_TILE, MAPTERHORN_TILES } from './mapterhornTile';
 import { TERRAIN_LAYER, flatTerrainTile } from './terrain';
 
 export interface CanonicalCamera {
@@ -143,6 +144,13 @@ export async function isolateStage(page: Page): Promise<StageProbe> {
 	);
 	await page.route(`${IMAGERY_HOST}**`, (route: Route) =>
 		route.fulfill({ contentType: 'image/png', body: PNG_PIXEL })
+	);
+	await page.route(MAPTERHORN_TILES, (route) =>
+		route.fulfill({
+			contentType: 'image/webp',
+			headers: { 'access-control-allow-origin': '*' },
+			body: FLAT_TERRAIN_TILE
+		})
 	);
 	await page.route(/^https:\/\/(upload|thumb)\.wikimedia\.org\//, (route) =>
 		route.fulfill({ contentType: 'image/svg+xml', body: PHOTO_SVG })

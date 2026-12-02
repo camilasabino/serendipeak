@@ -1,9 +1,80 @@
 /* The card's frame, caption, prompt and buttons are the measurement's, in ToolPanel.module.css. */
+
+/* The card's name stands above its sections' labels; element and class, to outweigh the shared caption. */
+p.heading {
+	color: var(--sp-text);
+	font-weight: 600;
+}
+
+/* A section's label, and beside it what acts on that section alone. */
+.sectionHead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	margin-top: 0.125rem;
+}
+
+.sectionLabel,
+.terrainLabel {
+	margin: 0;
+	color: var(--sp-text-muted);
+	font-size: 0.75rem;
+	letter-spacing: 0.04em;
+	line-height: 1.3;
+}
+
+/* The copy button is a discreet icon in the coordinates' heading, since it copies only them. Its
+   44 px target reaches past the heading row into the margins around it, so the row stays as tall
+   as its text; nothing else the reader can press sits beside it. */
+.copy {
+	display: grid;
+	flex: none;
+	place-items: center;
+	box-sizing: border-box;
+	width: 2.75rem;
+	height: 2.75rem;
+	margin: -1.0625rem -0.75rem -1.0625rem 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--sp-text-muted);
+	cursor: pointer;
+	transition:
+		background-color var(--sp-duration-short),
+		color var(--sp-duration-short);
+}
+
+.copy svg {
+	width: 1.125rem;
+	height: 1.125rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.copy:hover {
+	background: color-mix(in srgb, var(--sp-snow) 10%, transparent);
+	color: var(--sp-text);
+}
+
+.copy:active {
+	color: var(--sp-state-accent);
+}
+
+.copy:focus-visible {
+	outline: 2px solid var(--sp-snow);
+	outline-offset: -3px;
+}
+
 .coordinates {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.25rem 1.25rem;
-	margin: 0.25rem 0 0;
+	margin: 0.125rem 0 0;
 }
 
 .coordinates dt {
@@ -22,30 +93,160 @@
 	white-space: nowrap;
 }
 
-/* Tighter than the shared buttons so Copy and Done share a row in the narrowest card. */
+/* Tighter than the shared buttons so both fit a row in the narrowest card that has room for them. */
 .actions > button {
 	padding: 0 0.625rem;
 }
 
 .hint {
-	margin: 0.375rem 0 0;
+	margin: 0.25rem 0 0;
 	color: var(--sp-text-muted);
 	font-size: 0.75rem;
 	line-height: 1.3;
 }
 
+/* The datum is the coordinates' metadata. The copy notice is written over it, in the same line, and
+   the datum hides for as long as it shows, so the card never changes height for a notice. */
 .datum {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: 0.5rem;
-	margin: 0.25rem 0 0;
+	display: grid;
+	margin: 0.125rem 0 0;
 	color: var(--sp-text-muted);
 	font-size: 0.75rem;
 	letter-spacing: 0.04em;
 	line-height: 1.3;
 }
 
+.datum > * {
+	grid-area: 1 / 1;
+}
+
+.datum > [data-hidden] {
+	visibility: hidden;
+}
+
 .notice {
 	color: var(--sp-text);
+}
+
+/* Set apart by a rule from the coordinates and their WGS 84 reference: the height is a separate
+   estimate with its own source, not another figure in that reference. */
+.terrain {
+	margin: 0.375rem 0 0;
+	padding-top: 0.25rem;
+	border-top: 1px solid var(--sp-chip-rule);
+	line-height: 1.3;
+}
+
+.terrain p {
+	margin: 0;
+}
+
+.terrainLabel {
+	display: block;
+}
+
+.terrain .terrainValue {
+	font-size: 0.9375rem;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+}
+
+/* A figure is not broken from its unit; the words that stand in for one wrap as words do. */
+.terrainValue[data-figure] {
+	white-space: nowrap;
+}
+
+/* A short stage has no height to spare above the scale and the credit, so the hint, which only
+   repeats what the card already invites, gives its lines up. The shape of the query is ToolPanel's. */
+@container (max-height: 26.85rem) {
+	.hint {
+		display: none;
+	}
+
+	div.card {
+		padding-block: 0.3125rem;
+	}
+
+	.sectionHead {
+		margin-top: 0.125rem;
+	}
+
+	.coordinates {
+		margin-top: 0.125rem;
+	}
+
+	.datum {
+		margin-top: 0;
+	}
+}
+
+/* Where the stage is also narrow, the label, the figure and its source run on together, and the card
+   takes the whole gap between the controls, as wide as it may be. */
+@container (max-height: 26.85rem) and (max-width: 27.99rem) {
+	/* Element and class, to outweigh the shared card's own width whichever sheet loads last. */
+	div.card {
+		width: calc(100cqw - 7.7rem - var(--toolbar-reach));
+		padding-inline: 0.5rem;
+	}
+
+	.coordinates {
+		gap: 0 1.25rem;
+	}
+
+	.terrain {
+		margin-top: 0.125rem;
+		padding-top: 0.125rem;
+		line-height: 1.2;
+	}
+
+	.terrain .terrainValue {
+		display: inline-block;
+		font-size: 0.875rem;
+	}
+
+	/* The words that stand in for a figure are plain and small, so each fits the line it takes. */
+	.terrain .terrainValue:not([data-figure]) {
+		font-size: 0.75rem;
+		font-weight: 500;
+	}
+
+	.terrain .terrainLabel {
+		display: inline;
+		margin-right: 0.2rem;
+		font-size: 0.6875rem;
+		letter-spacing: 0.02em;
+	}
+
+	.coordinates dd {
+		line-height: 1.25;
+	}
+
+	.actions {
+		gap: 0.25rem;
+		margin-top: 0.25rem;
+	}
+}
+
+/* A short stage that is wide has width to spare and no height: the elevation sits beside the
+   coordinates, in a column of its own, and adds no row to the card. */
+@container (max-height: 26.85rem) and (min-width: 28rem) {
+	div.card:has(.terrain) {
+		display: grid;
+		grid-template-columns: auto auto;
+		column-gap: 1.25rem;
+		align-items: start;
+	}
+
+	div.card:has(.terrain) > :first-child,
+	div.card:has(.terrain) > .actions {
+		grid-column: 1 / -1;
+	}
+
+	.terrain {
+		grid-column: 2;
+		margin-top: 0.25rem;
+		padding: 0 0 0 1.25rem;
+		border-top: 0;
+		border-left: 1px solid var(--sp-chip-rule);
+	}
 }

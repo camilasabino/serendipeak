@@ -1,4 +1,6 @@
 import type { Coordinates } from '../api/contract';
+import { formatElevation, formatElevationValue } from '../formatElevation';
+import { METERS_PER_FOOT, type UnitSystem } from '../units/unitSystem';
 
 const DECIMALS = 5;
 
@@ -62,4 +64,35 @@ function said(text: string, positive: string, negative: string): string {
 	}
 
 	return `${magnitude} degrees ${text.startsWith('-') ? negative : positive}`;
+}
+
+// A digital elevation model is good to a few meters on open ground and worse on a steep summit,
+// so the figure is kept to what that supports: the nearest 5 m, or 10 ft.
+const ELEVATION_STEP: Record<UnitSystem, number> = { metric: 5, imperial: 10 };
+
+export interface FormattedTerrainElevation {
+	/** The figure and its unit as read on the card: "2,990 m" or "9,810 ft". */
+	text: string;
+	/** The same, as it is said aloud. */
+	spoken: string;
+}
+
+/**
+ * A terrain height worded for display, from meters in whichever unit the reader has chosen. It
+ * rounds to the nearest step of that unit and never writes "-0", so the same height reads the same
+ * whenever the units are switched back and forth, and no lookup is needed to reword it.
+ */
+export function formatTerrainElevation(
+	meters: number,
+	system: UnitSystem
+): FormattedTerrainElevation {
+	const stepMeters = ELEVATION_STEP[system] * (system === 'imperial' ? METERS_PER_FOOT : 1);
+	// Adding zero turns a rounded -0 into 0.
+	const rounded = Math.round(meters / stepMeters) * stepMeters + 0;
+	const figure = formatElevationValue(rounded, system);
+
+	return {
+		text: formatElevation(rounded, system),
+		spoken: `${figure.replace('-', 'minus ')} ${system === 'imperial' ? 'feet' : 'meters'}`
+	};
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCoordinates } from './inspectionFormat';
+import { formatCoordinates, formatTerrainElevation } from './inspectionFormat';
 
 describe('formatCoordinates', () => {
 	it('writes signed decimal degrees to five places, latitude first', () => {
@@ -76,5 +76,52 @@ describe('formatCoordinates', () => {
 			latitudeLabel: '0.00000°',
 			longitudeLabel: '180.00000°'
 		});
+	});
+});
+
+describe('formatTerrainElevation', () => {
+	it.each([
+		[4468.5, '4,470 m'],
+		[3766, '3,765 m'],
+		[8710, '8,710 m'],
+		[372, '370 m'],
+		[0, '0 m'],
+		[2.4, '0 m'],
+		[-84.5, '-85 m']
+	])('words %s m to the nearest 5 m as %s', (meters, text) => {
+		expect(formatTerrainElevation(meters, 'metric').text).toBe(text);
+	});
+
+	it.each([
+		[4468.5, '14,660 ft'],
+		[3766, '12,360 ft'],
+		[0, '0 ft'],
+		[-84.5, '-280 ft']
+	])('words %s m to the nearest 10 ft as %s', (meters, text) => {
+		expect(formatTerrainElevation(meters, 'imperial').text).toBe(text);
+	});
+
+	it('never writes a negative zero', () => {
+		expect(formatTerrainElevation(-0.4, 'metric').text).toBe('0 m');
+		expect(formatTerrainElevation(-1, 'imperial').text).toBe('0 ft');
+		expect(formatTerrainElevation(-0.4, 'metric').spoken).toBe('0 meters');
+	});
+
+	it('groups thousands and keeps no decimals', () => {
+		expect(formatTerrainElevation(8848.86, 'metric').text).toBe('8,850 m');
+		expect(formatTerrainElevation(8848.86, 'imperial').text).toBe('29,030 ft');
+	});
+
+	it('says the unit and the sign aloud instead of leaving a symbol to be read', () => {
+		expect(formatTerrainElevation(2994, 'metric').spoken).toBe('2,995 meters');
+		expect(formatTerrainElevation(2994, 'imperial').spoken).toBe('9,820 feet');
+		expect(formatTerrainElevation(-84.5, 'metric').spoken).toBe('minus 85 meters');
+	});
+
+	it('words the same height the same whenever the units are switched back', () => {
+		const first = formatTerrainElevation(4468.5, 'metric').text;
+		formatTerrainElevation(4468.5, 'imperial');
+
+		expect(formatTerrainElevation(4468.5, 'metric').text).toBe(first);
 	});
 });

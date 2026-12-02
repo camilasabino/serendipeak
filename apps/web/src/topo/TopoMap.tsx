@@ -25,6 +25,8 @@ import { Tooltip, TooltipSuppressionProvider } from '../stage/controls/Tooltip';
 import type { NavigationHelpContext } from '../stage/stageCopy';
 import type { StageFullscreen } from '../stage/useStageFullscreen';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
+import type { TerrainElevationSource } from './elevation/TerrainElevationSource';
+import { TERRAIN_ELEVATION_IDLE } from './elevation/terrainElevation';
 import { INSPECTION_INACTIVE } from './inspection';
 import { inspectionAnnouncement } from './inspectionCopy';
 import { InspectControl } from './InspectControl';
@@ -66,6 +68,7 @@ export interface TopoMapProps {
 
 interface TopoMapViewProps extends TopoMapProps {
 	createScene: CreateTopoMapScene;
+	elevationSource: TerrainElevationSource;
 }
 
 /**
@@ -79,7 +82,8 @@ export function TopoMap({
 	markerToggle,
 	fullscreen,
 	onExit,
-	createScene
+	createScene,
+	elevationSource
 }: TopoMapViewProps) {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const sessionRef = useRef<TopoMapSession | undefined>(undefined);
@@ -155,6 +159,19 @@ export function TopoMap({
 		() => INSPECTION_INACTIVE
 	);
 	const inspecting = inspection.phase !== 'inactive';
+	// The inspected place's height arrives on its own; the place is shown without waiting for it.
+	const subscribeElevation = useCallback(
+		(listener: () => void) =>
+			status === 'ready'
+				? (sessionRef.current?.elevation.subscribe(listener) ?? (() => undefined))
+				: () => undefined,
+		[status]
+	);
+	const elevation = useSyncExternalStore(
+		subscribeElevation,
+		() => sessionRef.current?.elevation.snapshot() ?? TERRAIN_ELEVATION_IDLE,
+		() => TERRAIN_ELEVATION_IDLE
+	);
 	const helpContext = useMemo<NavigationHelpContext>(
 		() => ({
 			kind: 'topo',
@@ -220,6 +237,7 @@ export function TopoMap({
 			summit: summitRef.current,
 			unitSystem: unitSystemRef.current,
 			createScene,
+			elevationSource,
 			onStatus: setStatus
 		});
 		session.setSummitShown(markersShownRef.current);
@@ -229,7 +247,7 @@ export function TopoMap({
 			session.dispose();
 			sessionRef.current = undefined;
 		};
-	}, [createScene, attempt]);
+	}, [createScene, elevationSource, attempt]);
 
 	useEffect(() => {
 		sessionRef.current?.setOneFingerPan(oneFinger);
@@ -383,6 +401,7 @@ export function TopoMap({
 						/>
 						<InspectionPanel
 							state={inspection}
+							elevation={elevation}
 							markCenterRef={markCenterRef}
 							onMarkCenter={() => sessionRef.current?.pickMapCenter()}
 							onDone={doneInspecting}
@@ -390,7 +409,8 @@ export function TopoMap({
 					</TooltipSuppressionProvider>
 					{/* Kept mounted while the map is: a live region inserted already filled is not reliably read. */}
 					<div role="status" className={buttonStyles.spoken}>
-						{measurementAnnouncement(measurement, unitSystem) || inspectionAnnouncement(inspection)}
+						{measurementAnnouncement(measurement, unitSystem) ||
+							inspectionAnnouncement(inspection, elevation, unitSystem)}
 					</div>
 				</>
 			)}

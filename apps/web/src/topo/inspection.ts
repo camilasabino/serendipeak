@@ -29,6 +29,11 @@ export function selectPlace(state: InspectionState, place: Coordinates): Inspect
 	return point === undefined ? state : { phase: 'selected', place: point };
 }
 
+/** The place that is selected; undefined until there is one. */
+export function selectedPlace(state: InspectionState): Coordinates | undefined {
+	return state.phase === 'selected' ? state.place : undefined;
+}
+
 /** The place the map marks, in the order the map takes; undefined until one is selected. */
 export function markerOf(state: InspectionState): LngLat | undefined {
 	return state.phase === 'selected' ? [state.place.longitude, state.place.latitude] : undefined;

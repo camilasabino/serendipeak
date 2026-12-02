@@ -52,7 +52,7 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 		await inspect(page).click();
 		await expect(inspect(page)).toHaveAttribute('aria-pressed', 'true');
 		await expect(inspectionCard(page)).toContainText(
-			'Click or tap a point on the map to get its coordinates.'
+			'Select a point on the map to view its coordinates and approximate elevation.'
 		);
 		await summitSettled(page);
 		const summit = await summitCenter(page);
@@ -86,7 +86,7 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 		await markCenter(inspectionCard(page)).click();
 
 		await expect(inspectionCard(page).locator('dd')).toHaveText(['49.29060° S', '73.09901° W']);
-		await expect(page.getByRole('status').filter({ hasText: 'Selected location' })).toHaveText(
+		await expect(page.getByRole('status').filter({ hasText: 'Selected location' })).toContainText(
 			'Selected location: latitude 49.29060 degrees south, longitude 73.09901 degrees west'
 		);
 	});
@@ -184,17 +184,16 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 		await openTopo(page, probe, CERRO_TORRE);
 		await inspect(page).click();
-		await expect(copyCoordinates(page)).toHaveAttribute('aria-disabled', 'true');
-		await copyCoordinates(page).click({ force: true });
-		expect(await page.evaluate(() => navigator.clipboard.readText())).not.toBe(
-			'-49.29060, -73.09901'
-		);
+		await expect(copyCoordinates(page)).toHaveCount(0);
 
 		await markCenter(inspectionCard(page)).click();
-		await expect(copyCoordinates(page)).toHaveAttribute('aria-disabled', 'false');
+		await expect(copyCoordinates(page)).toBeVisible();
+		await expect(copyCoordinates(page)).not.toHaveAttribute('aria-disabled');
+		const target = (await copyCoordinates(page).boundingBox())!;
+		expect(Math.min(target.width, target.height), 'a 44 px target').toBeGreaterThanOrEqual(43.5);
 		await copyCoordinates(page).click();
 
-		await expect(inspectionCard(page).getByRole('status')).toHaveText('Copied');
+		await expect(inspectionCard(page).getByRole('status')).toHaveText('Coordinates copied');
 		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('-49.29060, -73.09901');
 	});
 
@@ -211,7 +210,7 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 
 		await copyCoordinates(page).click();
 
-		await expect(inspectionCard(page).getByRole('status')).toHaveText('Could not copy');
+		await expect(inspectionCard(page).getByRole('status')).toHaveText('Could not copy coordinates');
 		await expect(inspectionCard(page)).toBeVisible();
 	});
 
@@ -227,7 +226,7 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 
 			await expect(markCenter(inspectionCard(page))).toBeFocused();
 			await expect(markCenter(inspectionCard(page))).toHaveAccessibleDescription(
-				'Click or tap a point on the map to get its coordinates.'
+				'Select a point on the map to view its coordinates and approximate elevation.'
 			);
 		});
 
@@ -339,7 +338,7 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 		await region(page).getByRole('group', { name: 'Map scale' }).click({ force: true });
 
 		await expect(inspectionCard(page)).toContainText(
-			'Click or tap a point on the map to get its coordinates.'
+			'Select a point on the map to view its coordinates and approximate elevation.'
 		);
 	});
 
@@ -396,9 +395,7 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 
 		await region(page).getByRole('button', { name: 'How to navigate' }).click();
 		await expect(inspectionCard(page)).toBeHidden();
-		await expect(page.getByRole('dialog', { name: 'How to navigate' })).toContainText(
-			'Get coordinates'
-		);
+		await expect(page.getByRole('dialog', { name: 'How to navigate' })).toContainText('Point info');
 
 		await page.keyboard.press('Escape');
 		await expect(inspectionCard(page)).toBeVisible();
@@ -436,7 +433,9 @@ test.describe('@webgl @lifecycle topographic inspection on touch screens', () =>
 		await openTopo(page, probe, CERRO_TORRE, { stageReady: false });
 		await inspect(page).click();
 		const prompt = inspectionCard(page).locator('p').nth(1);
-		await expect(prompt).toHaveText('Click or tap a point on the map to get its coordinates.');
+		await expect(prompt).toHaveText(
+			'Select a point on the map to view its coordinates and approximate elevation.'
+		);
 		const frame = await frameOf(page);
 		const at = { x: frame.x + frame.width * 0.5, y: frame.y + frame.height * 0.6 };
 		const opening = (await summitCenter(page)).x;
@@ -446,7 +445,9 @@ test.describe('@webgl @lifecycle topographic inspection on touch screens', () =>
 			await gesture(page, [{ from: at, to: { x: at.x, y: at.y - 160 } }]);
 
 			await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
-			await expect(prompt).toHaveText('Click or tap a point on the map to get its coordinates.');
+			await expect(prompt).toHaveText(
+				'Select a point on the map to view its coordinates and approximate elevation.'
+			);
 			await page.evaluate(() => window.scrollTo(0, 0));
 		});
 
@@ -459,7 +460,9 @@ test.describe('@webgl @lifecycle topographic inspection on touch screens', () =>
 			]);
 
 			await expect.poll(async () => (await summitCenter(page)).x - opening).toBeLessThan(-40);
-			await expect(prompt).toHaveText('Click or tap a point on the map to get its coordinates.');
+			await expect(prompt).toHaveText(
+				'Select a point on the map to view its coordinates and approximate elevation.'
+			);
 		});
 
 		await test.step('a pinch zooms the map and selects nothing', async () => {
@@ -470,7 +473,9 @@ test.describe('@webgl @lifecycle topographic inspection on touch screens', () =>
 				{ from: { x: start.x + 20, y: start.y }, to: { x: start.x + 90, y: start.y } }
 			]);
 
-			await expect(prompt).toHaveText('Click or tap a point on the map to get its coordinates.');
+			await expect(prompt).toHaveText(
+				'Select a point on the map to view its coordinates and approximate elevation.'
+			);
 		});
 
 		await test.step('a tap selects, and a later tap replaces', async () => {

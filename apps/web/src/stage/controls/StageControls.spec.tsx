@@ -811,34 +811,44 @@ describe('navigation guide on the topographic map', () => {
 	it('explains inspecting only where the map offers it, after measuring', () => {
 		const inspecting = navigationGuide({ ...TOPO, measure: true, inspect: true });
 
-		expect(actions(navigationGuide(TOPO).mouse.rows)).not.toContain('Inspect');
-		expect(actions(navigationGuide(TOPO).controls.rows)).not.toContain('Get coordinates');
-		expect(actions(inspecting.mouse.rows)).toEqual(['Move', 'Zoom', 'Open', 'Measure', 'Inspect']);
-		expect(actions(inspecting.touch.rows).slice(-2)).toEqual(['Measure', 'Inspect']);
+		expect(actions(navigationGuide(TOPO).mouse.rows)).not.toContain('Point info');
+		expect(actions(navigationGuide(TOPO).controls.rows)).not.toContain('Point info');
+		expect(actions(inspecting.mouse.rows)).toEqual([
+			'Move',
+			'Zoom',
+			'Open',
+			'Measure',
+			'Point info'
+		]);
+		expect(actions(inspecting.touch.rows).slice(-2)).toEqual(['Measure', 'Point info']);
 		expect(actions(inspecting.controls.rows)).toEqual([
 			'+ and −',
 			'Return to the summit',
 			'Markers',
 			'Measure distance',
-			'Get coordinates',
+			'Point info',
 			'Fullscreen',
 			'Keyboard'
 		]);
 	});
 
-	it('words inspecting as coordinates of a point, never as elevation', () => {
+	it('words Point info as the coordinates and approximate elevation of a point', () => {
 		const guide = navigationGuide({ ...TOPO, inspect: true });
 		const row = (rows: typeof guide.mouse.rows, action: string) =>
 			rows.find((candidate) => candidate.action === action)!;
 
-		expect(row(guide.mouse.rows, 'Inspect')).toMatchObject({ icon: 'inspect' });
-		expect(row(guide.touch.rows, 'Inspect').description).toMatch(/tap a point.*never selects one/);
-		expect(row(guide.controls.rows, 'Get coordinates').description).toMatch(
-			/Latitude and longitude.*WGS 84.*Use map center, or Enter on the map/
+		expect(row(guide.mouse.rows, 'Point info')).toMatchObject({
+			icon: 'inspect',
+			description: 'With Point info on, click a point'
+		});
+		expect(row(guide.touch.rows, 'Point info').description).toMatch(
+			/With Point info on, tap a point.*never selects one/
 		);
-		expect(descriptions({ ...TOPO, inspect: true }).join('\n')).not.toMatch(
-			/\b(elevation|altitude|height)\b/i
+		expect(row(guide.controls.rows, 'Point info')).toMatchObject({ icon: 'inspect' });
+		expect(row(guide.controls.rows, 'Point info').description).toMatch(
+			/Coordinates in WGS 84 and approximate terrain elevation.*Use map center, or Enter on the map/
 		);
+		expect(descriptions({ ...TOPO, inspect: true }).join('\n')).not.toMatch(/Get coordinates/);
 	});
 
 	it('words measuring as clicks, taps and the map centre, never as a route', () => {

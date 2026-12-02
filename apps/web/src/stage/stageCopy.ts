@@ -116,7 +116,7 @@ export type NavigationHelpContext =
 			surroundings?: boolean;
 			/** Whether the map offers Measure distance. */
 			measure?: boolean;
-			/** Whether the map offers Get coordinates. */
+			/** Whether the map offers Point info. */
 			inspect?: boolean;
 			/**
 			 * Whether one finger moves the map now. Absent where the map offers no such button: there one
@@ -168,8 +168,8 @@ function topoGestureRows(
 				? [
 						{
 							icon: 'inspect' as const,
-							action: 'Inspect',
-							description: 'With Get coordinates on, click a point'
+							action: 'Point info',
+							description: 'With Point info on, click a point'
 						}
 					]
 				: [])
@@ -213,9 +213,9 @@ function topoGestureRows(
 			? [
 					{
 						icon: 'inspect' as const,
-						action: 'Inspect',
+						action: 'Point info',
 						description:
-							'With Get coordinates on, tap a point. Dragging, pinching or scrolling never selects one'
+							'With Point info on, tap a point. Dragging, pinching or scrolling never selects one'
 					}
 				]
 			: [])
@@ -296,9 +296,9 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 				? [
 						{
 							icon: 'inspect' as const,
-							action: 'Get coordinates',
+							action: 'Point info',
 							description:
-								'Latitude and longitude of a point, in WGS 84. Use map center, or Enter on the map, takes its middle'
+								'Coordinates in WGS 84 and approximate terrain elevation of a point. Use map center, or Enter on the map, takes its middle'
 						}
 					]
 				: []),

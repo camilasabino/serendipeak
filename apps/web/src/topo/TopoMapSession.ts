@@ -2,7 +2,9 @@ import type { Coordinates } from '../api/contract';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { ScreenBox } from '../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../units/unitSystem';
-import { markerOf } from './inspection';
+import { InspectionElevation } from './elevation/InspectionElevation';
+import type { TerrainElevationSource } from './elevation/TerrainElevationSource';
+import { markerOf, selectedPlace } from './inspection';
 import { drawingOf, isPicking } from './measurement';
 import { TopoInspection } from './TopoInspection';
 import { TopoMeasurement } from './TopoMeasurement';
@@ -23,6 +25,7 @@ export interface TopoMapSessionOptions {
 	summit: TopoSummit;
 	unitSystem: UnitSystem;
 	createScene: CreateTopoMapScene;
+	elevationSource: TerrainElevationSource;
 	onStatus: (status: TopoMapStatus) => void;
 }
 
@@ -36,8 +39,10 @@ const NOTHING_OCCUPIED: readonly ScreenBox[] = [];
  *
  * It owns the measurement being made on the map and the location being inspected, so both end with
  * the map: they are dropped when the summit changes to another place, and a retry starts with
- * none. The two tools are never on together: starting either one stops the other, whoever starts
- * it, and a pick reaches only the tool that is on.
+ * none. The terrain height of the inspected place is looked up beside the inspection, never in it,
+ * and ends with it: the lookup is abandoned whenever the place is dropped or replaced. The two
+ * tools are never on together: starting either one stops the other, whoever starts it, and a pick
+ * reaches only the tool that is on.
  *
  * It is also the map's view for marks laid over it: they read where places fall through it, and
  * hear from it whenever that changes, including when the scene first becomes available.
@@ -55,8 +60,17 @@ export class TopoMapSession {
 	private status: TopoMapStatus = 'loading';
 	readonly measurement = new TopoMeasurement();
 	readonly inspection = new TopoInspection();
+	readonly elevation: InspectionElevation;
 
-	constructor({ container, summit, unitSystem, createScene, onStatus }: TopoMapSessionOptions) {
+	constructor({
+		container,
+		summit,
+		unitSystem,
+		createScene,
+		elevationSource,
+		onStatus
+	}: TopoMapSessionOptions) {
+		this.elevation = new InspectionElevation(elevationSource);
 		this.summit = summit;
 		this.unitSystem = unitSystem;
 		this.onStatus = onStatus;
@@ -167,6 +181,7 @@ export class TopoMapSession {
 		this.viewListeners.clear();
 		this.measurement.dispose();
 		this.inspection.dispose();
+		this.elevation.dispose();
 		this.releaseScene();
 	}
 
@@ -242,6 +257,7 @@ export class TopoMapSession {
 			this.measurement.stop();
 		}
 		this.drawInspection();
+		this.elevation.follow(selectedPlace(this.inspection.snapshot()));
 	}
 
 	private drawMeasurement(): void {

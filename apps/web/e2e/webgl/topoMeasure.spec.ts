@@ -641,8 +641,8 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 });
 
 test.describe('@webgl @lifecycle topographic multi-segment measurement', () => {
-	const inspect = (page: Page) => region(page).getByRole('button', { name: 'Get coordinates' });
-	const coordinatesCard = (page: Page) => region(page).getByRole('group', { name: 'Coordinates' });
+	const inspect = (page: Page) => region(page).getByRole('button', { name: 'Point info' });
+	const coordinatesCard = (page: Page) => region(page).getByRole('group', { name: 'Point info' });
 	const announcement = (page: Page) => region(page).getByRole('status').filter({ hasText: /\S/ });
 
 	interface Trace {
@@ -1042,7 +1042,7 @@ test.describe('@webgl @lifecycle topographic multi-segment measurement', () => {
 		});
 	});
 
-	test('switching to Get coordinates takes the whole path away, and back leaves it empty', async ({
+	test('switching to Point info takes the whole path away, and back leaves it empty', async ({
 		page,
 		probe
 	}) => {
@@ -1052,7 +1052,7 @@ test.describe('@webgl @lifecycle topographic multi-segment measurement', () => {
 		await placeAll(page, points);
 		await expect(segments(page)).toHaveText('3 segments');
 
-		await test.step('Get coordinates ends the measurement, its geometry and its card', async () => {
+		await test.step('Point info ends the measurement, its geometry and its card', async () => {
 			await inspect(page).click();
 
 			await expect(card(page)).toHaveCount(0);

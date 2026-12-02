@@ -33,6 +33,14 @@ export const INSPECT_GLYPH: ReactNode = (
 	<path d="M4.5 13h15M11 19.5v-15M8.4 7.3L11 4.5l2.6 2.8M16.7 10.4L19.5 13l-2.8 2.6" />
 );
 
+/** Copy: a sheet and the one behind it. Drawn by the card's copy button; the guide has no row for it. */
+export const COPY_GLYPH: ReactNode = (
+	<>
+		<rect x="9" y="9" width="11" height="11" rx="2" />
+		<path d="M5 15V6a2 2 0 0 1 2-2h9" />
+	</>
+);
+
 export const PAUSE_GLYPH: ReactNode = <path d="M9 6v12M15 6v12" />;
 
 export const ROTATE_GLYPH: ReactNode = (

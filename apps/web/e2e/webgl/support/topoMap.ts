@@ -62,12 +62,11 @@ const METERS_PER_DEGREE = 111_320;
 export const region = (page: Page) => page.getByRole('region', { name: /^Topographic map around/ });
 export const ready = (page: Page) =>
 	region(page).getByRole('button', { name: 'Zoom in on the map' });
-export const inspect = (page: Page) =>
-	region(page).getByRole('button', { name: 'Get coordinates' });
+export const inspect = (page: Page) => region(page).getByRole('button', { name: 'Point info' });
 export const measure = (page: Page) =>
 	region(page).getByRole('button', { name: 'Measure distance' });
 export const inspectionCard = (page: Page) =>
-	region(page).getByRole('group', { name: 'Coordinates' });
+	region(page).getByRole('group', { name: 'Point info' });
 export const measurementCard = (page: Page) =>
 	region(page).getByRole('group', { name: 'Distance measurement' });
 export const markCenter = (card: Locator) => card.getByRole('button', { name: 'Use map center' });

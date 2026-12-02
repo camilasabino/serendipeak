@@ -11,8 +11,9 @@ interface InspectControlProps {
 	buttonRef?: Ref<HTMLButtonElement>;
 }
 
-// Coordinate axes, arrowed up and right: coordinates, not a pointer or a pin. Like Measure distance, the name stays the same and the pressed state says the tool is on: it is a
-// mode that changes what a click on the map does.
+// Axes arrowed up and right: a position on the map, not a pointer or a pin, so it stands for the
+// point's coordinates and its elevation alike. Like Measure distance, the name stays the same and
+// the pressed state says the tool is on: it is a mode that changes what a click on the map does.
 export function InspectControl({ active, onToggle, buttonRef }: InspectControlProps) {
 	return (
 		<Tooltip text={TOPO_INSPECT_LABEL} side="start">

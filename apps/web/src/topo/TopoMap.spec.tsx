@@ -26,6 +26,7 @@ function render(createScene = vi.fn()): string {
 			fullscreen={FULLSCREEN}
 			onExit={() => undefined}
 			createScene={createScene}
+			elevationSource={{ elevationAt: () => Promise.resolve(undefined) }}
 		/>
 	);
 }

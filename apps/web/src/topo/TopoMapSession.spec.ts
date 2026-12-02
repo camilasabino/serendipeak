@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Coordinates } from '../api/contract';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { UnitSystem } from '../units/unitSystem';
+import type { TerrainElevationSource } from './elevation/TerrainElevationSource';
 import { pathOf, type LngLat, type MeasurementDrawing } from './measurement';
 import type {
 	CreateTopoMapScene,
@@ -139,7 +140,25 @@ function flush(): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-function start(factory: FakeFactory, summit = ACONCAGUA, unitSystem: UnitSystem = 'metric') {
+/** Answers each lookup when the test says so, so the order of the answers is the test's to choose. */
+class FakeElevationSource implements TerrainElevationSource {
+	readonly lookups: {
+		place: Coordinates;
+		signal: AbortSignal;
+		resolve: (meters: number | undefined) => void;
+	}[] = [];
+
+	elevationAt(place: Coordinates, signal: AbortSignal): Promise<number | undefined> {
+		return new Promise((resolve) => this.lookups.push({ place, signal, resolve }));
+	}
+}
+
+function start(
+	factory: FakeFactory,
+	summit = ACONCAGUA,
+	unitSystem: UnitSystem = 'metric',
+	elevationSource: TerrainElevationSource = new FakeElevationSource()
+) {
 	const statuses: TopoMapStatus[] = [];
 	const container = {} as HTMLElement;
 	const session = new TopoMapSession({
@@ -147,6 +166,7 @@ function start(factory: FakeFactory, summit = ACONCAGUA, unitSystem: UnitSystem 
 		summit,
 		unitSystem,
 		createScene: factory.create,
+		elevationSource,
 		onStatus: (status) => statuses.push(status)
 	});
 
@@ -990,4 +1010,185 @@ describe('TopoMapSession tools', () => {
 
 		expect(scene.picking.slice(before)).not.toContain(false);
 	});
+});
+
+describe('TopoMapSession terrain elevation', () => {
+	const EIGER = { latitude: 46.5775, longitude: 8.0053 };
+	const MATTERHORN = { latitude: 45.9763, longitude: 7.6586 };
+
+	async function ready() {
+		const factory = new FakeFactory();
+		const source = new FakeElevationSource();
+		const started = start(factory, ACONCAGUA, 'metric', source);
+		await factory.resolve();
+
+		return {
+			...started,
+			source,
+			scene: factory.scenes[0]!,
+			events: factory.requests[0]!.events
+		};
+	}
+
+	it('looks nothing up until a place is selected', async () => {
+		const { session, source } = await ready();
+
+		session.inspection.start();
+
+		expect(source.lookups).toEqual([]);
+		expect(session.elevation.snapshot()).toEqual({ phase: 'idle' });
+	});
+
+	it('shows the place at once, marks it, and looks its height up beside it', async () => {
+		const { session, scene, source, events } = await ready();
+		session.inspection.start();
+
+		events.onPick(EIGER);
+
+		expect(session.inspection.snapshot()).toEqual({ phase: 'selected', place: EIGER });
+		expect(scene.inspections.at(-1)).toEqual([EIGER.longitude, EIGER.latitude]);
+		expect(session.elevation.snapshot()).toEqual({ phase: 'loading', place: EIGER });
+		expect(source.lookups.map(({ place }) => place)).toEqual([EIGER]);
+
+		source.lookups[0]!.resolve(2950);
+		await flush();
+
+		expect(session.elevation.snapshot()).toEqual({
+			phase: 'available',
+			place: EIGER,
+			meters: 2950
+		});
+	});
+
+	it('looks up the middle of the map when that is the place taken', async () => {
+		const { session, scene, source } = await ready();
+		session.inspection.start();
+
+		session.pickMapCenter();
+
+		expect(source.lookups.map(({ place }) => place)).toEqual([scene.middle]);
+	});
+
+	it('shows the height of the latest place when the first one answers last', async () => {
+		const { session, source, events } = await ready();
+		session.inspection.start();
+
+		events.onPick(EIGER);
+		events.onPick(MATTERHORN);
+		source.lookups[1]!.resolve(4468);
+		await flush();
+		source.lookups[0]!.resolve(2950);
+		await flush();
+
+		expect(source.lookups[0]!.signal.aborted).toBe(true);
+		expect(session.elevation.snapshot()).toEqual({
+			phase: 'available',
+			place: MATTERHORN,
+			meters: 4468
+		});
+	});
+
+	it('leaves the inspection and the map as they are when the lookup fails', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+		const factory = new FakeFactory();
+		const { session, statuses } = start(factory, ACONCAGUA, 'metric', {
+			elevationAt: () => Promise.reject(new Error('offline'))
+		});
+		await factory.resolve();
+		session.inspection.start();
+
+		session.inspection.select(EIGER);
+		await flush();
+
+		expect(session.elevation.snapshot()).toEqual({ phase: 'unavailable', place: EIGER });
+		expect(session.inspection.snapshot()).toEqual({ phase: 'selected', place: EIGER });
+		expect(factory.scenes[0]!.inspections.at(-1)).toEqual([EIGER.longitude, EIGER.latitude]);
+		expect(factory.scenes[0]!.destroyed).toBe(0);
+		expect(statuses).not.toContain('failed');
+	});
+
+	it('drops the lookup, and goes idle, when the inspection stops', async () => {
+		const { session, source, events } = await ready();
+		session.inspection.start();
+		events.onPick(EIGER);
+
+		session.inspection.stop();
+		source.lookups[0]!.resolve(2950);
+		await flush();
+
+		expect(source.lookups[0]!.signal.aborted).toBe(true);
+		expect(session.elevation.snapshot()).toEqual({ phase: 'idle' });
+	});
+
+	it('drops the lookup when a measurement starts, which stops the inspection', async () => {
+		const { session, source, events } = await ready();
+		session.inspection.start();
+		events.onPick(EIGER);
+
+		session.measurement.start();
+
+		expect(source.lookups[0]!.signal.aborted).toBe(true);
+		expect(session.elevation.snapshot()).toEqual({ phase: 'idle' });
+	});
+
+	it('drops the lookup when the summit moves to another place', async () => {
+		const { session, source, events } = await ready();
+		session.inspection.start();
+		events.onPick(EIGER);
+
+		session.setSummit({ ...ACONCAGUA, latitude: -49.2712, longitude: -73.0432 });
+
+		expect(source.lookups[0]!.signal.aborted).toBe(true);
+		expect(session.elevation.snapshot()).toEqual({ phase: 'idle' });
+	});
+
+	it('keeps the height when the summit is only reworded, and when the units change', async () => {
+		const { session, source, events } = await ready();
+		session.inspection.start();
+		events.onPick(EIGER);
+		source.lookups[0]!.resolve(2950);
+		await flush();
+		const before = session.elevation.snapshot();
+
+		session.setSummit({ ...ACONCAGUA, elevationText: '22,837 ft' });
+		session.setUnitSystem('imperial');
+
+		expect(session.elevation.snapshot()).toBe(before);
+		expect(source.lookups).toHaveLength(1);
+	});
+
+	it('abandons the lookup when it is disposed, and never tells anyone of its answer', async () => {
+		const { session, source, events } = await ready();
+		session.inspection.start();
+		events.onPick(EIGER);
+		const listener = vi.fn();
+		session.elevation.subscribe(listener);
+
+		session.dispose();
+		source.lookups[0]!.resolve(2950);
+		await flush();
+
+		expect(source.lookups[0]!.signal.aborted).toBe(true);
+		expect(listener).not.toHaveBeenCalled();
+	});
+
+	it('starts a retry with no height, since each attempt is its own session', async () => {
+		const { session, factory } = await readyWithFactory();
+		session.inspection.start();
+		session.inspection.select(EIGER);
+		session.dispose();
+
+		const second = start(factory);
+		await factory.resolve(1);
+
+		expect(second.session.elevation.snapshot()).toEqual({ phase: 'idle' });
+	});
+
+	async function readyWithFactory() {
+		const factory = new FakeFactory();
+		const started = start(factory);
+		await factory.resolve();
+
+		return { ...started, factory };
+	}
 });
