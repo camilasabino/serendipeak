@@ -309,3 +309,24 @@
 		max-height: calc(100cqh - 10rem) !important;
 	}
 }
+
+/* Measure distance and Inspect location share one slot of the toolbar: they are two modes of the
+   same pick, never on together. Where the toolbar has no height to spare (the stacked layout on a
+   phone) or runs as a row (a short stage), they sit side by side, so the second one costs width
+   beside the column instead of height above the credit and the compass. */
+.tools {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+@media (max-width: 55.99rem), (max-height: 32rem) {
+	.tools {
+		flex-direction: row;
+	}
+}
+
+/* The tool pair is wider than a button where it sits side by side; the column stays against the edge. */
+.toolbar {
+	align-items: flex-end;
+}

@@ -6,7 +6,7 @@ import { fixedPreference } from '../units/test-support';
 import type { UnitSystem } from '../units/unitSystem';
 import { INACTIVE, placePoint, startMeasurement, type MeasurementState } from './measurement';
 import { measurementAnnouncement, measurementPrompt } from './measurementCopy';
-import { MeasurementCrosshair, MeasurementPanel } from './MeasurementPanel';
+import { MeasurementPanel } from './MeasurementPanel';
 
 const EIGER = { latitude: 46.5775, longitude: 8.0053 };
 const MATTERHORN = { latitude: 45.9763, longitude: 7.6586 };
@@ -79,24 +79,6 @@ describe('MeasurementPanel', () => {
 		const id = /<p id="([^"]+)"/.exec(html)![1];
 
 		expect(html).toContain(`aria-describedby="${id}"`);
-	});
-});
-
-describe('MeasurementCrosshair', () => {
-	it('marks the middle of the map only while a point is awaited', () => {
-		const shown = (state: MeasurementState) =>
-			renderToStaticMarkup(<MeasurementCrosshair state={state} />).includes('<svg');
-
-		expect(shown(first)).toBe(true);
-		expect(shown(second)).toBe(true);
-		expect(shown(complete)).toBe(false);
-		expect(shown(INACTIVE)).toBe(false);
-	});
-
-	it('is hidden from assistive technology', () => {
-		expect(renderToStaticMarkup(<MeasurementCrosshair state={first} />)).toContain(
-			'aria-hidden="true"'
-		);
 	});
 });
 

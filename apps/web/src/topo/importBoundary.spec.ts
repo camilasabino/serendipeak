@@ -49,12 +49,16 @@ describe('map renderer import boundary (sources)', () => {
 
 	it.each([
 		'cameraIntent.ts',
+		'inspection.ts',
+		'inspectionCopy.ts',
+		'inspectionFormat.ts',
 		'measurement.ts',
 		'measurementCopy.ts',
 		'measurementFormat.ts',
 		'summitView.ts',
 		'surroundings.ts',
 		'TopoMapScene.ts',
+		'TopoInspection.ts',
 		'TopoMapSession.ts',
 		'TopoMeasurement.ts',
 		'topoCopy.ts'

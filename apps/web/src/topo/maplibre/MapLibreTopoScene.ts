@@ -14,7 +14,7 @@ import {
 	type CameraIntent,
 	type CameraTarget
 } from '../cameraIntent';
-import type { MeasurementDrawing } from '../measurement';
+import type { LngLat as MapPosition, MeasurementDrawing } from '../measurement';
 import { MAP_ZOOM_MAX, MAP_ZOOM_MIN, summitZoom } from '../summitView';
 import {
 	selectSurroundings,
@@ -34,6 +34,8 @@ import {
 	type TopoSummit,
 	type TopoZoomDirection
 } from '../TopoMapScene';
+import { InspectionLayer } from './InspectionLayer';
+import { MapPicker } from './MapPicker';
 import { MeasurementLayer } from './MeasurementLayer';
 import { NorthIndicator } from './NorthIndicator';
 import { ScaleControl } from './ScaleControl';
@@ -111,6 +113,8 @@ class MapLibreTopoScene implements TopoMapScene {
 	private readonly marker: Marker;
 	private readonly scale: ScaleControl;
 	private readonly measurement: MeasurementLayer;
+	private readonly inspection: InspectionLayer;
+	private readonly picker: MapPicker;
 	private readonly markerElement = summitElement();
 	private readonly scrollingPage: MediaQueryList;
 	private readonly events: TopoSceneEvents;
@@ -172,11 +176,10 @@ class MapLibreTopoScene implements TopoMapScene {
 			.setLngLat([summit.longitude, summit.latitude])
 			.addTo(this.map);
 
-		this.measurement = new MeasurementLayer(
-			this.map,
-			(place) => events.onPick(place),
-			() => this.occupied()
-		);
+		const reserved = () => this.occupied();
+		this.measurement = new MeasurementLayer(this.map, reserved);
+		this.inspection = new InspectionLayer(this.map);
+		this.picker = new MapPicker(this.map, (place) => events.onPick(place), reserved);
 
 		this.listen(events);
 		this.scrollingPage.addEventListener('change', this.onGestureContextChange);
@@ -298,8 +301,15 @@ class MapLibreTopoScene implements TopoMapScene {
 		}
 	}
 
+	showInspection(place: MapPosition | undefined): void {
+		if (!this.destroyed) {
+			this.inspection.show(place);
+		}
+	}
+
 	setPicking(enabled: boolean): void {
 		if (!this.destroyed) {
+			this.picker.setEnabled(enabled);
 			this.measurement.setPicking(enabled);
 		}
 	}
@@ -326,7 +336,9 @@ class MapLibreTopoScene implements TopoMapScene {
 		this.destroyed = true;
 		this.scrollingPage.removeEventListener('change', this.onGestureContextChange);
 		document.removeEventListener('fullscreenchange', this.onGestureContextChange);
+		this.picker.dispose();
 		this.measurement.dispose();
+		this.inspection.dispose();
 		this.marker.remove();
 		this.map.remove();
 	}

@@ -859,8 +859,10 @@ test.describe('@webgl @lifecycle topographic measurement layout', () => {
 
 			await check('awaiting the first point');
 			const middle = await middleOf(page);
-			await page.touchscreen.tap(middle.x - 40, middle.y + 45);
-			await page.touchscreen.tap(middle.x + 40, middle.y + 45);
+			// Below the card, which on a phone keeps to the navigation column's side and can reach the middle.
+			const below = Math.max(middle.y + 45, (await boxes(card(page), 'card'))[0]!.bottom + 20);
+			await page.touchscreen.tap(middle.x - 40, below);
+			await page.touchscreen.tap(middle.x + 40, below);
 			await expect(card(page)).toContainText('Straight-line distance');
 			await check('with a result');
 		});

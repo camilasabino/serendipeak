@@ -1,7 +1,10 @@
+import type { Coordinates } from '../api/contract';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { ScreenBox } from '../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../units/unitSystem';
+import { markerOf } from './inspection';
 import { drawingOf, isPicking } from './measurement';
+import { TopoInspection } from './TopoInspection';
 import { TopoMeasurement } from './TopoMeasurement';
 import {
 	sameTopoPlace,
@@ -31,8 +34,10 @@ const NOTHING_OCCUPIED: readonly ScreenBox[] = [];
  * navigation or a Strict Mode remount never leaves a second renderer behind. A failed scene is
  * destroyed too, releasing its WebGL context; trying again takes a new session.
  *
- * It owns the measurement being made on the map, so it ends with the map: the measurement is dropped
- * when the summit changes to another place, and a retry starts with none.
+ * It owns the measurement being made on the map and the location being inspected, so both end with
+ * the map: they are dropped when the summit changes to another place, and a retry starts with
+ * none. The two tools are never on together: starting either one stops the other, whoever starts
+ * it, and a pick reaches only the tool that is on.
  *
  * It is also the map's view for marks laid over it: they read where places fall through it, and
  * hear from it whenever that changes, including when the scene first becomes available.
@@ -49,12 +54,14 @@ export class TopoMapSession {
 	private unitSystem: UnitSystem;
 	private status: TopoMapStatus = 'loading';
 	readonly measurement = new TopoMeasurement();
+	readonly inspection = new TopoInspection();
 
 	constructor({ container, summit, unitSystem, createScene, onStatus }: TopoMapSessionOptions) {
 		this.summit = summit;
 		this.unitSystem = unitSystem;
 		this.onStatus = onStatus;
-		this.measurement.subscribe(() => this.drawMeasurement());
+		this.measurement.subscribe(() => this.measurementChanged());
+		this.inspection.subscribe(() => this.inspectionChanged());
 		void this.start(container, createScene);
 	}
 
@@ -66,6 +73,7 @@ export class TopoMapSession {
 		this.summit = summit;
 		if (moved) {
 			this.measurement.stop();
+			this.inspection.stop();
 		}
 		this.scene?.setSummit(summit);
 	}
@@ -119,11 +127,11 @@ export class TopoMapSession {
 		this.scene?.zoom(direction);
 	}
 
-	/** Takes the middle of the map as the next place of the measurement; no map, no place. */
+	/** Takes the middle of the map as the next place of the tool that is on; no map, no place. */
 	pickMapCenter(): void {
 		const center = this.scene?.center();
 		if (center) {
-			this.measurement.place(center);
+			this.pick(center);
 		}
 	}
 
@@ -158,6 +166,7 @@ export class TopoMapSession {
 		this.abort.abort();
 		this.viewListeners.clear();
 		this.measurement.dispose();
+		this.inspection.dispose();
 		this.releaseScene();
 	}
 
@@ -175,7 +184,7 @@ export class TopoMapSession {
 					onReady: () => this.report('ready'),
 					onFailure: (error) => this.fail(error),
 					onViewChange: () => this.viewChanged(),
-					onPick: (place) => this.measurement.place(place)
+					onPick: (place) => this.pick(place)
 				}
 			});
 		} catch (error) {
@@ -206,13 +215,50 @@ export class TopoMapSession {
 		if (this.measurement.snapshot().phase !== 'inactive') {
 			this.drawMeasurement();
 		}
+		if (this.inspection.snapshot().phase !== 'inactive') {
+			this.drawInspection();
+		}
 		this.viewChanged();
 	}
 
+	private pick(place: Coordinates): void {
+		if (this.inspection.snapshot().phase !== 'inactive') {
+			this.inspection.select(place);
+		} else {
+			this.measurement.place(place);
+		}
+	}
+
+	// Each tool, once on, stops the other before it draws, so the map never holds both overlays.
+	private measurementChanged(): void {
+		if (this.measurement.snapshot().phase !== 'inactive') {
+			this.inspection.stop();
+		}
+		this.drawMeasurement();
+	}
+
+	private inspectionChanged(): void {
+		if (this.inspection.snapshot().phase !== 'inactive') {
+			this.measurement.stop();
+		}
+		this.drawInspection();
+	}
+
 	private drawMeasurement(): void {
-		const state = this.measurement.snapshot();
-		this.scene?.showMeasurement(drawingOf(state));
-		this.scene?.setPicking(isPicking(state));
+		this.scene?.showMeasurement(drawingOf(this.measurement.snapshot()));
+		this.syncPicking();
+	}
+
+	private drawInspection(): void {
+		this.scene?.showInspection(markerOf(this.inspection.snapshot()));
+		this.syncPicking();
+	}
+
+	// The map takes a place while either tool is waiting for one; an inspection always is.
+	private syncPicking(): void {
+		this.scene?.setPicking(
+			isPicking(this.measurement.snapshot()) || this.inspection.snapshot().phase !== 'inactive'
+		);
 	}
 
 	private viewChanged(): void {

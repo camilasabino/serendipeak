@@ -36,6 +36,21 @@ export const TOPO_MEASURE_CENTER_LABEL = 'Mark center';
 export const TOPO_MEASURE_CLEAR_LABEL = 'Clear';
 export const TOPO_MEASURE_DONE_LABEL = 'Done';
 
+export const TOPO_TOOLS_GROUP_LABEL = 'Map tools';
+export const TOPO_INSPECT_LABEL = 'Get coordinates';
+export const TOPO_INSPECT_PROMPT = 'Click or tap a point on the map to get its coordinates.';
+export const TOPO_INSPECT_HEADING = 'Coordinates';
+export const TOPO_INSPECT_UPDATE_HINT = 'Select another point to update.';
+export const TOPO_INSPECT_LATITUDE_LABEL = 'Latitude';
+export const TOPO_INSPECT_LONGITUDE_LABEL = 'Longitude';
+export const TOPO_INSPECT_DATUM_LABEL = 'WGS 84';
+export const TOPO_INSPECT_CENTER_LABEL = 'Use map center';
+export const TOPO_INSPECT_COPY_LABEL = 'Copy';
+export const TOPO_INSPECT_COPY_NAME = 'Copy coordinates';
+export const TOPO_INSPECT_DONE_LABEL = 'Done';
+export const TOPO_INSPECT_COPIED = 'Copied';
+export const TOPO_INSPECT_COPY_FAILED = 'Could not copy';
+
 export function summitMarkerLabel(mountainName: string, elevationText: string): string {
 	return `${mountainName} summit, ${elevationText}`;
 }

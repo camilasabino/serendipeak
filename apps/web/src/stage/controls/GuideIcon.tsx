@@ -70,6 +70,7 @@ const GLYPHS: Record<GuideIconName, ReactNode> = {
 			<path d="M6.5 12.5l2 2M9.5 9.5l2 2M12.5 6.5l2 2" />
 		</>
 	),
+	inspect: <path d="M5 3.5l14 6.5-6 2.2-2.2 6.3z" />,
 	rotation: (
 		<>
 			<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />

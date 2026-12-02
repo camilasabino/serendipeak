@@ -78,3 +78,12 @@
 		transition: none;
 	}
 }
+
+/* A short stage runs the toolbar as a row along the top, and with every tool it is wider than the
+   room beside a centred switch: the switch steps over to the navigation column instead. */
+@media (max-height: 32rem) {
+	.group {
+		left: calc(0.6rem + 2.75rem + 0.5rem);
+		transform: none;
+	}
+}

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Coordinates } from '../api/contract';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { UnitSystem } from '../units/unitSystem';
-import type { MeasurementDrawing } from './measurement';
+import type { LngLat, MeasurementDrawing } from './measurement';
 import type {
 	CreateTopoMapScene,
 	MapPoint,
@@ -80,10 +80,15 @@ class FakeScene implements TopoMapScene {
 
 	readonly drawings: (MeasurementDrawing | undefined)[] = [];
 	readonly picking: boolean[] = [];
+	readonly inspections: (LngLat | undefined)[] = [];
 	middle: Coordinates = { latitude: 46.5, longitude: 8.1 };
 
 	showMeasurement(drawing: MeasurementDrawing | undefined): void {
 		this.drawings.push(drawing);
+	}
+
+	showInspection(place: LngLat | undefined): void {
+		this.inspections.push(place);
 	}
 
 	setPicking(enabled: boolean): void {
@@ -719,5 +724,221 @@ describe('TopoMapSession measurement', () => {
 
 		expect(second.session.measurement.snapshot()).toEqual({ phase: 'inactive' });
 		expect(factory.scenes[1]!.drawings).toEqual([]);
+	});
+});
+
+describe('TopoMapSession inspection', () => {
+	const EIGER = { latitude: 46.5775, longitude: 8.0053 };
+	const MATTERHORN = { latitude: 45.9763, longitude: 7.6586 };
+
+	async function ready() {
+		const factory = new FakeFactory();
+		const started = start(factory);
+		await factory.resolve();
+
+		return { ...started, factory, scene: factory.scenes[0]!, events: factory.requests[0]!.events };
+	}
+
+	it('asks a scene that was never inspected on for nothing', async () => {
+		const { scene } = await ready();
+
+		expect(scene.inspections).toEqual([]);
+		expect(scene.picking).toEqual([]);
+	});
+
+	it('turns picking on as soon as it starts, and keeps it on while places are replaced', async () => {
+		const { session, scene, events } = await ready();
+
+		session.inspection.start();
+		events.onPick(EIGER);
+		events.onPick(MATTERHORN);
+
+		expect(scene.picking).toEqual([true, true, true]);
+		expect(session.inspection.snapshot()).toEqual({ phase: 'selected', place: MATTERHORN });
+	});
+
+	it('marks the place selected, replaces it, and takes it away on stop', async () => {
+		const { session, scene, events } = await ready();
+
+		session.inspection.start();
+		events.onPick(EIGER);
+		events.onPick(MATTERHORN);
+		session.inspection.stop();
+
+		expect(scene.inspections).toEqual([
+			undefined,
+			[EIGER.longitude, EIGER.latitude],
+			[MATTERHORN.longitude, MATTERHORN.latitude],
+			undefined
+		]);
+		expect(scene.picking.at(-1)).toBe(false);
+	});
+
+	it('takes the middle of the map as the place', async () => {
+		const { session, scene } = await ready();
+		scene.middle = { latitude: 10, longitude: 20 };
+
+		session.inspection.start();
+		session.pickMapCenter();
+
+		expect(session.inspection.snapshot()).toEqual({ phase: 'selected', place: scene.middle });
+	});
+
+	it('draws what was selected on a scene that arrives after it', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		session.inspection.start();
+		session.inspection.select(EIGER);
+		await factory.resolve();
+
+		expect(factory.scenes[0]!.picking).toEqual([true]);
+		expect(factory.scenes[0]!.inspections).toEqual([[EIGER.longitude, EIGER.latitude]]);
+	});
+
+	it('drops the place when the summit changes to another place, and keeps it through a unit change', async () => {
+		const { session, scene } = await ready();
+		session.inspection.start();
+		session.inspection.select(EIGER);
+
+		session.setSummit({ ...ACONCAGUA, elevationText: '22,838 ft' });
+		session.setUnitSystem('imperial');
+		expect(session.inspection.snapshot()).toEqual({ phase: 'selected', place: EIGER });
+
+		session.setSummit({ ...ACONCAGUA, latitude: -49.27, longitude: -72.94 });
+
+		expect(session.inspection.snapshot()).toEqual({ phase: 'inactive' });
+		expect(scene.inspections.at(-1)).toBeUndefined();
+		expect(scene.picking.at(-1)).toBe(false);
+	});
+
+	it('keeps the place through the controls that only move the camera', async () => {
+		const { session } = await ready();
+		session.inspection.start();
+		session.inspection.select(EIGER);
+		const before = session.inspection.snapshot();
+
+		session.returnToSummit();
+		session.viewSurroundings();
+		session.setSummitShown(false);
+		session.zoom('in');
+
+		expect(session.inspection.snapshot()).toBe(before);
+	});
+
+	it('stops telling the scene once disposed, and gives the scene no more picks to act on', async () => {
+		const { session, scene, events } = await ready();
+		session.inspection.start();
+		const drawn = scene.inspections.length;
+
+		session.dispose();
+		session.inspection.select(EIGER);
+		events.onPick(MATTERHORN);
+
+		expect(scene.inspections).toHaveLength(drawn);
+		expect(scene.destroyed).toBe(1);
+	});
+
+	it('starts a retry with no inspection, since each attempt is its own session', async () => {
+		const factory = new FakeFactory();
+		const first = start(factory);
+		await factory.resolve();
+		first.session.inspection.start();
+		first.session.inspection.select(EIGER);
+		first.session.dispose();
+
+		const second = start(factory);
+		await factory.resolve(1);
+
+		expect(second.session.inspection.snapshot()).toEqual({ phase: 'inactive' });
+		expect(factory.scenes[1]!.inspections).toEqual([]);
+	});
+});
+
+describe('TopoMapSession tools', () => {
+	const EIGER = { latitude: 46.5775, longitude: 8.0053 };
+	const MATTERHORN = { latitude: 45.9763, longitude: 7.6586 };
+
+	async function ready() {
+		const factory = new FakeFactory();
+		const started = start(factory);
+		await factory.resolve();
+
+		return { ...started, scene: factory.scenes[0]!, events: factory.requests[0]!.events };
+	}
+
+	it('stops the measurement, and takes its overlay away, when an inspection starts', async () => {
+		const { session, scene, events } = await ready();
+		session.measurement.start();
+		events.onPick(EIGER);
+
+		session.inspection.start();
+
+		expect(session.measurement.snapshot()).toEqual({ phase: 'inactive' });
+		expect(session.inspection.snapshot()).toEqual({ phase: 'awaiting' });
+		expect(scene.drawings.at(-1)).toBeUndefined();
+		expect(scene.picking.at(-1)).toBe(true);
+	});
+
+	it('stops the inspection, and takes its marker away, when a measurement starts', async () => {
+		const { session, scene, events } = await ready();
+		session.inspection.start();
+		events.onPick(EIGER);
+
+		session.measurement.start();
+
+		expect(session.inspection.snapshot()).toEqual({ phase: 'inactive' });
+		expect(session.measurement.snapshot()).toEqual({ phase: 'first' });
+		expect(scene.inspections.at(-1)).toBeUndefined();
+		expect(scene.picking.at(-1)).toBe(true);
+	});
+
+	it('hands a pick to the tool that is on and to no other', async () => {
+		const { session, events } = await ready();
+
+		session.measurement.start();
+		events.onPick(EIGER);
+		session.inspection.start();
+		events.onPick(MATTERHORN);
+
+		expect(session.measurement.snapshot()).toEqual({ phase: 'inactive' });
+		expect(session.inspection.snapshot()).toEqual({ phase: 'selected', place: MATTERHORN });
+
+		session.measurement.start();
+		events.onPick(EIGER);
+
+		expect(session.inspection.snapshot()).toEqual({ phase: 'inactive' });
+		expect(session.measurement.snapshot()).toEqual({ phase: 'second', first: EIGER });
+	});
+
+	it('takes no pick when neither tool is on', async () => {
+		const { session, events } = await ready();
+
+		events.onPick(EIGER);
+
+		expect(session.measurement.snapshot()).toEqual({ phase: 'inactive' });
+		expect(session.inspection.snapshot()).toEqual({ phase: 'inactive' });
+	});
+
+	it('leaves no tool on when the one that was on is stopped', async () => {
+		const { session, scene } = await ready();
+		session.measurement.start();
+		session.inspection.start();
+
+		session.inspection.stop();
+
+		expect(session.measurement.snapshot()).toEqual({ phase: 'inactive' });
+		expect(scene.picking.at(-1)).toBe(false);
+		expect(scene.drawings.at(-1)).toBeUndefined();
+		expect(scene.inspections.at(-1)).toBeUndefined();
+	});
+
+	it('keeps picking on through a switch, so the map never drops a pick between tools', async () => {
+		const { session, scene } = await ready();
+		session.measurement.start();
+		const before = scene.picking.length;
+
+		session.inspection.start();
+
+		expect(scene.picking.slice(before)).not.toContain(false);
 	});
 });

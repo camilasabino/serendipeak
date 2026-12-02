@@ -3,7 +3,7 @@ import { useUnitSystem } from '../units/UnitPreferenceContext';
 import type { MeasurementState } from './measurement';
 import { measurementPrompt } from './measurementCopy';
 import { describeMeasuredDistance } from './measurementFormat';
-import styles from './MeasurementPanel.module.css';
+import styles from './ToolPanel.module.css';
 import {
 	TOPO_MEASURE_CENTER_LABEL,
 	TOPO_MEASURE_CLEAR_LABEL,
@@ -96,19 +96,5 @@ export function MeasurementPanel({
 				</button>
 			</div>
 		</div>
-	);
-}
-
-/** The middle of the map, marked while a point is awaited: the place Mark center and Enter take. */
-export function MeasurementCrosshair({ state }: { state: MeasurementState }) {
-	if (state.phase !== 'first' && state.phase !== 'second') {
-		return null;
-	}
-
-	return (
-		<svg className={styles.crosshair} viewBox="0 0 32 32" aria-hidden="true">
-			<path className={styles.casing} d="M16 2v7M16 23v7M2 16h7M23 16h7" />
-			<path className={styles.stroke} d="M16 2v7M16 23v7M2 16h7M23 16h7" />
-		</svg>
 	);
 }

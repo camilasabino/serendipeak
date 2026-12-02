@@ -2,7 +2,7 @@ import type { Coordinates } from '../api/contract';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { ScreenBox } from '../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../units/unitSystem';
-import type { MeasurementDrawing } from './measurement';
+import type { LngLat, MeasurementDrawing } from './measurement';
 
 /** The presented mountain as the map marks it. */
 export interface TopoSummit {
@@ -23,8 +23,9 @@ export interface MapPoint {
 
 /**
  * A topographic map of one summit's surroundings. It owns its renderer and network use; nothing in
- * it reads or moves the 3D stage's camera. The measurement overlay is its own operation beside the
- * summit, never through the marker, so no switch of the summit's touches it. Marks drawn over the map by others place themselves
+ * it reads or moves the 3D stage's camera. The measurement and inspection overlays are each their
+ * own operation beside the summit, never through the marker, so no switch of the summit's touches
+ * them. Marks drawn over the map by others place themselves
  * from `project` and keep clear of `occupied`, read again whenever the scene reports a view change.
  */
 export interface TopoMapScene {
@@ -67,9 +68,14 @@ export interface TopoMapScene {
 	 */
 	showMeasurement(drawing: MeasurementDrawing | undefined): void;
 	/**
+	 * Marks the one place being inspected over the map's own layers, or takes it away. It keeps to
+	 * its geographic position through every move of the map; the map's camera stays where it is.
+	 */
+	showInspection(place: LngLat | undefined): void;
+	/**
 	 * Whether a deliberate tap or click on the bare map, or Enter on the focused map for its centre,
-	 * is reported as a place. Off, every gesture is the map's own. On, none is taken away from the
-	 * map: dragging, pinching and scrolling the page never report a place.
+	 * is reported as a place, whichever tool is taking one. Off, every gesture is the map's own. On,
+	 * none is taken away from the map: dragging, pinching and scrolling the page never report a place.
 	 */
 	setPicking(enabled: boolean): void;
 	/** Where the middle of the map lies now. */
@@ -86,7 +92,7 @@ export interface TopoSceneEvents {
 	onFailure(error: unknown): void;
 	/** The map moved or changed size, or its own marks changed: `project` and `occupied` answer anew. */
 	onViewChange(): void;
-	/** A place the reader chose while picking is on. */
+	/** A place the reader chose while picking is on; the session decides which tool takes it. */
 	onPick(place: Coordinates): void;
 }
 

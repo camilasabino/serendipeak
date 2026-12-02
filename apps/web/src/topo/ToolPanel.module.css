@@ -2,14 +2,16 @@
    surface of the summit's label so it reads over snow and forest alike. It never grows past that
    gap: on a narrow stage its words and buttons wrap instead of reaching under the controls. */
 .panel {
+	--toolbar-reach: 0rem;
+
 	position: absolute;
 	z-index: 2;
 	top: calc(0.6rem + 2.75rem + 0.5rem);
 	left: 50%;
 	box-sizing: border-box;
 	width: max-content;
-	min-width: min(13rem, calc(100cqw - 7.7rem));
-	max-width: calc(100cqw - 7.7rem);
+	min-width: min(13rem, calc(100cqw - 7.7rem - var(--toolbar-reach)));
+	max-width: calc(100cqw - 7.7rem - var(--toolbar-reach));
 	padding: 0.625rem 0.75rem;
 	border: 1px solid var(--sp-chip-rule);
 	border-radius: 6px;
@@ -18,6 +20,17 @@
 	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
 	transform: translateX(-50%);
+}
+
+/* On a phone the toolbar's tool pair reaches one button further into the stage than its column, so
+   the card keeps to the navigation column's side and gives up that width. */
+@media (max-width: 55.99rem) and (min-height: 32.01rem) {
+	.panel {
+		--toolbar-reach: 3.25rem;
+
+		left: calc(0.6rem + 2.75rem + 0.5rem);
+		transform: none;
+	}
 }
 
 /* The help panel opens across the top of a narrow stage; the card steps aside while it is open, as
@@ -98,6 +111,24 @@
 .action:hover:not([aria-disabled='true']) {
 	border-color: var(--sp-state-accent);
 	background: var(--sp-surface-raised);
+}
+
+/* The one action a card leads to; the others stay outlined. */
+.primary {
+	border-color: var(--sp-state-accent);
+	background: var(--sp-state-accent);
+	color: var(--sp-copper-ink);
+	font-weight: 600;
+}
+
+.primary:hover:not([aria-disabled='true']) {
+	border-color: var(--sp-copper-light);
+	background: var(--sp-copper-light);
+}
+
+.primary[aria-disabled='true'] {
+	border-color: var(--sp-chip-rule);
+	background: transparent;
 }
 
 .action[aria-disabled='true'] {

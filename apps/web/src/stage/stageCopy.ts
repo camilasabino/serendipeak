@@ -56,6 +56,7 @@ export type GuideIcon =
 	| 'reset'
 	| 'surroundings'
 	| 'measure'
+	| 'inspect'
 	| 'rotation'
 	| 'markers'
 	| 'orbit'
@@ -92,6 +93,8 @@ export type NavigationHelpContext =
 			surroundings?: boolean;
 			/** Whether the map offers Measure distance. */
 			measure?: boolean;
+			/** Whether the map offers Get coordinates. */
+			inspect?: boolean;
 			fullscreen: boolean;
 	  };
 
@@ -108,7 +111,8 @@ const ZOOM_ROW: GuideRow = { icon: 'zoom', action: '+ and −', description: 'Zo
 function topoGestureRows(
 	tab: 'mouse' | 'touch',
 	openable: boolean,
-	measurable: boolean
+	measurable: boolean,
+	inspectable: boolean
 ): readonly GuideRow[] {
 	if (tab === 'mouse') {
 		return [
@@ -123,6 +127,15 @@ function topoGestureRows(
 							icon: 'measure' as const,
 							action: 'Measure',
 							description: 'With Measure distance on, click two points'
+						}
+					]
+				: []),
+			...(inspectable
+				? [
+						{
+							icon: 'inspect' as const,
+							action: 'Inspect',
+							description: 'With Get coordinates on, click a point'
 						}
 					]
 				: [])
@@ -150,6 +163,16 @@ function topoGestureRows(
 							'With Measure distance on, tap two points. Dragging, pinching or scrolling never places one'
 					}
 				]
+			: []),
+		...(inspectable
+			? [
+					{
+						icon: 'inspect' as const,
+						action: 'Inspect',
+						description:
+							'With Get coordinates on, tap a point. Dragging, pinching or scrolling never selects one'
+					}
+				]
 			: [])
 	];
 }
@@ -161,7 +184,8 @@ function gestureRows(tab: 'mouse' | 'touch', context: NavigationHelpContext): re
 		return topoGestureRows(
 			tab,
 			context.nearby && context.markersHidden !== true,
-			context.measure === true
+			context.measure === true,
+			context.inspect === true
 		);
 	}
 	const openable = context.kind === 'atlas' && context.markersHidden !== true;
@@ -219,6 +243,16 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 							action: 'Measure distance',
 							description:
 								'Straight-line distance between two points. Mark center, or Enter on the map, takes its middle'
+						}
+					]
+				: []),
+			...(context.inspect === true
+				? [
+						{
+							icon: 'inspect' as const,
+							action: 'Get coordinates',
+							description:
+								'Latitude and longitude of a point, in WGS 84. Use map center, or Enter on the map, takes its middle'
 						}
 					]
 				: []),

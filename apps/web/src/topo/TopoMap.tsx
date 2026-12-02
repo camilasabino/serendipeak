@@ -19,10 +19,15 @@ import { Tooltip, TooltipSuppressionProvider } from '../stage/controls/Tooltip';
 import type { NavigationHelpContext } from '../stage/stageCopy';
 import type { StageFullscreen } from '../stage/useStageFullscreen';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
-import { INACTIVE } from './measurement';
+import { INSPECTION_INACTIVE } from './inspection';
+import { inspectionAnnouncement } from './inspectionCopy';
+import { InspectControl } from './InspectControl';
+import { InspectionPanel } from './InspectionPanel';
+import { MapCenterCrosshair } from './MapCenterCrosshair';
+import { INACTIVE, isPicking } from './measurement';
 import { measurementAnnouncement } from './measurementCopy';
 import { MeasureControl } from './MeasureControl';
-import { MeasurementCrosshair, MeasurementPanel } from './MeasurementPanel';
+import { MeasurementPanel } from './MeasurementPanel';
 import type { CreateTopoMapScene, TopoSummit } from './TopoMapScene';
 import { TopoFailure } from './TopoFailure';
 import styles from './TopoMap.module.css';
@@ -34,6 +39,7 @@ import {
 	TOPO_LOADING_MESSAGE,
 	TOPO_RESET_LABEL,
 	TOPO_SURROUNDINGS_LABEL,
+	TOPO_TOOLS_GROUP_LABEL,
 	TOPO_ZOOM_GROUP_LABEL,
 	TOPO_ZOOM_IN_LABEL,
 	TOPO_ZOOM_OUT_LABEL,
@@ -81,6 +87,7 @@ export function TopoMap({
 	const [helpOpen, setHelpOpen] = useState(false);
 	const [oneFinger, setOneFinger] = useState(false);
 	const measureButtonRef = useRef<HTMLButtonElement>(null);
+	const inspectButtonRef = useRef<HTMLButtonElement>(null);
 	const markCenterRef = useRef<HTMLButtonElement>(null);
 	const focusMarkCenter = useRef(false);
 	// Only where a finger would scroll the page is there anything to choose; fullscreen, and a layout
@@ -128,6 +135,20 @@ export function TopoMap({
 		() => INACTIVE
 	);
 	const measuring = measurement.phase !== 'inactive';
+	// Likewise the inspection, which the session never lets run with the measurement.
+	const subscribeInspection = useCallback(
+		(listener: () => void) =>
+			status === 'ready'
+				? (sessionRef.current?.inspection.subscribe(listener) ?? (() => undefined))
+				: () => undefined,
+		[status]
+	);
+	const inspection = useSyncExternalStore(
+		subscribeInspection,
+		() => sessionRef.current?.inspection.snapshot() ?? INSPECTION_INACTIVE,
+		() => INSPECTION_INACTIVE
+	);
+	const inspecting = inspection.phase !== 'inactive';
 	const helpContext = useMemo<NavigationHelpContext>(
 		() => ({
 			kind: 'topo',
@@ -135,6 +156,7 @@ export function TopoMap({
 			nearby: offersNearby,
 			surroundings: offersSurroundings,
 			measure: true,
+			inspect: true,
 			fullscreen: fullscreen.supported
 		}),
 		[markersShown, offersNearby, offersSurroundings, fullscreen.supported]
@@ -202,21 +224,23 @@ export function TopoMap({
 	}, [nearby, attempt]);
 
 	// The card is an obstacle the neighbours' marks keep clear of, and it appears, changes size and goes
-	// with the measurement. A layout effect, so they are placed again before the card is painted.
+	// with the measurement or the inspection. A layout effect, so they are placed again before the card
+	// is painted.
 	useLayoutEffect(() => {
 		if (status === 'ready') {
 			sessionRef.current?.overlayChanged();
 		}
-	}, [status, measurement.phase, unitSystem]);
+	}, [status, measurement.phase, inspection.phase, unitSystem]);
 
-	// Starting a measurement moves focus into its card, where Mark center is: a keyboard reader pans
-	// with the arrow keys, then takes the middle of the map from there.
+	// Starting a tool moves focus into its card, where Mark center is: a keyboard reader pans with the
+	// arrow keys, then takes the middle of the map from there. Only one card is ever on, so one button
+	// ref serves both.
 	useEffect(() => {
-		if (measuring && focusMarkCenter.current) {
+		if ((measuring || inspecting) && focusMarkCenter.current) {
 			focusMarkCenter.current = false;
 			markCenterRef.current?.focus();
 		}
-	}, [measuring]);
+	}, [measuring, inspecting]);
 
 	const toggleMeasuring = () => {
 		const tool = sessionRef.current?.measurement;
@@ -231,6 +255,19 @@ export function TopoMap({
 		sessionRef.current?.measurement.stop();
 		measureButtonRef.current?.focus();
 	};
+	const toggleInspecting = () => {
+		const tool = sessionRef.current?.inspection;
+		if (inspecting) {
+			tool?.stop();
+			return;
+		}
+		focusMarkCenter.current = true;
+		tool?.start();
+	};
+	const doneInspecting = () => {
+		sessionRef.current?.inspection.stop();
+		inspectButtonRef.current?.focus();
+	};
 
 	const retry = () => {
 		setStatus('loading');
@@ -244,7 +281,7 @@ export function TopoMap({
 			{ready && (
 				<>
 					{markersShown && offersNearby && <TopoNearbyMarkers mountains={nearby} view={view} />}
-					<MeasurementCrosshair state={measurement} />
+					<MapCenterCrosshair shown={isPicking(measurement) || inspecting} />
 					<TooltipSuppressionProvider value={helpOpen}>
 						<div className={controlStyles.navigation}>
 							<div
@@ -270,7 +307,7 @@ export function TopoMap({
 							</div>
 							<NavigationHelp context={helpContext} onOpenChange={setHelpOpen} />
 						</div>
-						<div className={controlStyles.toolbar} data-stage-obstacle="">
+						<div className={`${controlStyles.toolbar} ${styles.toolbar}`} data-stage-obstacle="">
 							<MapButton
 								label={TOPO_RESET_LABEL}
 								side="start"
@@ -294,11 +331,18 @@ export function TopoMap({
 								shown={markerToggle.shown}
 								onToggle={markerToggle.onToggle}
 							/>
-							<MeasureControl
-								active={measuring}
-								onToggle={toggleMeasuring}
-								buttonRef={measureButtonRef}
-							/>
+							<div role="group" aria-label={TOPO_TOOLS_GROUP_LABEL} className={styles.tools}>
+								<MeasureControl
+									active={measuring}
+									onToggle={toggleMeasuring}
+									buttonRef={measureButtonRef}
+								/>
+								<InspectControl
+									active={inspecting}
+									onToggle={toggleInspecting}
+									buttonRef={inspectButtonRef}
+								/>
+							</div>
 							{offersOneFinger && (
 								<OneFingerControl
 									active={oneFinger}
@@ -316,10 +360,16 @@ export function TopoMap({
 							onClear={() => sessionRef.current?.measurement.clear()}
 							onDone={doneMeasuring}
 						/>
+						<InspectionPanel
+							state={inspection}
+							markCenterRef={markCenterRef}
+							onMarkCenter={() => sessionRef.current?.pickMapCenter()}
+							onDone={doneInspecting}
+						/>
 					</TooltipSuppressionProvider>
 					{/* Kept mounted while the map is: a live region inserted already filled is not reliably read. */}
 					<div role="status" className={buttonStyles.spoken}>
-						{measurementAnnouncement(measurement, unitSystem)}
+						{measurementAnnouncement(measurement, unitSystem) || inspectionAnnouncement(inspection)}
 					</div>
 				</>
 			)}
