@@ -155,7 +155,7 @@ describe('navigation guide icons match the toolbar', () => {
 		for (const icon of icons) {
 			expect(guideGlyph(icon)).not.toContain(pointer);
 		}
-		expect(guideGlyph('inspect')).toContain('M4.5 13h15M11 19.5v-15');
+		expect(guideGlyph('inspect')).toContain('M12 11v5.5M12 7.8v.01');
 	});
 
 	it('draws Reset, Zoom and View surroundings from the toolbar definitions', () => {

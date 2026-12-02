@@ -42,6 +42,7 @@
 
 .prompt,
 .caption,
+.heading,
 .figure {
 	margin: 0;
 }
@@ -60,6 +61,15 @@
 	color: var(--sp-text-muted);
 	font-size: 0.75rem;
 	letter-spacing: 0.04em;
+	line-height: 1.3;
+}
+
+/* The tool's name, the one line of the card that is not data: it stands above the labels. */
+.heading {
+	color: var(--sp-text);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	letter-spacing: 0.02em;
 	line-height: 1.3;
 }
 
@@ -120,6 +130,7 @@
 
 .wide {
 	grid-column: 1 / -1;
+	white-space: nowrap;
 }
 
 /* A cell kept empty: it holds the width and place of the button that was there, and takes no pointer. */
@@ -177,6 +188,14 @@
 .action:hover:not([aria-disabled='true']) {
 	border-color: var(--sp-state-accent);
 	background: var(--sp-surface-raised);
+}
+
+/* An action that is there when wanted and never the next step: an alternate way to give a place,
+   or a step back. Same size and cell as the others, only a fainter edge and text; disabled is
+   still dimmer, so the two stay apart. */
+.quiet {
+	border-color: color-mix(in srgb, var(--sp-snow) 8%, transparent);
+	color: var(--sp-text-muted);
 }
 
 /* The one action a card leads to; the others stay outlined. */

@@ -30,7 +30,10 @@ export const MEASURE_GLYPH: ReactNode = (
 );
 
 export const INSPECT_GLYPH: ReactNode = (
-	<path d="M4.5 13h15M11 19.5v-15M8.4 7.3L11 4.5l2.6 2.8M16.7 10.4L19.5 13l-2.8 2.6" />
+	<>
+		<circle cx="12" cy="12" r="9" />
+		<path d="M12 11v5.5M12 7.8v.01" />
+	</>
 );
 
 /** Copy: a sheet and the one behind it. Drawn by the card's copy button; the guide has no row for it. */

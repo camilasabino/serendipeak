@@ -32,7 +32,7 @@ import { COPY_GLYPH } from '../stage/controls/controlGlyphs';
 import { Tooltip } from '../stage/controls/Tooltip';
 import toolStyles from './ToolPanel.module.css';
 
-/** How long "Copied" stays beside the datum before the card goes back to its resting words. */
+/** How long the copy notice stays over the label before the card goes back to its resting words. */
 const NOTICE_MS = 2000;
 
 interface InspectionPanelProps {
@@ -112,14 +112,29 @@ export function InspectionPanel({
 			data-inspection-panel=""
 			onKeyDown={onKeyDown}
 		>
-			<p id={headingId} className={`${toolStyles.caption} ${styles.heading}`}>
+			<p id={headingId} className={toolStyles.heading}>
 				{TOPO_INSPECT_HEADING}
 			</p>
 			{formatted ? (
 				<>
 					<div className={styles.section}>
 						<div className={styles.sectionHead}>
-							<p className={styles.sectionLabel}>{TOPO_INSPECT_COORDINATES_LABEL}</p>
+							{/* The copy notice is written over the label in the same cell, so the card keeps its height. */}
+							<p className={styles.sectionLabel}>
+								<span data-hidden={shownNotice !== '' ? '' : undefined}>
+									{TOPO_INSPECT_COORDINATES_LABEL}
+									<span className={styles.datum}>
+										<span aria-hidden="true" className={styles.dot}>
+											{' '}
+											·{' '}
+										</span>
+										{TOPO_INSPECT_DATUM_LABEL}
+									</span>
+								</span>
+								<span role="status" className={styles.notice}>
+									{shownNotice}
+								</span>
+							</p>
 							<Tooltip text={TOPO_INSPECT_COPY_NAME} side="start">
 								<button
 									type="button"
@@ -143,15 +158,6 @@ export function InspectionPanel({
 								<dd>{formatted.longitudeLabel}</dd>
 							</div>
 						</dl>
-						{/* The copy notice takes the datum's place in the line while it shows, so the card keeps its height. */}
-						<p className={styles.datum}>
-							<span data-hidden={shownNotice !== '' ? '' : undefined}>
-								{TOPO_INSPECT_DATUM_LABEL}
-							</span>
-							<span role="status" className={styles.notice}>
-								{shownNotice}
-							</span>
-						</p>
 					</div>
 					{shownElevation ? (
 						<div className={styles.terrain}>
@@ -175,7 +181,7 @@ export function InspectionPanel({
 				<button
 					ref={markCenterRef}
 					type="button"
-					className={toolStyles.action}
+					className={`${toolStyles.action} ${toolStyles.quiet}`}
 					aria-describedby={formatted ? undefined : promptId}
 					onClick={onMarkCenter}
 				>

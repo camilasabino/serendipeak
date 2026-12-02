@@ -89,7 +89,7 @@ export function MeasurementPanel({
 			data-measurement-panel=""
 			onKeyDown={onKeyDown}
 		>
-			<p className={styles.caption}>{TOPO_MEASURE_LABEL}</p>
+			<p className={styles.heading}>{TOPO_MEASURE_LABEL}</p>
 			{distance ? (
 				<div id={promptId}>
 					<p className={styles.caption}>{TOPO_MEASURE_RESULT_LABEL}</p>
@@ -126,7 +126,7 @@ export function MeasurementPanel({
 						<button
 							ref={markCenterRef}
 							type="button"
-							className={`${styles.action} ${styles.wide}`}
+							className={`${styles.action} ${styles.quiet} ${styles.wide}`}
 							aria-describedby={promptId}
 							onClick={onMarkCenter}
 						>
@@ -134,7 +134,7 @@ export function MeasurementPanel({
 						</button>
 						<button
 							type="button"
-							className={styles.action}
+							className={`${styles.action} ${styles.quiet}`}
 							aria-label={TOPO_MEASURE_UNDO_NAME}
 							aria-disabled={path === undefined}
 							onClick={path === undefined ? undefined : onUndo}
@@ -152,7 +152,7 @@ export function MeasurementPanel({
 						</button>
 						<button
 							type="button"
-							className={styles.action}
+							className={`${styles.action} ${styles.quiet}`}
 							aria-disabled={state.phase === 'first'}
 							onClick={state.phase === 'first' ? undefined : onClear}
 						>
