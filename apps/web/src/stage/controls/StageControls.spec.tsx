@@ -850,7 +850,7 @@ describe('navigation guide on the topographic map', () => {
 			/tap two points.*never places one/
 		);
 		expect(row(guide.controls.rows, 'Measure distance').description).toMatch(
-			/Straight-line distance.*Mark center, or Enter on the map/
+			/Straight-line distance.*Use map center, or Enter on the map/
 		);
 		expect(descriptions({ ...TOPO, measure: true }).join('\n')).not.toMatch(
 			/\b(walk|route|trail length|elevation gain)\b/i

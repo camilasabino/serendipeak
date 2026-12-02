@@ -56,7 +56,7 @@ const region = (page: Page) => page.getByRole('region', { name: /^Topographic ma
 const ready = (page: Page) => region(page).getByRole('button', { name: 'Zoom in on the map' });
 const measure = (page: Page) => region(page).getByRole('button', { name: 'Measure distance' });
 const card = (page: Page) => region(page).getByRole('group', { name: 'Distance measurement' });
-const markCenter = (page: Page) => card(page).getByRole('button', { name: 'Mark center' });
+const markCenter = (page: Page) => card(page).getByRole('button', { name: 'Use map center' });
 const clear = (page: Page) => card(page).getByRole('button', { name: 'Clear' });
 const done = (page: Page) => card(page).getByRole('button', { name: 'Done' });
 const mapCanvas = (page: Page) => region(page).locator('canvas.maplibregl-canvas');
@@ -554,13 +554,13 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 		await lineShownAt(page, { x: middle.x, y: middle.y + 80 }, false);
 	});
 
-	test('picks by keyboard: Mark center, or Enter on the map, while the arrow keys pan', async ({
+	test('picks by keyboard: Use map center, or Enter on the map, while the arrow keys pan', async ({
 		page,
 		probe
 	}) => {
 		await open(page, probe, MONT_BLANC);
 
-		await test.step('the control opens the card and puts focus on Mark center', async () => {
+		await test.step('the control opens the card and puts focus on Use map center', async () => {
 			await measure(page).focus();
 			await page.keyboard.press('Enter');
 
@@ -568,7 +568,7 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 			await expect(markCenter(page)).toHaveAccessibleDescription('Select the first point');
 		});
 
-		await test.step('Mark center takes the first point', async () => {
+		await test.step('Use map center takes the first point', async () => {
 			await page.keyboard.press('Enter');
 
 			await expect(card(page)).toContainText('Select the second point');
@@ -588,7 +588,7 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 			expect(await kilometers(page)).toBeGreaterThan(0);
 		});
 
-		await test.step('Mark center has nothing to do now, and stays reachable', async () => {
+		await test.step('Use map center has nothing to do now, and stays reachable', async () => {
 			await expect(markCenter(page)).toHaveAttribute('aria-disabled', 'true');
 			await markCenter(page).focus();
 			await page.keyboard.press('Enter');

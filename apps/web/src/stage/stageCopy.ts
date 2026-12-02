@@ -242,7 +242,7 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 							icon: 'measure' as const,
 							action: 'Measure distance',
 							description:
-								'Straight-line distance between two points. Mark center, or Enter on the map, takes its middle'
+								'Straight-line distance between two points. Use map center, or Enter on the map, takes its middle'
 						}
 					]
 				: []),

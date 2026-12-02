@@ -35,20 +35,21 @@ describe('MeasurementPanel', () => {
 	});
 
 	it.each([
-		[first, 'Select the first point'],
-		[second, 'Select the second point']
+		[first, 'Select the first point on the map.'],
+		[second, 'Select the second point on the map.']
 	])('asks for the next point while one is awaited', (state, prompt) => {
 		const html = render(state);
 
 		expect(html).toContain(prompt);
 		expect(html).not.toContain('Straight-line distance');
+		expect(html).toContain('Measure distance');
 		expect(html).toMatch(/role="group"[^>]*aria-label="Distance measurement"/);
 		expect(html).toContain('data-stage-obstacle=""');
 	});
 
 	it('keeps the same three buttons in every state, so nothing rearranges', () => {
 		for (const state of [first, second, complete]) {
-			expect(textsOf(render(state), 'button')).toEqual(['Mark center', 'Clear', 'Done']);
+			expect(textsOf(render(state), 'button')).toEqual(['Use map center', 'Clear', 'Done']);
 		}
 	});
 
@@ -60,7 +61,7 @@ describe('MeasurementPanel', () => {
 
 		expect(disabledNames(first)).toEqual(['Clear']);
 		expect(disabledNames(second)).toEqual([]);
-		expect(disabledNames(complete)).toEqual(['Mark center']);
+		expect(disabledNames(complete)).toEqual(['Use map center']);
 		expect(render(first)).not.toMatch(/<button[^>]*\sdisabled/);
 	});
 
@@ -74,9 +75,9 @@ describe('MeasurementPanel', () => {
 		expect(metric).not.toMatch(/walk|route|elevation/i);
 	});
 
-	it('describes the Mark center button by what the card asks for', () => {
+	it('describes the Use map center button by what the card asks for', () => {
 		const html = render(first);
-		const id = /<p id="([^"]+)"/.exec(html)![1];
+		const id = /<p id="([^"]+)" class="[^"]*prompt/.exec(html)![1];
 
 		expect(html).toContain(`aria-describedby="${id}"`);
 	});
@@ -87,8 +88,8 @@ describe('measurement announcements', () => {
 		expect(measurementPrompt(INACTIVE)).toBeUndefined();
 		expect(measurementPrompt(complete)).toBeUndefined();
 		expect(measurementAnnouncement(INACTIVE, 'metric')).toBe('');
-		expect(measurementAnnouncement(first, 'metric')).toBe('Select the first point');
-		expect(measurementAnnouncement(second, 'metric')).toBe('Select the second point');
+		expect(measurementAnnouncement(first, 'metric')).toBe('Select the first point on the map.');
+		expect(measurementAnnouncement(second, 'metric')).toBe('Select the second point on the map.');
 		expect(measurementAnnouncement(complete, 'metric')).toBe(
 			'Straight-line distance: 72.0 kilometers'
 		);

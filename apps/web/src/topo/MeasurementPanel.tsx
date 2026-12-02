@@ -9,6 +9,7 @@ import {
 	TOPO_MEASURE_CLEAR_LABEL,
 	TOPO_MEASURE_DONE_LABEL,
 	TOPO_MEASURE_GROUP_LABEL,
+	TOPO_MEASURE_LABEL,
 	TOPO_MEASURE_RESULT_LABEL
 } from './topoCopy';
 
@@ -34,6 +35,7 @@ export function MeasurementPanel({
 	markCenterRef
 }: MeasurementPanelProps) {
 	const system = useUnitSystem();
+	const headingId = useId();
 	const promptId = useId();
 	if (state.phase === 'inactive') {
 		return null;
@@ -59,6 +61,9 @@ export function MeasurementPanel({
 			data-measurement-panel=""
 			onKeyDown={onKeyDown}
 		>
+			<p id={headingId} className={styles.caption}>
+				{TOPO_MEASURE_LABEL}
+			</p>
 			{distance ? (
 				<div id={promptId}>
 					<p className={styles.caption}>{TOPO_MEASURE_RESULT_LABEL}</p>
