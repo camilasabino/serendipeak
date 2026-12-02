@@ -49,7 +49,7 @@ export function mountainDescription(mountain: Mountain): string {
 			? formatCountries(mountain.countries.map((country) => country.name))
 			: mountain.continent.name;
 
-	return `${mountain.name} rises ${formatElevation(mountain.elevationMeters)} in ${place}. Explore it in 3D on ${SITE_NAME}.`;
+	return `${mountain.name} rises ${formatElevation(mountain.elevationMeters)} in ${place}. Discover it on ${SITE_NAME}.`;
 }
 
 function truncate(text: string): string {

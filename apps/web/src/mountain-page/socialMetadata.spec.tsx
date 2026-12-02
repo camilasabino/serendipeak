@@ -109,7 +109,7 @@ describe('mountain description', () => {
 		const description = mountainDescription({ ...complete, summary: undefined });
 
 		expect(description).toBe(
-			`${complete.name} rises 6,961 m in ${complete.region?.name}. Explore it in 3D on SerendiPeak.`
+			`${complete.name} rises 6,961 m in ${complete.region?.name}. Discover it on SerendiPeak.`
 		);
 	});
 

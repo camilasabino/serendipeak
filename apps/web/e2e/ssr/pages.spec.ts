@@ -36,7 +36,7 @@ test.describe('daily page', () => {
 
 		expect(response.status()).toBe(200);
 		expect(response.headers()['cache-control']).toBe('no-store');
-		expect(titleOf(html)).toBe('SerendiPeak — Explore Mountains in 3D');
+		expect(titleOf(html)).toBe('SerendiPeak — Discover & Explore Mountains');
 		expect(headingsOf(html)).toEqual([daily.mountain.name]);
 		expect(html).toMatch(/<meta property="og:title" content="SerendiPeak"/);
 

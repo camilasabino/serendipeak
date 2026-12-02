@@ -16,7 +16,7 @@ describe('pageTitle', () => {
 	});
 
 	it("titles the daily page with today's discovery", () => {
-		expect(pageTitle({ kind: 'daily', daily })).toBe('SerendiPeak — Explore Mountains in 3D');
+		expect(pageTitle({ kind: 'daily', daily })).toBe('SerendiPeak — Discover & Explore Mountains');
 	});
 
 	it.each<[FailureReason, string]>([

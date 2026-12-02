@@ -66,7 +66,7 @@ describe('MountainPageView head', () => {
 			<MountainPageView model={{ kind: 'daily', daily }} siteOrigin={ORIGIN} />
 		);
 
-		expect(html).toContain('<title>SerendiPeak — Explore Mountains in 3D</title>');
+		expect(html).toContain('<title>SerendiPeak — Discover &amp; Explore Mountains</title>');
 		expect(html).toContain('<meta property="og:title" content="SerendiPeak"/>');
 		expect(html).toContain(`"@type":"WebSite","name":"SerendiPeak","url":"${ORIGIN}/"`);
 		expect(html.match(/application\/ld\+json/g)).toHaveLength(1);

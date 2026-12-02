@@ -8,7 +8,7 @@ export const DISCOVERIES_EYEBROW = 'Mountain of the day';
 export const DISCOVERIES_LEDE = 'Revisit the mountains featured on SerendiPeak, one day at a time.';
 export const DISCOVERIES_TITLE = documentTitle(DISCOVERIES_HEADING);
 export const DISCOVERIES_DESCRIPTION =
-	'Every mountain featured as the SerendiPeak mountain of the day, newest first: revisit past discoveries and explore each one in 3D.';
+	'Every mountain featured as the SerendiPeak mountain of the day, newest first: revisit past discoveries, one day at a time.';
 
 export const UNLISTED_ENTRY = 'No longer listed';
 export const UNLISTED_DETAIL = 'This mountain is no longer part of the collection.';
