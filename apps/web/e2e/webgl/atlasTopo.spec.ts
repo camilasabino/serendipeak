@@ -343,6 +343,9 @@ test.describe('atlas topographic map', () => {
 		await expect(preview(page)).toBeVisible();
 		await expect(preview(page)).toContainText('Fitz Roy');
 		await expect(markOf(page, 'fitz-roy')).toHaveAttribute('data-emphasized', '');
+		const dot = (state: string) => markOf(page, 'fitz-roy').locator(`[data-dot-state="${state}"]`);
+		await expect(dot('emphasized')).toBeVisible();
+		await expect(dot('rest')).toBeHidden();
 		await expectUnmoved(page, 'fitz-roy', before);
 		await page.mouse.move(1, 1);
 		await expect(preview(page)).toBeHidden();

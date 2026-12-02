@@ -1,4 +1,4 @@
-import { ATLAS_MARKER_STYLE } from './atlasMarkers';
+import { atlasDotLayers } from './atlasMarkers';
 import {
 	SUMMIT_MARKER_STYLE,
 	layoutPresentedPill,
@@ -221,27 +221,17 @@ export class SummitSprites implements SummitSpriteSource, AtlasSpriteSource {
 	}
 
 	private drawDot(state: AtlasDotState, ratio: number): SummitSprite {
-		const dot = ATLAS_MARKER_STYLE.dot;
-		const emphasized = state === 'emphasized';
-		const radius = emphasized ? dot.radius * dot.emphasizedScale : dot.radius;
-		const halo = radius + dot.ringWidth + dot.haloWidth;
-		const reach = emphasized ? halo + dot.glowWidth : halo;
-		const size = Math.ceil(reach * 2 + 2);
+		const layers = atlasDotLayers(state);
+		// The outermost disc comes first.
+		const size = Math.ceil(layers[0]!.radius * 2 + 2);
 		const { canvas, context } = this.surface(size, size, ratio);
 		const center = size / 2;
-		const circle = (circleRadius: number, fill: string) => {
+		for (const { radius, color, alpha } of layers) {
 			context.beginPath();
-			context.arc(center, center, circleRadius, 0, Math.PI * 2);
-			context.fillStyle = fill;
+			context.arc(center, center, radius, 0, Math.PI * 2);
+			context.fillStyle = alpha === 1 ? color : withAlpha(color, alpha);
 			context.fill();
-		};
-
-		if (emphasized) {
-			circle(reach, withAlpha(colors.snow, dot.glowAlpha));
 		}
-		circle(halo, withAlpha(colors.basalt, 0.85));
-		circle(radius + dot.ringWidth, colors.snow);
-		circle(radius, dot.fill);
 
 		return { image: canvas.toDataURL('image/png'), width: size, height: size, bottomInset: 0 };
 	}

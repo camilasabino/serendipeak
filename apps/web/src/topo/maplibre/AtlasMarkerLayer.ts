@@ -4,6 +4,7 @@ import { formatElevation } from '../../formatElevation';
 import { clamp, contains, overlaps } from '../../nearby/screenBoxes';
 import {
 	ATLAS_MARKER_STYLE,
+	atlasDotLayers,
 	placePreview,
 	type AtlasMarker,
 	type ScreenBox,
@@ -54,6 +55,33 @@ function element(className: string, text?: string): HTMLElement {
 	}
 
 	return created;
+}
+
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+
+// Vector discs keep the fractional widths that CSS borders would round to whole device pixels.
+function drawDot(): SVGSVGElement {
+	const states = ['rest', 'emphasized'] as const;
+	const extent = Math.max(...states.flatMap(atlasDotLayers).map(({ radius }) => radius));
+	const dot = document.createElementNS(SVG_NAMESPACE, 'svg');
+	dot.setAttribute('class', styles.dot!);
+	dot.setAttribute('width', String(extent * 2));
+	dot.setAttribute('height', String(extent * 2));
+	dot.setAttribute('viewBox', `${-extent} ${-extent} ${extent * 2} ${extent * 2}`);
+	for (const state of states) {
+		const group = document.createElementNS(SVG_NAMESPACE, 'g');
+		group.setAttribute('data-dot-state', state);
+		for (const { radius, color, alpha } of atlasDotLayers(state)) {
+			const disc = document.createElementNS(SVG_NAMESPACE, 'circle');
+			disc.setAttribute('r', String(radius));
+			disc.setAttribute('fill', color);
+			disc.setAttribute('fill-opacity', String(alpha));
+			group.append(disc);
+		}
+		dot.append(group);
+	}
+
+	return dot;
 }
 
 // Built with textContent only: a mountain's name never reaches the DOM as markup.
@@ -238,9 +266,7 @@ export class AtlasMarkerLayer {
 			label = element(styles.label!);
 			label.setAttribute('data-atlas-label', '');
 			fillPill(label, cluster.members[0]!, this.unitSystem);
-			const dot = element(styles.dot!);
-			dot.style.backgroundColor = ATLAS_MARKER_STYLE.dot.fill;
-			root.append(dot, label);
+			root.append(drawDot(), label);
 		} else {
 			const count = element(styles.cluster!, String(cluster.members.length));
 			count.setAttribute('data-atlas-cluster', '');

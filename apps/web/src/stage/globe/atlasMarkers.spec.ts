@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	ATLAS_MARKER_STYLE,
+	atlasDotLayers,
 	diffMarkers,
 	isMarkerVisible,
 	labelOpacityStep,
@@ -9,6 +10,7 @@ import {
 	sameAtlasMarkers,
 	type AtlasMarker
 } from './atlasMarkers';
+import { SUMMIT_MARKER_STYLE } from './marker';
 import { MARKER_HIT } from './markerHits';
 
 const VIEWPORT = { width: 800, height: 600 };
@@ -16,6 +18,30 @@ const VIEWPORT = { width: 800, height: 600 };
 function marker(slug: string, overrides: Partial<AtlasMarker> = {}): AtlasMarker {
 	return { slug, name: slug, latitude: 45, longitude: 7, elevationMeters: 4000, ...overrides };
 }
+
+describe('atlasDotLayers', () => {
+	const { snow, basalt } = SUMMIT_MARKER_STYLE.colors;
+	const { fill } = ATLAS_MARKER_STYLE.dot;
+	const colors = (layers: ReturnType<typeof atlasDotLayers>) => layers.map(({ color }) => color);
+	const widths = (layers: ReturnType<typeof atlasDotLayers>) =>
+		layers.map(({ radius }) => Number((radius * 2).toFixed(2)));
+
+	it('stacks a dark separation, a pale ring and the red disc, 11.2 px across at rest', () => {
+		const rest = atlasDotLayers('rest');
+
+		expect(colors(rest)).toEqual([basalt, snow, fill]);
+		expect(widths(rest)).toEqual([ATLAS_MARKER_STYLE.pointPixelSize, 9.2, 6.4]);
+		expect(rest.map(({ alpha }) => alpha)).toEqual([0.85, 1, 1]);
+	});
+
+	it('grows the disc under emphasis and lays a faint pale glow beneath it', () => {
+		const emphasized = atlasDotLayers('emphasized');
+
+		expect(colors(emphasized)).toEqual([snow, basalt, snow, fill]);
+		expect(widths(emphasized)).toEqual([18, 12.8, 10.8, 8]);
+		expect(emphasized[0]!.alpha).toBe(0.3);
+	});
+});
 
 describe('isMarkerVisible', () => {
 	const sighted = { inFront: true, aboveHorizon: true, window: { x: 400, y: 300 } };

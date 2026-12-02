@@ -1,4 +1,4 @@
-import { SUMMIT_MARKER_STYLE } from './marker';
+import { SUMMIT_MARKER_STYLE, type AtlasDotState } from './marker';
 import type { StageSize } from './stageFrame';
 
 /** A mountain as the atlas draws it: where its summit stands and the name its label shows. */
@@ -39,10 +39,9 @@ export interface ScreenBox {
  */
 export const ATLAS_MARKER_STYLE = {
 	/**
-	 * The dot, in CSS pixels, drawn once as a sprite in each state: a red disc,
-	 * snow ring and basalt halo at the reference's atlas size (11.2 px across, as the point it
-	 * replaced). Emphasis grows the disc and lays a snow glow under it; the glow is the only part of
-	 * the dot that is not a press target, so a neighbour is no harder to hit.
+	 * The dot of both atlas surfaces, in CSS pixels: a red disc, snow ring and basalt halo, 11.2 px
+	 * across at rest. Emphasis grows the disc and lays a snow glow under it; the glow is the only part
+	 * of the dot that is not a press target, so a neighbour is no harder to hit.
 	 */
 	dot: {
 		// A dedicated map colour, not the brand copper: copper sits too close to desert and rock imagery
@@ -51,6 +50,7 @@ export const ATLAS_MARKER_STYLE = {
 		radius: 3.2,
 		ringWidth: 1.4,
 		haloWidth: 1,
+		haloAlpha: 0.85,
 		emphasizedScale: 1.25,
 		glowWidth: 2.6,
 		glowAlpha: 0.3
@@ -100,6 +100,30 @@ export const ATLAS_MARKER_STYLE = {
 		edgeMarginPixels: 8
 	}
 } as const;
+
+export interface AtlasDotLayer {
+	radius: number;
+	color: string;
+	alpha: number;
+}
+
+/** The dot as concentric discs, painted in order: each covers the middle of the one before. */
+export function atlasDotLayers(state: AtlasDotState): AtlasDotLayer[] {
+	const { dot } = ATLAS_MARKER_STYLE;
+	const { snow, basalt } = SUMMIT_MARKER_STYLE.colors;
+	const emphasized = state === 'emphasized';
+	const radius = emphasized ? dot.radius * dot.emphasizedScale : dot.radius;
+	const halo = radius + dot.ringWidth + dot.haloWidth;
+	const layers = [
+		{ radius: halo, color: basalt, alpha: dot.haloAlpha },
+		{ radius: radius + dot.ringWidth, color: snow, alpha: 1 },
+		{ radius, color: dot.fill, alpha: 1 }
+	];
+
+	return emphasized
+		? [{ radius: halo + dot.glowWidth, color: snow, alpha: dot.glowAlpha }, ...layers]
+		: layers;
+}
 
 export interface MarkerPresentation {
 	pointPixels: number;

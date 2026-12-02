@@ -1,5 +1,6 @@
-/* The globe's atlas dot, drawn flat: the red disc, snow ring and basalt halo, which no symbol of the
-   base map wears. The red is the globe's own, set on the element from its one definition. Marks let every pointer through, so the map hears each press and every drag pans it. */
+/* The globe's atlas dot, drawn as vectors from its one definition: the red disc, snow ring and
+   basalt halo, which no symbol of the base map wears. Marks let every pointer through, so the map
+   hears each press and every drag pans it. */
 .mark {
 	width: 0;
 	height: 0;
@@ -9,19 +10,24 @@
 .dot,
 .cluster {
 	position: absolute;
-	box-sizing: border-box;
-	border-radius: 50%;
 	transform: translate(-50%, -50%);
 }
 
 .dot {
-	width: 0.75rem;
-	height: 0.75rem;
-	border: 1.5px solid var(--sp-snow);
-	box-shadow: 0 0 0 1px var(--sp-basalt);
+	display: block;
+}
+
+.dot [data-dot-state='emphasized'],
+.mark[data-emphasized] .dot [data-dot-state='rest'] {
+	display: none;
+}
+
+.mark[data-emphasized] .dot [data-dot-state='emphasized'] {
+	display: inline;
 }
 
 .cluster {
+	box-sizing: border-box;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -44,14 +50,6 @@
 
 .mark[data-emphasized] {
 	z-index: 1;
-}
-
-.mark[data-emphasized] .dot {
-	width: 0.9375rem;
-	height: 0.9375rem;
-	box-shadow:
-		0 0 0 1px var(--sp-basalt),
-		0 0 0 4px color-mix(in srgb, var(--sp-snow) 45%, transparent);
 }
 
 .mark[data-emphasized] .cluster {
