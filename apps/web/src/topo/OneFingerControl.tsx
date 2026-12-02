@@ -1,3 +1,4 @@
+import { oneFingerGlyph } from '../stage/controls/controlGlyphs';
 import buttonStyles from '../stage/controls/StageButton.module.css';
 import { Tooltip } from '../stage/controls/Tooltip';
 import { TOPO_ONE_FINGER_OFF_LABEL, TOPO_ONE_FINGER_ON_LABEL } from './topoCopy';
@@ -17,14 +18,7 @@ export function OneFingerControl({ active, onToggle }: OneFingerControlProps) {
 		<Tooltip text={label} side="start">
 			<button type="button" className={buttonStyles.button} onClick={onToggle}>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
-					{active ? (
-						<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4" />
-					) : (
-						<>
-							<circle cx="6" cy="12" r="2.5" />
-							<path d="M10.5 12H20M17 9l3 3-3 3" />
-						</>
-					)}
+					{oneFingerGlyph(active)}
 				</svg>
 				<span className={buttonStyles.spoken}>{label}</span>
 			</button>

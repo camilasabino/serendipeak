@@ -9,6 +9,12 @@ import {
 	type ReactNode
 } from 'react';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
+import {
+	RESET_GLYPH,
+	SURROUNDINGS_GLYPH,
+	ZOOM_IN_GLYPH,
+	ZOOM_OUT_GLYPH
+} from '../stage/controls/controlGlyphs';
 import { FullscreenControl } from '../stage/controls/FullscreenControl';
 import { MarkerVisibilityControl } from '../stage/controls/MarkerVisibilityControl';
 import { NavigationHelp } from '../stage/controls/NavigationHelp';
@@ -157,9 +163,19 @@ export function TopoMap({
 			surroundings: offersSurroundings,
 			measure: true,
 			inspect: true,
-			fullscreen: fullscreen.supported
+			oneFinger: offersOneFinger ? oneFinger : undefined,
+			fullscreen: fullscreen.supported,
+			fullscreenActive: fullscreen.active
 		}),
-		[markersShown, offersNearby, offersSurroundings, fullscreen.supported]
+		[
+			markersShown,
+			offersNearby,
+			offersSurroundings,
+			offersOneFinger,
+			oneFinger,
+			fullscreen.supported,
+			fullscreen.active
+		]
 	);
 
 	useEffect(() => {
@@ -295,14 +311,14 @@ export function TopoMap({
 									side="end"
 									onPress={() => sessionRef.current?.zoom('in')}
 								>
-									<path d="M12 5v14M5 12h14" />
+									{ZOOM_IN_GLYPH}
 								</MapButton>
 								<MapButton
 									label={TOPO_ZOOM_OUT_LABEL}
 									side="end"
 									onPress={() => sessionRef.current?.zoom('out')}
 								>
-									<path d="M5 12h14" />
+									{ZOOM_OUT_GLYPH}
 								</MapButton>
 							</div>
 							<NavigationHelp context={helpContext} onOpenChange={setHelpOpen} />
@@ -313,8 +329,7 @@ export function TopoMap({
 								side="start"
 								onPress={() => sessionRef.current?.returnToSummit()}
 							>
-								<circle cx="12" cy="12" r="5" />
-								<path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" />
+								{RESET_GLYPH}
 							</MapButton>
 							{offersSurroundings && (
 								<MapButton
@@ -322,9 +337,7 @@ export function TopoMap({
 									side="start"
 									onPress={() => sessionRef.current?.viewSurroundings()}
 								>
-									<rect x="3" y="5" width="18" height="14" rx="2.5" />
-									<circle cx="9" cy="14" r="1.6" />
-									<circle cx="15.5" cy="9.5" r="1.6" />
+									{SURROUNDINGS_GLYPH}
 								</MapButton>
 							)}
 							<MarkerVisibilityControl

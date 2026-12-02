@@ -7,6 +7,7 @@ import {
 	ZOOM_OUT_LABEL,
 	ZOOM_OUT_TOOLTIP
 } from '../stageCopy';
+import { ZOOM_IN_GLYPH, ZOOM_OUT_GLYPH } from './controlGlyphs';
 import styles from './StageButton.module.css';
 import { Tooltip } from './Tooltip';
 
@@ -26,7 +27,7 @@ export function ZoomControls({ enabled, onZoom }: ZoomControlsProps) {
 					onClick={() => onZoom('in')}
 				>
 					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M12 5v14M5 12h14" />
+						{ZOOM_IN_GLYPH}
 					</svg>
 					<span className={styles.spoken}>{ZOOM_IN_LABEL}</span>
 				</button>
@@ -39,7 +40,7 @@ export function ZoomControls({ enabled, onZoom }: ZoomControlsProps) {
 					onClick={() => onZoom('out')}
 				>
 					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M5 12h14" />
+						{ZOOM_OUT_GLYPH}
 					</svg>
 					<span className={styles.spoken}>{ZOOM_OUT_LABEL}</span>
 				</button>

@@ -58,10 +58,27 @@ export function StageControls({
 					kind: 'atlas',
 					markersHidden,
 					rotation: rotation !== 'off',
-					fullscreen: fullscreen.supported
+					rotating: rotation === 'rotating',
+					fullscreen: fullscreen.supported,
+					fullscreenActive: fullscreen.active
 				}
-			: { kind: 'mountain', markersHidden, orbit, fullscreen: fullscreen.supported };
-	}, [onAtlas, markerToggle, rotation, orbit, fullscreen.supported]);
+			: {
+					kind: 'mountain',
+					markersHidden,
+					orbit,
+					orbiting: mountainOrbit === 'orbiting',
+					fullscreen: fullscreen.supported,
+					fullscreenActive: fullscreen.active
+				};
+	}, [
+		onAtlas,
+		markerToggle,
+		rotation,
+		orbit,
+		mountainOrbit,
+		fullscreen.supported,
+		fullscreen.active
+	]);
 	if (!controls.visible) {
 		return null;
 	}

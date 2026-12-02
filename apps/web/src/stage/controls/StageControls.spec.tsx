@@ -325,7 +325,10 @@ describe('StageControls help controls', () => {
 			);
 
 		expect(rows(false)).toMatchObject({ icon: 'markers', description: 'Hide the summit marker' });
-		expect(rows(true)).toMatchObject({ icon: 'markers', description: 'Show the summit marker' });
+		expect(rows(true)).toMatchObject({
+			icon: 'markers-hidden',
+			description: 'Show the summit marker'
+		});
 		expect(navigationGuide({ ...MOUNTAIN, markersHidden: true }).controls.note).toBe(
 			'Moving the map yourself stops the orbit.'
 		);
@@ -689,6 +692,7 @@ describe('navigation guide on the topographic map', () => {
 		kind: 'topo',
 		markersHidden: false,
 		nearby: true,
+		oneFinger: false,
 		fullscreen: true
 	};
 	const actions = (rows: readonly { action: string }[]) => rows.map((row) => row.action);

@@ -1,4 +1,5 @@
 import type { Ref } from 'react';
+import { INSPECT_GLYPH } from '../stage/controls/controlGlyphs';
 import buttonStyles from '../stage/controls/StageButton.module.css';
 import { Tooltip } from '../stage/controls/Tooltip';
 import { TOPO_INSPECT_LABEL } from './topoCopy';
@@ -23,7 +24,7 @@ export function InspectControl({ active, onToggle, buttonRef }: InspectControlPr
 				onClick={onToggle}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M4.5 13h15M11 19.5v-15M8.4 7.3L11 4.5l2.6 2.8M16.7 10.4L19.5 13l-2.8 2.6" />
+					{INSPECT_GLYPH}
 				</svg>
 				<span className={buttonStyles.spoken}>{TOPO_INSPECT_LABEL}</span>
 			</button>

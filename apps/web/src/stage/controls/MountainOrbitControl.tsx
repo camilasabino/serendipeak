@@ -8,6 +8,7 @@ import {
 	START_MOUNTAIN_ORBIT_TOOLTIP,
 	TOOLTIP_UNAVAILABLE
 } from '../stageCopy';
+import { ORBIT_GLYPH, PAUSE_GLYPH } from './controlGlyphs';
 import styles from './StageButton.module.css';
 import { Tooltip } from './Tooltip';
 
@@ -46,15 +47,7 @@ export function MountainOrbitControl({ state, onToggle }: MountainOrbitControlPr
 				onClick={onToggle}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
-					{orbiting ? (
-						<path d="M9 6v12M15 6v12" />
-					) : (
-						<>
-							<path d="M17.5 12.2A10 4 0 1 1 6.5 12.2" />
-							<path d="M7.5 15 12 5l4.5 10" />
-							<path d="M4.2 11 6.5 12.2 5 14.3" />
-						</>
-					)}
+					{orbiting ? PAUSE_GLYPH : ORBIT_GLYPH}
 				</svg>
 				<span className={styles.spoken}>{LABELS[state]}</span>
 			</button>

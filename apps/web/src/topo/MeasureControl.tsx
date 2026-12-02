@@ -1,4 +1,5 @@
 import type { Ref } from 'react';
+import { MEASURE_GLYPH } from '../stage/controls/controlGlyphs';
 import buttonStyles from '../stage/controls/StageButton.module.css';
 import { Tooltip } from '../stage/controls/Tooltip';
 import { TOPO_MEASURE_LABEL } from './topoCopy';
@@ -23,8 +24,7 @@ export function MeasureControl({ active, onToggle, buttonRef }: MeasureControlPr
 				onClick={onToggle}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true">
-					<path d="M3.5 15.5l12-12 5 5-12 12z" />
-					<path d="M6.5 12.5l2 2M9.5 9.5l2 2M12.5 6.5l2 2" />
+					{MEASURE_GLYPH}
 				</svg>
 				<span className={buttonStyles.spoken}>{TOPO_MEASURE_LABEL}</span>
 			</button>

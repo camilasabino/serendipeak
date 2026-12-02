@@ -58,9 +58,14 @@ export type GuideIcon =
 	| 'measure'
 	| 'inspect'
 	| 'rotation'
+	| 'pause'
 	| 'markers'
+	| 'markers-hidden'
 	| 'orbit'
 	| 'fullscreen'
+	| 'fullscreen-exit'
+	| 'one-finger-move'
+	| 'one-finger-scroll'
 	| 'keys';
 
 export interface GuideRow {
@@ -80,11 +85,29 @@ export interface GuideContent {
  * and starting view, the topographic map its flat, north-up gestures, and none mentions another's
  * controls. The buttons listed are those the stage shows now. Each explains the markers switch in
  * its own words wherever the stage offers one: `markersHidden` is absent where it does not. On the
- * map, `nearby` says whether any neighbouring summit is marked there to be opened.
+ * map, `nearby` says whether any neighbouring summit is marked there to be opened. Where a button's
+ * glyph changes with its state (rotation, orbit, fullscreen, one finger), the guide draws the glyph
+ * the button shows now, so each carries that state beside whether the button exists.
  */
 export type NavigationHelpContext =
-	| { kind: 'atlas'; markersHidden?: boolean; rotation: boolean; fullscreen: boolean }
-	| { kind: 'mountain'; markersHidden?: boolean; orbit: boolean; fullscreen: boolean }
+	| {
+			kind: 'atlas';
+			markersHidden?: boolean;
+			rotation: boolean;
+			/** Whether the globe is turning now, so the button offers a pause. */
+			rotating?: boolean;
+			fullscreen: boolean;
+			fullscreenActive?: boolean;
+	  }
+	| {
+			kind: 'mountain';
+			markersHidden?: boolean;
+			orbit: boolean;
+			/** Whether the camera is circling the summit now, so the button offers a pause. */
+			orbiting?: boolean;
+			fullscreen: boolean;
+			fullscreenActive?: boolean;
+	  }
 	| {
 			kind: 'topo';
 			markersHidden?: boolean;
@@ -95,14 +118,24 @@ export type NavigationHelpContext =
 			measure?: boolean;
 			/** Whether the map offers Get coordinates. */
 			inspect?: boolean;
+			/**
+			 * Whether one finger moves the map now. Absent where the map offers no such button: there one
+			 * finger already moves the map, which the note says.
+			 */
+			oneFinger?: boolean;
 			fullscreen: boolean;
+			fullscreenActive?: boolean;
 	  };
 
-const FULLSCREEN_ROW: GuideRow = {
-	icon: 'fullscreen',
-	action: 'Fullscreen',
-	description: 'Fill the screen'
-};
+function fullscreenRow(active: boolean | undefined): GuideRow {
+	return active === true
+		? { icon: 'fullscreen-exit', action: 'Fullscreen', description: 'Leave fullscreen' }
+		: { icon: 'fullscreen', action: 'Fullscreen', description: 'Fill the screen' };
+}
+
+function markersIcon(markersHidden: boolean): GuideIcon {
+	return markersHidden ? 'markers-hidden' : 'markers';
+}
 
 const ZOOM_ROW: GuideRow = { icon: 'zoom', action: '+ and −', description: 'Zoom one step' };
 
@@ -112,7 +145,8 @@ function topoGestureRows(
 	tab: 'mouse' | 'touch',
 	openable: boolean,
 	measurable: boolean,
-	inspectable: boolean
+	inspectable: boolean,
+	oneFinger: boolean | undefined
 ): readonly GuideRow[] {
 	if (tab === 'mouse') {
 		return [
@@ -145,12 +179,23 @@ function topoGestureRows(
 	return [
 		{ icon: 'drag-two', action: 'Move', description: 'Drag with two fingers' },
 		{ icon: 'pinch', action: 'Zoom', description: 'Pinch, or double-tap' },
-		{
-			icon: 'drag-one',
-			action: 'One finger',
-			description:
-				'Scrolls the page. “Move the map with one finger” lets it move the map; press the button again to scroll'
-		},
+		...(oneFinger === undefined
+			? []
+			: [
+					oneFinger
+						? {
+								icon: 'one-finger-scroll' as const,
+								action: 'One finger',
+								description:
+									'Moves the map. “Scroll the page with one finger” gives it back to the page'
+							}
+						: {
+								icon: 'one-finger-move' as const,
+								action: 'One finger',
+								description:
+									'Scrolls the page. “Move the map with one finger” lets it move the map; press the button again to scroll'
+							}
+				]),
 		...(openable
 			? [{ icon: 'open' as const, action: 'Open', description: 'Tap a nearby summit' }]
 			: []),
@@ -185,7 +230,8 @@ function gestureRows(tab: 'mouse' | 'touch', context: NavigationHelpContext): re
 			tab,
 			context.nearby && context.markersHidden !== true,
 			context.measure === true,
-			context.inspect === true
+			context.inspect === true,
+			context.oneFinger
 		);
 	}
 	const openable = context.kind === 'atlas' && context.markersHidden !== true;
@@ -229,7 +275,7 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 				? []
 				: [
 						{
-							icon: 'markers' as const,
+							icon: markersIcon(context.markersHidden),
 							action: 'Markers',
 							description: context.markersHidden
 								? 'Show the summit and nearby markers'
@@ -256,7 +302,7 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 						}
 					]
 				: []),
-			...(context.fullscreen ? [FULLSCREEN_ROW] : []),
+			...(context.fullscreen ? [fullscreenRow(context.fullscreenActive)] : []),
 			{
 				icon: 'keys',
 				action: 'Keyboard',
@@ -272,7 +318,7 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 			...(context.orbit
 				? [
 						{
-							icon: 'orbit' as const,
+							icon: context.orbiting === true ? ('pause' as const) : ('orbit' as const),
 							action: '360° orbit',
 							description: 'Circle the summit'
 						}
@@ -282,14 +328,14 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 				? []
 				: [
 						{
-							icon: 'markers' as const,
+							icon: markersIcon(context.markersHidden),
 							action: 'Markers',
 							description: context.markersHidden
 								? 'Show the summit marker'
 								: 'Hide the summit marker'
 						}
 					]),
-			...(context.fullscreen ? [FULLSCREEN_ROW] : [])
+			...(context.fullscreen ? [fullscreenRow(context.fullscreenActive)] : [])
 		];
 	}
 
@@ -299,7 +345,7 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 		...(context.rotation
 			? [
 					{
-						icon: 'rotation' as const,
+						icon: context.rotating === true ? ('pause' as const) : ('rotation' as const),
 						action: 'Rotation',
 						description: 'Pause or resume the turn'
 					}
@@ -309,14 +355,14 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 			? []
 			: [
 					{
-						icon: 'markers' as const,
+						icon: markersIcon(context.markersHidden),
 						action: 'Markers',
 						description: context.markersHidden
 							? 'Show the mountain markers'
 							: 'Hide the mountain markers'
 					}
 				]),
-		...(context.fullscreen ? [FULLSCREEN_ROW] : [])
+		...(context.fullscreen ? [fullscreenRow(context.fullscreenActive)] : [])
 	];
 }
 

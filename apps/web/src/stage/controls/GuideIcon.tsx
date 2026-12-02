@@ -1,8 +1,21 @@
 import type { ReactNode } from 'react';
 import type { GuideIcon as GuideIconName } from '../stageCopy';
+import {
+	INSPECT_GLYPH,
+	MEASURE_GLYPH,
+	ORBIT_GLYPH,
+	PAUSE_GLYPH,
+	RESET_GLYPH,
+	ROTATE_GLYPH,
+	SURROUNDINGS_GLYPH,
+	ZOOM_IN_GLYPH,
+	fullscreenGlyph,
+	markersGlyph,
+	oneFingerGlyph
+} from './controlGlyphs';
 
-// Gesture drawings are new; the control glyphs repeat the buttons' own, so the guide shows what the
-// reader will see on the stage.
+// Gesture drawings are new; the control glyphs come from the same definitions as the buttons', so
+// the guide shows what the reader will see on the stage.
 const GLYPHS: Record<GuideIconName, ReactNode> = {
 	move: <path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />,
 	scroll: (
@@ -50,47 +63,20 @@ const GLYPHS: Record<GuideIconName, ReactNode> = {
 			<path d="M7 12a8 8 0 0 1 10 0M17 7.5V12h-4.5" />
 		</>
 	),
-	zoom: <path d="M12 5v14M5 12h14" />,
-	reset: (
-		<>
-			<circle cx="12" cy="12" r="5" />
-			<path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" />
-		</>
-	),
-	surroundings: (
-		<>
-			<rect x="3" y="5" width="18" height="14" rx="2.5" />
-			<circle cx="9" cy="14" r="1.6" />
-			<circle cx="15.5" cy="9.5" r="1.6" />
-		</>
-	),
-	measure: (
-		<>
-			<path d="M3.5 15.5l12-12 5 5-12 12z" />
-			<path d="M6.5 12.5l2 2M9.5 9.5l2 2M12.5 6.5l2 2" />
-		</>
-	),
-	inspect: <path d="M5 3.5l14 6.5-6 2.2-2.2 6.3z" />,
-	rotation: (
-		<>
-			<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
-			<path d="M19.5 3.5v4h-4" />
-		</>
-	),
-	markers: (
-		<>
-			<path d="M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z" />
-			<circle cx="12" cy="11" r="2.1" />
-		</>
-	),
-	orbit: (
-		<>
-			<path d="M17.5 12.2A10 4 0 1 1 6.5 12.2" />
-			<path d="M7.5 15 12 5l4.5 10" />
-			<path d="M4.2 11 6.5 12.2 5 14.3" />
-		</>
-	),
-	fullscreen: <path d="M3.5 9V3.5H9M20.5 9V3.5H15M3.5 15v5.5H9M20.5 15v5.5H15" />,
+	zoom: ZOOM_IN_GLYPH,
+	reset: RESET_GLYPH,
+	surroundings: SURROUNDINGS_GLYPH,
+	measure: MEASURE_GLYPH,
+	inspect: INSPECT_GLYPH,
+	rotation: ROTATE_GLYPH,
+	markers: markersGlyph(true),
+	'markers-hidden': markersGlyph(false),
+	pause: PAUSE_GLYPH,
+	'fullscreen-exit': fullscreenGlyph(true),
+	'one-finger-move': oneFingerGlyph(false),
+	'one-finger-scroll': oneFingerGlyph(true),
+	orbit: ORBIT_GLYPH,
+	fullscreen: fullscreenGlyph(false),
 	keys: (
 		<>
 			<rect x="2.5" y="6" width="19" height="12" rx="2" />
