@@ -21,6 +21,7 @@ import { SightingFeed } from '../nearby/SightingFeed';
 import { useStageMode } from '../topo/stageMode';
 import { TopoStage } from '../topo/TopoStage';
 import { useOnUnitSystemChange } from '../units/UnitPreferenceContext';
+import { DetailsToggle } from './DetailsToggle';
 import { LazyMountainScene } from './LazyMountainScene';
 import { revealLabel } from './pageCopy';
 import { mountainOf, type StageModel } from './pageModel';
@@ -35,6 +36,10 @@ interface StageLayoutProps {
 	model: StageModel;
 	/** The presented mountain's neighbours, as the page's props carry them. */
 	nearby?: readonly NearbyMountain[];
+	/** Whether the details sheet is closed, which the shell lays out; the stage only shows the control. */
+	detailsCollapsed?: boolean;
+	/** Offers the edge control, for the sheet this page has beside the stage. */
+	onDetailsToggle?: () => void;
 	children: ReactNode;
 }
 
@@ -52,7 +57,13 @@ interface StageLayoutProps {
  * choice kept apart from the filters, from the camera framing and from the page, so hiding takes
  * the markers away without touching the list, the mountain presented or the details panel.
  */
-export function StageLayout({ model, nearby = NO_NEARBY, children }: StageLayoutProps) {
+export function StageLayout({
+	model,
+	nearby = NO_NEARBY,
+	detailsCollapsed = false,
+	onDetailsToggle,
+	children
+}: StageLayoutProps) {
 	const coordinator = useTransitionCoordinator();
 	const [store] = useState(() => new SceneStore());
 	const [openContinents] = useState(() => new Set<string>());
@@ -120,6 +131,17 @@ export function StageLayout({ model, nearby = NO_NEARBY, children }: StageLayout
 							label={onAtlas ? ATLAS_STAGE_LABEL : revealLabel(model.kind === 'daily')}
 							className={styles.stage}
 							terrainHidden={stageMode === 'topo'}
+							// Fullscreen has no sheet beside it to open or close.
+							edge={
+								onDetailsToggle &&
+								!fullscreen.active && (
+									<DetailsToggle
+										context={onAtlas ? 'atlas' : 'mountain'}
+										collapsed={detailsCollapsed}
+										onToggle={onDetailsToggle}
+									/>
+								)
+							}
 							overlay={
 								presented && (
 									<TopoStage

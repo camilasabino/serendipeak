@@ -14,8 +14,15 @@
 		height: 100dvh;
 		overflow: hidden;
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) clamp(21rem, 28vw, 28rem);
+		grid-template-columns: minmax(0, 1fr) var(--sp-details-width);
 		grid-template-rows: auto minmax(0, 1fr) auto;
+	}
+
+	/* A closed sheet gives its column to the stage, and with it the header and the footer, which
+	   share that column. The track is gone, not hidden; the sheet itself keeps its width and its
+	   scroll offset (MountainView.module.css) and is clipped beyond the window's edge. */
+	.split[data-details='collapsed'] {
+		grid-template-columns: minmax(0, 1fr) 0;
 	}
 
 	.split > header {

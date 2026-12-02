@@ -50,6 +50,15 @@ const mountainLinks = (html: string) =>
 describe('atlas page', () => {
 	const html = render(ATLAS);
 
+	it('offers its panel open, with the atlas panel named for the atlas', () => {
+		expect(html).toContain('aria-controls="stage-details"');
+		expect(html).toContain('id="stage-details"');
+		expect(html).toContain('aria-expanded="true"');
+		expect(html).toContain('Atlas panel</span>');
+		expect(html).not.toContain('Mountain details');
+		expect(html).not.toContain('data-details');
+	});
+
 	it('renders the panel and the stage in one main landmark, the panel first', () => {
 		expect(countOf(html, 'main')).toBe(1);
 		expect(textsOf(html, 'h1')).toEqual(['Atlas']);

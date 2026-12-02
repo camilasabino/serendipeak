@@ -6,6 +6,7 @@ import { AtlasReturnProvider } from '../atlas/AtlasReturnContext';
 import { contractFixture } from '../api/test-support/contractFixtures';
 import { TestExperience } from '../test/TestExperience';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
+import { DETAILS_PANEL_ID } from './detailsCopy';
 import { MountainView } from './MountainView';
 import { anchorsOf, countOf, hasEmptyElement, textsOf } from './test-support/markup';
 
@@ -25,6 +26,12 @@ function render(
 		</TestExperience>
 	);
 }
+
+describe('MountainView sheet', () => {
+	it('carries the id the edge control names as the panel it owns', () => {
+		expect(render(complete)).toContain(`id="${DETAILS_PANEL_ID}"`);
+	});
+});
 
 describe.each([
 	['complete', complete],

@@ -152,6 +152,16 @@
 		border-left: 1px solid var(--sp-basalt);
 	}
 
+	/* Closed, the sheet stays laid out at its own width, so its scroll offset and its line breaks
+	   are as the reader left them, and starts where its column did: past the window's right edge,
+	   which clips it. Hidden by visibility, not display, which also takes it out of the tab order
+	   and of what assistive technology reads; below this width nothing of this applies. */
+	:global([data-details='collapsed']) .sheet {
+		width: var(--sp-details-width);
+		justify-self: start;
+		visibility: hidden;
+	}
+
 	.runhead {
 		min-height: 3.5rem;
 	}

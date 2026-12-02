@@ -8,6 +8,7 @@ import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import { NearbyMountains } from '../nearby/NearbyMountains';
 import { ContourMotif } from '../shell/ContourMotif';
 import { CLOSING_CONTOURS } from '../shell/contourPatterns';
+import { DETAILS_PANEL_ID } from './detailsCopy';
 import { MountainInfoPanel } from './MountainInfoPanel';
 import styles from './MountainView.module.css';
 import { MountainPhoto } from './MountainPhoto';
@@ -39,7 +40,7 @@ export function MountainView({
 	const runningHead = !daily && !preview && <AtlasReturnLink />;
 
 	return (
-		<div ref={sheet} className={`${styles.sheet} ${styles.page}`}>
+		<div id={DETAILS_PANEL_ID} ref={sheet} className={`${styles.sheet} ${styles.page}`}>
 			{(runningHead || share) && (
 				<div className={styles.runhead}>
 					{runningHead}

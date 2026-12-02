@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { SiteShell } from '../shell/SiteShell';
-import { nearbyOf, pageModelOf } from './pageModel';
+import { mountainOf, nearbyOf, pageModelOf } from './pageModel';
 import { StageLayout } from './StageLayout';
 
 interface AppFrameProps {
@@ -13,11 +13,41 @@ interface AppFrameProps {
 export function AppFrame({ pageProps, year, pathname, children }: AppFrameProps) {
 	const model = pageModelOf(pageProps);
 	const stageModel = model?.kind === 'error' ? undefined : model;
+	// Kept here, above the shell and the stage, because both lay themselves out by it. Closing a
+	// sheet is a way to look at the stage for now, never a reason to hide what a newly opened page
+	// is about: each sheet is open on arrival, a different mountain's and the atlas's alike, and
+	// the choice lasts only while the reader stays on that page. What does not change the
+	// destination, such as the stage's view, fullscreen, units or resizing, never touches it.
+	const [mountainClosed, setMountainClosed] = useState(false);
+	const [atlasClosed, setAtlasClosed] = useState(false);
+	const onAtlas = stageModel?.kind === 'atlas';
+	const destination =
+		stageModel === undefined ? null : onAtlas ? 'atlas' : `mountain:${mountainOf(stageModel).slug}`;
+	const [arrivedAt, setArrivedAt] = useState(destination);
+	// Adjusted while rendering, not in an effect, so the new page never paints with the old choice.
+	if (destination !== arrivedAt) {
+		setArrivedAt(destination);
+		setMountainClosed(false);
+		setAtlasClosed(false);
+	}
+	const toggleMountain = () => setMountainClosed((closed) => !closed);
+	const toggleAtlas = () => setAtlasClosed((closed) => !closed);
+	const detailsClosed = onAtlas ? atlasClosed : mountainClosed;
 
 	return (
-		<SiteShell layout={stageModel ? 'split' : 'plain'} year={year} pathname={pathname}>
+		<SiteShell
+			layout={stageModel ? 'split' : 'plain'}
+			year={year}
+			pathname={pathname}
+			detailsCollapsed={stageModel !== undefined && detailsClosed}
+		>
 			{stageModel ? (
-				<StageLayout model={stageModel} nearby={nearbyOf(pageProps)}>
+				<StageLayout
+					model={stageModel}
+					nearby={nearbyOf(pageProps)}
+					detailsCollapsed={detailsClosed}
+					onDetailsToggle={onAtlas ? toggleAtlas : toggleMountain}
+				>
 					{children}
 				</StageLayout>
 			) : (

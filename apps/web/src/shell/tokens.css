@@ -24,6 +24,9 @@
 	--sp-space-6: 2rem;
 	--sp-radius: 2px;
 
+	/* The sheet beside the stage on a wide screen, open: a mountain's details or the atlas's catalog. */
+	--sp-details-width: clamp(21rem, 28vw, 28rem);
+
 	--sp-basalt: #110f0e;
 	--sp-basalt-1: #181514;
 	--sp-basalt-2: #211d1b;

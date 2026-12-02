@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MountainIndexEntry } from '../api/contract';
+import { DETAILS_PANEL_ID } from '../mountain-page/detailsCopy';
 import { useMountainIndex } from '../mountain-index/MountainIndexContext';
 import {
 	ALL_CONTINENTS_LABEL,
@@ -163,7 +164,7 @@ export function AtlasPanel({ mountains }: { mountains: MountainIndexEntry[] }) {
 	const initial = place === undefined && continent === undefined && browse.isDefault;
 
 	return (
-		<div className={styles.sheet}>
+		<div id={DETAILS_PANEL_ID} className={styles.sheet}>
 			<h1
 				id={ATLAS_HEADING_ID}
 				tabIndex={-1}

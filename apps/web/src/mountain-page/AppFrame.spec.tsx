@@ -31,8 +31,9 @@ function accessibleNameOf({ attributes, text }: Anchor): string {
 
 // Search, the menu button the narrow header shows, and the two unit buttons.
 const HEADER_BUTTONS = ['Search mountains', 'Menu', 'm', 'ft'];
-// The stage's switch between the 3D terrain and the topographic map, on every mountain page.
-const STAGE_VIEW_BUTTONS = ['3D', 'Topo'];
+// The stage's switch between the 3D terrain and the topographic map, and the edge control that opens
+// and closes the details sheet, on every mountain page.
+const STAGE_VIEW_BUTTONS = ['3D', 'Topo', 'Mountain details'];
 
 const permalink: PageModel = { kind: 'mountain', mountain };
 const dailyModel: PageModel = { kind: 'daily', daily };
@@ -70,6 +71,25 @@ describe('AppFrame stage', () => {
 		['a page without data', {}]
 	])('renders no stage on %s', (_name, props) => {
 		expect(render(props)).not.toContain('role="status"');
+	});
+});
+
+describe('AppFrame details toggle', () => {
+	it.each([
+		['a permalink', { model: permalink }],
+		['the daily page', { model: dailyModel }]
+	])('offers the sheet open on %s', (_name, props) => {
+		const html = render(props);
+
+		expect(html).toContain('aria-controls="stage-details"');
+		expect(html).toContain('aria-expanded="true"');
+		expect(html).not.toContain('data-details');
+	});
+
+	it('offers nothing to close on a page without a stage', () => {
+		expect(render({ model: { kind: 'error', reason: 'not-found' } })).not.toContain(
+			'stage-details'
+		);
 	});
 });
 

@@ -32,6 +32,27 @@ describe('StageShell', () => {
 		expect(html).toContain('scene');
 	});
 
+	it('holds an edge control inside the stage, after the scene and kept out of its inert part', () => {
+		const html = renderToStaticMarkup(
+			<StageShell
+				store={new SceneStore()}
+				label="Loading"
+				terrainHidden
+				edge={<button>Edge</button>}
+			>
+				<p>scene</p>
+			</StageShell>
+		);
+
+		expect(html.indexOf('scene')).toBeLessThan(html.indexOf('Edge'));
+		expect(html.indexOf('inert')).toBeLessThan(html.indexOf('Edge'));
+		expect(html.slice(html.indexOf('Edge'))).not.toContain('inert');
+	});
+
+	it('draws no edge layer without an edge control', () => {
+		expect(render(new SceneStore())).not.toContain('edge');
+	});
+
 	it('says what the stage is preparing', () => {
 		expect(render(new SceneStore(), 'Preparing the atlas...')).toContain('Preparing the atlas...');
 	});

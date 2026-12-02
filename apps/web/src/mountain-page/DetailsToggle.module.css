@@ -1,0 +1,107 @@
+/* The sheet only exists beside the stage on a wide screen; below that it is part of the page. */
+.dock {
+	display: none;
+}
+
+@media (min-width: 56rem) {
+	.dock {
+		position: absolute;
+		/* Centred on the edge, but never above the toolbar's column of buttons (five of them, about
+		   17rem tall from the top), which reaches under the tab's target on a short stage. */
+		top: max(50%, 19rem);
+		right: 0;
+		display: block;
+		transform: translateY(-50%);
+		pointer-events: auto;
+	}
+}
+
+/* On a very short stage the toolbar lies in a row along the top, and the edge is free. */
+@media (min-width: 56rem) and (max-height: 32rem) {
+	.dock {
+		top: 50%;
+	}
+}
+
+/* The target is 2.75rem wide and extends over the stage; the tab drawn in it is narrower and
+   stays against the edge, so it reads as a handle on the boundary and not as one more button. */
+.toggle {
+	box-sizing: border-box;
+	display: flex;
+	align-items: stretch;
+	justify-content: flex-end;
+	width: 2.75rem;
+	height: 3.5rem;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--sp-chip-text);
+	cursor: pointer;
+}
+
+.tab {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.5rem;
+	border: 1px solid var(--sp-chip-rule);
+	border-right: 0;
+	border-radius: 0.5rem 0 0 0.5rem;
+	background: var(--sp-chip);
+	box-shadow: 0 2px 8px -2px rgb(0 0 0 / 50%);
+	transition:
+		border-color var(--sp-duration-short),
+		background-color var(--sp-duration-short),
+		color var(--sp-duration-short);
+}
+
+.toggle:hover .tab {
+	border-color: var(--sp-state-accent);
+	background: var(--sp-surface-base);
+}
+
+.toggle:active .tab {
+	border-color: var(--sp-state-accent);
+	background: var(--sp-surface-raised);
+	color: var(--sp-state-accent);
+}
+
+/* Snow ring set off by basalt, as on the stage's buttons, so it reads over any terrain or map. */
+.toggle:focus-visible {
+	outline: none;
+}
+
+.toggle:focus-visible .tab {
+	outline: 2px solid var(--sp-snow);
+	outline-offset: 2px;
+	box-shadow: 0 0 0 5px var(--sp-surface-base);
+}
+
+.tab svg {
+	width: 1rem;
+	height: 1rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.spoken {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tab {
+		transition: none;
+	}
+}

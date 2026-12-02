@@ -33,6 +33,21 @@ describe('focusMountainHeading', () => {
 		expect(focus).not.toHaveBeenCalled();
 	});
 
+	it('falls back to the control that reopens the sheet while the heading is hidden', () => {
+		const heading = { focus: vi.fn(), checkVisibility: () => false };
+		const toggle = { focus: vi.fn() };
+		const doc = {
+			activeElement: body,
+			body,
+			getElementById: (id: string) => (id === MOUNTAIN_HEADING_ID ? heading : toggle)
+		} as unknown as Document;
+
+		focusMountainHeading(null, doc);
+
+		expect(heading.focus).not.toHaveBeenCalled();
+		expect(toggle.focus).toHaveBeenCalledTimes(1);
+	});
+
 	it('does nothing when the page has no heading', () => {
 		const doc = { activeElement: body, body, getElementById: () => null } as unknown as Document;
 

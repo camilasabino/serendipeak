@@ -13,6 +13,8 @@ interface StageShellProps {
 	className?: string;
 	/** Laid over the 3D stage, independent of its loading or failure: the mountain's map and its switch. */
 	overlay?: ReactNode;
+	/** Held against the stage's right edge, above both views and apart from their controls. */
+	edge?: ReactNode;
 	/** The 3D stage stays mounted and sized, so its Viewer and camera survive, but is neither seen nor reached. */
 	terrainHidden?: boolean;
 	/** The stage's root, which is also what fills the screen in fullscreen: the 3D stage and its overlay. */
@@ -25,6 +27,7 @@ export function StageShell({
 	label,
 	className,
 	overlay,
+	edge,
 	terrainHidden = false,
 	ref,
 	children
@@ -69,6 +72,7 @@ export function StageShell({
 				<BrandSymbol className={styles.brandSymbol} />
 				<BrandWordmark className={styles.brandWordmark} />
 			</div>
+			{edge && <div className={styles.edge}>{edge}</div>}
 		</div>
 	);
 }
