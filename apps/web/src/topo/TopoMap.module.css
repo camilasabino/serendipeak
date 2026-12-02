@@ -2,7 +2,7 @@
 	position: absolute;
 	inset: 0;
 	overflow: hidden;
-	container-type: inline-size;
+	container-type: size;
 	background: var(--sp-surface-base);
 }
 
@@ -310,23 +310,31 @@
 	}
 }
 
+/* One column against the right edge, as tall as the stage can spare: the last 4rem stay free for the
+   provider's credit, which runs under it and wraps to three lines on a phone. A stage too short for
+   every button flows the rest into a second column beside the first, so the pair of tools stays
+   together and nothing reaches the credit. Where the stage is short but wide, the toolbar runs as a
+   row across the top instead, as the stage's own controls do. `.map` raises the selector's weight
+   over the shared toolbar's viewport-based layout. */
+.map .toolbar {
+	flex-direction: column;
+	flex-wrap: wrap-reverse;
+	align-content: flex-start;
+	max-height: calc(100cqh - 4.6rem);
+}
+
 /* Measure distance and Inspect location share one slot of the toolbar: they are two modes of the
-   same pick, never on together. Where the toolbar has no height to spare (the stacked layout on a
-   phone) or runs as a row (a short stage), they sit side by side, so the second one costs width
-   beside the column instead of height above the credit and the compass. */
+   same pick, never on together. They follow the toolbar's direction and move as one. */
 .tools {
 	display: flex;
-	flex-direction: column;
+	flex-direction: inherit;
 	gap: 0.5rem;
 }
 
-@media (max-width: 55.99rem), (max-height: 32rem) {
-	.tools {
+@container (max-height: 26.85rem) and (min-width: 28rem) {
+	.map .toolbar {
 		flex-direction: row;
+		flex-wrap: nowrap;
+		max-height: none;
 	}
-}
-
-/* The tool pair is wider than a button where it sits side by side; the column stays against the edge. */
-.toolbar {
-	align-items: flex-end;
 }

@@ -68,7 +68,7 @@ export function StageShell({
 					</div>
 				)}
 			</div>
-			<div className={styles.brand} aria-hidden="true">
+			<div className={styles.brand} aria-hidden="true" data-stage-brand="">
 				<BrandSymbol className={styles.brandSymbol} />
 				<BrandWordmark className={styles.brandWordmark} />
 			</div>

@@ -22,9 +22,10 @@
 	transform: translateX(-50%);
 }
 
-/* On a phone the toolbar's tool pair reaches one button further into the stage than its column, so
-   the card keeps to the navigation column's side and gives up that width. */
-@media (max-width: 55.99rem) and (min-height: 32.01rem) {
+/* A short, narrow stage flows its toolbar into a second column, which reaches one button further
+   into the stage than a single one; the card keeps to the navigation column's side and gives up that
+   width. */
+@container (max-height: 26.85rem) and (max-width: 27.99rem) {
 	.panel {
 		--toolbar-reach: 3.25rem;
 

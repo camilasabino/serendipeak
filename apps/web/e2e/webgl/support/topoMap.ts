@@ -10,6 +10,23 @@ export const FLAT_STYLE = {
 	layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#2b3a2f' } }]
 };
 
+/** A style that draws a provider credit as long as the real one's, which wraps on a phone. */
+export const CREDITED_STYLE = {
+	...FLAT_STYLE,
+	sources: {
+		credit: {
+			type: 'geojson',
+			data: { type: 'FeatureCollection', features: [] },
+			attribution:
+				'© Maptoolkit | © Mapterhorn | © OpenStreetMap contributors | Sources: Copernicus DEM, SwissALTI3D, swisstopo'
+		}
+	},
+	layers: [
+		...FLAT_STYLE.layers,
+		{ id: 'credit', type: 'line', source: 'credit', paint: { 'line-color': '#fff' } }
+	]
+};
+
 export const MONT_BLANC = {
 	...ACONCAGUA,
 	slug: 'mont-blanc',
@@ -68,11 +85,11 @@ export async function openTopo(
 	page: Page,
 	probe: StageProbe,
 	mountain: { slug: string },
-	{ stageReady = true } = {}
+	{ stageReady = true, style = FLAT_STYLE }: { stageReady?: boolean; style?: object } = {}
 ) {
 	// Strict Mode builds the map twice in development; MapLibre cancels the first one's style request.
 	probe.tolerate({ requests: /hiking-en\.json \(net::ERR_ABORTED\)/ });
-	await page.route(STYLE_URL, (route) => route.fulfill({ json: FLAT_STYLE }));
+	await page.route(STYLE_URL, (route) => route.fulfill({ json: style }));
 	await page.goto(`/mountains/${mountain.slug}`);
 	if (stageReady) {
 		await expectReadyStage(page);

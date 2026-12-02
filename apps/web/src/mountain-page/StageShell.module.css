@@ -106,13 +106,16 @@
 /* Shown only while this very element fills the screen, where the site header is absent. Above the
    map overlay but never in the way: it takes no pointer or touch, and sits in the free centre of the
    bottom edge, lifted clear of the providers' credits (left and right, one line tall) and level
-   with the compass and scale. Hidden where the stage is too small to spare the room. */
+   with the compass and scale. On a small stage it shrinks, and where even that would reach into the
+   credits it keeps the symbol alone. On a phone upright the credit wraps to four lines and runs
+   under the middle of the edge, so the lockup rides above it. Its offset adds the device's bottom inset, which a phone's
+   fullscreen reaches under. */
 .brand {
 	display: none;
 	position: absolute;
 	z-index: 2;
 	left: 50%;
-	bottom: 2.35rem;
+	bottom: calc(2.35rem + env(safe-area-inset-bottom, 0px));
 	align-items: center;
 	gap: 0.4rem;
 	padding: 0.3rem 0.6rem;
@@ -138,8 +141,25 @@
 	height: 0.9rem;
 }
 
-@media (max-width: 28rem), (max-height: 20rem) {
-	.stage:fullscreen .brand {
+@media (max-width: 28rem) {
+	.brand {
+		bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+		gap: 0.3rem;
+		padding: 0.25rem 0.45rem;
+	}
+
+	.brandSymbol,
+	.brandWordmark {
+		height: 0.8rem;
+	}
+
+	.brandSymbol {
+		height: 0.72rem;
+	}
+}
+
+@media (max-width: 22rem), (max-height: 20rem) {
+	.brandWordmark {
 		display: none;
 	}
 }
