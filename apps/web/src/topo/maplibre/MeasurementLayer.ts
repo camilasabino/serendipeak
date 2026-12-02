@@ -1,26 +1,46 @@
-import type { GeoJSONSource, GeoJSONSourceSpecification, Map as MapLibreMap } from 'maplibre-gl';
+import type {
+	FilterSpecification,
+	GeoJSONSource,
+	GeoJSONSourceSpecification,
+	Map as MapLibreMap
+} from 'maplibre-gl';
 import type { ScreenBox } from '../../stage/globe/atlasMarkers';
-import type { MeasurementDrawing } from '../measurement';
+import type { LngLat, MeasurementDrawing } from '../measurement';
 import { MeasurementPreviewLayer } from './MeasurementPreviewLayer';
 import { overlayColors } from './overlayColors';
 
 const SOURCE = 'sp-measurement';
 const LINE_CASING = `${SOURCE}-line-casing`;
 const LINE = `${SOURCE}-line`;
+const VERTEX_HALO = `${SOURCE}-vertex-halo`;
+const VERTEX = `${SOURCE}-vertex`;
 const POINT_HALO = `${SOURCE}-point-halo`;
 const POINT = `${SOURCE}-point`;
+
+const IS_VERTEX: FilterSpecification = [
+	'all',
+	['==', ['geometry-type'], 'Point'],
+	['==', ['get', 'kind'], 'vertex']
+];
+const IS_ENDPOINT: FilterSpecification = [
+	'all',
+	['==', ['geometry-type'], 'Point'],
+	['==', ['get', 'kind'], 'endpoint']
+];
 
 type GeoJsonData = Exclude<GeoJSONSourceSpecification['data'], string>;
 
 const EMPTY: GeoJsonData = { type: 'FeatureCollection', features: [] };
 
 /**
- * A measurement's places and line, drawn as one runtime GeoJSON source with four layers above the
+ * A measurement's places and line, drawn as one runtime GeoJSON source with six layers above the
  * style's own, which the published style never learns of. Pale on dark, ringed in dark, so the line
  * reads over snow, rock and forest alike, and a disc that is dark with a pale ring cannot be taken
- * for the copper summit. It also draws the provisional line to the second place through
- * `MeasurementPreviewLayer`. Where the reader picks is `MapPicker`'s concern, shared with the other
- * tools of the map.
+ * for the copper summit. The places between the first and the last are the same discs, smaller, so
+ * the ends of a long path stay the ones the eye finds. The source is rewritten when a place is
+ * added, undone or cleared, not as the pointer moves: the provisional line to the next place is
+ * `MeasurementPreviewLayer`'s, in a source of its own. Where the reader picks is `MapPicker`'s
+ * concern, shared with the other tools of the map.
  */
 export class MeasurementLayer {
 	private drawing: MeasurementDrawing | undefined;
@@ -83,17 +103,36 @@ export class MeasurementLayer {
 			paint: { 'line-color': paper, 'line-width': 2.5 }
 		});
 		this.map.addLayer({
+			id: VERTEX_HALO,
+			type: 'circle',
+			source: SOURCE,
+			filter: IS_VERTEX,
+			paint: { 'circle-color': ink, 'circle-opacity': 0.4, 'circle-radius': 5.5 }
+		});
+		this.map.addLayer({
+			id: VERTEX,
+			type: 'circle',
+			source: SOURCE,
+			filter: IS_VERTEX,
+			paint: {
+				'circle-color': ink,
+				'circle-radius': 3,
+				'circle-stroke-color': paper,
+				'circle-stroke-width': 1.4
+			}
+		});
+		this.map.addLayer({
 			id: POINT_HALO,
 			type: 'circle',
 			source: SOURCE,
-			filter: ['==', ['geometry-type'], 'Point'],
+			filter: IS_ENDPOINT,
 			paint: { 'circle-color': ink, 'circle-opacity': 0.4, 'circle-radius': 8 }
 		});
 		this.map.addLayer({
 			id: POINT,
 			type: 'circle',
 			source: SOURCE,
-			filter: ['==', ['geometry-type'], 'Point'],
+			filter: IS_ENDPOINT,
 			paint: {
 				'circle-color': ink,
 				'circle-radius': 4.5,
@@ -126,11 +165,16 @@ function collectionOf(drawing: MeasurementDrawing | undefined): GeoJsonData {
 				properties: {},
 				geometry: { type: 'LineString', coordinates: coordinates.map((point) => [...point]) }
 			})),
-			...drawing.endpoints.map((point) => ({
-				type: 'Feature',
-				properties: {},
-				geometry: { type: 'Point', coordinates: [...point] }
-			}))
+			...drawing.vertices.map((point) => pointOf(point, 'vertex')),
+			...drawing.endpoints.map((point) => pointOf(point, 'endpoint'))
 		]
+	};
+}
+
+function pointOf(point: LngLat, kind: 'vertex' | 'endpoint') {
+	return {
+		type: 'Feature' as const,
+		properties: { kind },
+		geometry: { type: 'Point' as const, coordinates: [...point] }
 	};
 }

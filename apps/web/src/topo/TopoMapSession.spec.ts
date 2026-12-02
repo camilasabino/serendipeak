@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Coordinates } from '../api/contract';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { UnitSystem } from '../units/unitSystem';
-import type { LngLat, MeasurementDrawing } from './measurement';
+import { pathOf, type LngLat, type MeasurementDrawing } from './measurement';
 import type {
 	CreateTopoMapScene,
 	MapPoint,
@@ -578,6 +578,7 @@ describe('TopoMapSession one-finger pan', () => {
 describe('TopoMapSession measurement', () => {
 	const EIGER = { latitude: 46.5775, longitude: 8.0053 };
 	const MATTERHORN = { latitude: 45.9763, longitude: 7.6586 };
+	const MONT_BLANC = { latitude: 45.8327, longitude: 6.8652 };
 
 	async function ready() {
 		const factory = new FakeFactory();
@@ -594,19 +595,36 @@ describe('TopoMapSession measurement', () => {
 		expect(scene.picking).toEqual([]);
 	});
 
-	it('turns picking on while a place is awaited and off once the result is in', async () => {
+	it('keeps picking on while places are added, and turns it off once finished', async () => {
 		const { session, scene, events } = await ready();
 
 		session.measurement.start();
 		events.onPick(EIGER);
 		events.onPick(MATTERHORN);
+		events.onPick(MONT_BLANC);
+		expect(scene.picking.at(-1)).toBe(true);
+		session.measurement.finish();
 
-		expect(scene.picking).toEqual([true, true, false]);
-		expect(session.measurement.snapshot()).toMatchObject({
-			phase: 'complete',
-			first: EIGER,
-			second: MATTERHORN
-		});
+		expect(scene.picking).toEqual([true, true, true, true, false]);
+		expect(session.measurement.snapshot()).toMatchObject({ phase: 'finished' });
+		expect(pathOf(session.measurement.snapshot())!.points).toEqual([EIGER, MATTERHORN, MONT_BLANC]);
+	});
+
+	it('takes no pick once finished, and takes picks again after a new measurement', async () => {
+		const { session, scene, events } = await ready();
+		session.measurement.start();
+		events.onPick(EIGER);
+		events.onPick(MATTERHORN);
+		session.measurement.finish();
+
+		events.onPick(MONT_BLANC);
+		expect(pathOf(session.measurement.snapshot())!.points).toEqual([EIGER, MATTERHORN]);
+
+		session.measurement.clear();
+		events.onPick(MONT_BLANC);
+
+		expect(pathOf(session.measurement.snapshot())!.points).toEqual([MONT_BLANC]);
+		expect(scene.picking.at(-1)).toBe(true);
 	});
 
 	it('hands the scene each drawing as the measurement changes, and takes it away on stop', async () => {
@@ -615,17 +633,32 @@ describe('TopoMapSession measurement', () => {
 		session.measurement.start();
 		events.onPick(EIGER);
 		events.onPick(MATTERHORN);
+		events.onPick(MONT_BLANC);
+		session.measurement.undo();
+		session.measurement.finish();
 		session.measurement.clear();
 		session.measurement.stop();
 
-		expect(scene.drawings.map((drawing) => drawing?.endpoints.length)).toEqual([
-			undefined,
-			1,
-			2,
-			undefined,
-			undefined
-		]);
+		expect(
+			scene.drawings.map(
+				(drawing) => drawing && [drawing.endpoints.length, drawing.vertices.length]
+			)
+		).toEqual([undefined, [1, 0], [2, 0], [2, 1], [2, 0], [2, 0], undefined, undefined]);
 		expect(scene.picking.at(-1)).toBe(false);
+	});
+
+	it('draws the finished path as it drew it while extending, and clears it with a new measurement', async () => {
+		const { session, scene, events } = await ready();
+		session.measurement.start();
+		events.onPick(EIGER);
+		events.onPick(MATTERHORN);
+		const extending = scene.drawings.at(-1);
+
+		session.measurement.finish();
+
+		expect(scene.drawings.at(-1)).toEqual(extending);
+		session.measurement.clear();
+		expect(scene.drawings.at(-1)).toBeUndefined();
 	});
 
 	it('takes the middle of the map as the next place', async () => {
@@ -635,7 +668,7 @@ describe('TopoMapSession measurement', () => {
 		session.measurement.start();
 		session.pickMapCenter();
 
-		expect(session.measurement.snapshot()).toEqual({ phase: 'second', first: scene.middle });
+		expect(pathOf(session.measurement.snapshot())!.points).toEqual([scene.middle]);
 	});
 
 	it('takes no place from a map that is not there', () => {
@@ -660,6 +693,21 @@ describe('TopoMapSession measurement', () => {
 		expect(factory.scenes[0]!.drawings[0]?.endpoints).toEqual([[EIGER.longitude, EIGER.latitude]]);
 	});
 
+	it('drops a long measurement, finished or not, when the summit changes to another place', async () => {
+		const { session, scene } = await ready();
+		session.measurement.start();
+		session.measurement.place(EIGER);
+		session.measurement.place(MATTERHORN);
+		session.measurement.place(MONT_BLANC);
+		session.measurement.finish();
+
+		session.setSummit({ ...ACONCAGUA, latitude: -49.27, longitude: -72.94 });
+
+		expect(session.measurement.snapshot()).toEqual({ phase: 'inactive' });
+		expect(scene.drawings.at(-1)).toBeUndefined();
+		expect(scene.picking.at(-1)).toBe(false);
+	});
+
 	it('drops the measurement when the summit changes to another place', async () => {
 		const { session, scene } = await ready();
 		session.measurement.start();
@@ -680,7 +728,7 @@ describe('TopoMapSession measurement', () => {
 		session.setSummit({ ...ACONCAGUA, elevationText: '22,838 ft' });
 		session.setUnitSystem('imperial');
 
-		expect(session.measurement.snapshot()).toEqual({ phase: 'second', first: EIGER });
+		expect(pathOf(session.measurement.snapshot())!.points).toEqual([EIGER]);
 	});
 
 	it('keeps it through the controls that only move the camera', async () => {
@@ -688,6 +736,7 @@ describe('TopoMapSession measurement', () => {
 		session.measurement.start();
 		session.measurement.place(EIGER);
 		session.measurement.place(MATTERHORN);
+		session.measurement.place(MONT_BLANC);
 		const before = session.measurement.snapshot();
 
 		session.returnToSummit();
@@ -907,7 +956,7 @@ describe('TopoMapSession tools', () => {
 		events.onPick(EIGER);
 
 		expect(session.inspection.snapshot()).toEqual({ phase: 'inactive' });
-		expect(session.measurement.snapshot()).toEqual({ phase: 'second', first: EIGER });
+		expect(pathOf(session.measurement.snapshot())!.points).toEqual([EIGER]);
 	});
 
 	it('takes no pick when neither tool is on', async () => {

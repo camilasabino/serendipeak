@@ -160,7 +160,7 @@ function topoGestureRows(
 						{
 							icon: 'measure' as const,
 							action: 'Measure',
-							description: 'With Measure distance on, click two points'
+							description: 'With Measure distance on, click points to trace a path'
 						}
 					]
 				: []),
@@ -205,7 +205,7 @@ function topoGestureRows(
 						icon: 'measure' as const,
 						action: 'Measure',
 						description:
-							'With Measure distance on, tap two points. Dragging, pinching or scrolling never places one'
+							'With Measure distance on, tap points to trace a path. Dragging, pinching or scrolling never places one'
 					}
 				]
 			: []),
@@ -288,7 +288,7 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 							icon: 'measure' as const,
 							action: 'Measure distance',
 							description:
-								'Straight-line distance between two points. Use map center, or Enter on the map, takes its middle'
+								'Total distance along the points you place, in a straight line from one to the next. Use map center, or Enter on the map, takes its middle'
 						}
 					]
 				: []),

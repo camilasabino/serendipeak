@@ -27,15 +27,16 @@ interface Pixel {
 type CompatibilityMouseEvent = MouseEvent & { sourceCapabilities?: { firesTouchEvents?: boolean } };
 
 /**
- * The rubber band: a dashed, quieter copy of the measurement line from the first place to wherever
- * the reader is about to choose the second, in its own runtime source under the finished layers so
- * the first place stays on top of it. It exists only while the second place is awaited.
+ * The rubber band: a dashed, quieter copy of the measurement line from the last place chosen to
+ * wherever the reader is about to choose the next, in its own runtime source under the committed
+ * layers so that place stays on top of it. It exists only while a place is awaited after the first,
+ * and only that one leg is built as the pointer moves: the path chosen so far is not touched.
  *
  * The end is the mouse pointer while it is over the map and no button is held (a held button is a
  * drag of the map, and the line returns where the pointer is released), kept as a pixel and read through the map
  * each time, so a camera that moves under a resting pointer never leaves it on old ground. With no
  * pointer over the map and the keyboard in use inside the map's region, it is the map's centre,
- * the place Mark center takes. A touch never drives it: a finger moving is a drag, a pinch or a
+ * the place Use map center takes. A touch never drives it: a finger moving is a drag, a pinch or a
  * scroll, and the places a tap chooses are drawn by the finished layers. Pointer and camera moves
  * redraw at most once a frame, straight to the map and never through React.
  */
@@ -116,7 +117,7 @@ export class MeasurementPreviewLayer {
 	update(drawing: MeasurementDrawing | undefined, picking: boolean): void {
 		this.drawing = drawing;
 		this.picking = picking;
-		this.followFocus(this.awaitingSecond());
+		this.followFocus(this.awaitingNext());
 		this.render();
 	}
 
@@ -134,8 +135,8 @@ export class MeasurementPreviewLayer {
 		this.map.off('move', this.schedule);
 	}
 
-	private awaitingSecond(): boolean {
-		return this.picking && this.drawing?.endpoints.length === 1;
+	private awaitingNext(): boolean {
+		return this.picking && this.drawing !== undefined;
 	}
 
 	// Arrow properties: attached and detached as the same listener.
@@ -160,7 +161,7 @@ export class MeasurementPreviewLayer {
 	};
 
 	private readonly schedule = (): void => {
-		if (this.disposed || this.frame !== undefined || !this.awaitingSecond()) {
+		if (this.disposed || this.frame !== undefined || !this.awaitingNext()) {
 			return;
 		}
 		this.frame = requestAnimationFrame(() => {
@@ -193,7 +194,7 @@ export class MeasurementPreviewLayer {
 		if (this.disposed || !this.installed) {
 			return;
 		}
-		const preview = this.awaitingSecond()
+		const preview = this.awaitingNext()
 			? previewOf(this.drawing, this.picking, this.endpoint())
 			: undefined;
 		if (!preview && !this.drawn) {

@@ -281,7 +281,7 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 		await test.step('starting to inspect takes a measurement away', async () => {
 			await measure(page).click();
 			await page.mouse.click(a.x, a.y);
-			await expect(measurementCard(page)).toContainText('Select the second point');
+			await expect(measurementCard(page)).toContainText('Select the next point');
 			await markerShownAt(page, a, true);
 
 			await inspect(page).click();
@@ -314,7 +314,7 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 			await page.mouse.click(a.x, a.y);
 			await page.mouse.click(b.x, b.y);
 
-			await expect(measurementCard(page)).toContainText('Straight-line distance');
+			await expect(measurementCard(page)).toContainText('Total distance');
 			await expect(inspectionCard(page)).toHaveCount(0);
 		});
 

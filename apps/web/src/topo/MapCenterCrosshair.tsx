@@ -1,6 +1,6 @@
 import styles from './ToolPanel.module.css';
 
-/** The middle of the map, marked while a tool takes places: the place Mark center and Enter take. */
+/** The middle of the map, marked while a tool takes places: the place Use map center and Enter take. */
 export function MapCenterCrosshair({ shown }: { shown: boolean }) {
 	if (!shown) {
 		return null;

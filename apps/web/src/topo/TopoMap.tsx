@@ -240,23 +240,24 @@ export function TopoMap({
 	}, [nearby, attempt]);
 
 	// The card is an obstacle the neighbours' marks keep clear of, and it appears, changes size and goes
-	// with the measurement or the inspection. A layout effect, so they are placed again before the card
-	// is painted.
+	// with the measurement or the inspection: a measurement's card is taller once it has a total, with no
+	// change of phase, so any change of the measurement places them again. A layout effect, so they are
+	// placed again before the card is painted.
 	useLayoutEffect(() => {
 		if (status === 'ready') {
 			sessionRef.current?.overlayChanged();
 		}
-	}, [status, measurement.phase, inspection.phase, unitSystem]);
+	}, [status, measurement, inspection.phase, unitSystem]);
 
-	// Starting a tool moves focus into its card, where Mark center is: a keyboard reader pans with the
-	// arrow keys, then takes the middle of the map from there. Only one card is ever on, so one button
-	// ref serves both.
+	// Starting a tool, or a new measurement, moves focus into its card, where Use map center is: a
+	// keyboard reader pans with the arrow keys, then takes the middle of the map from there. Only one
+	// card is ever on, so one button ref serves both.
 	useEffect(() => {
 		if ((measuring || inspecting) && focusMarkCenter.current) {
 			focusMarkCenter.current = false;
 			markCenterRef.current?.focus();
 		}
-	}, [measuring, inspecting]);
+	}, [measuring, inspecting, measurement.phase]);
 
 	const toggleMeasuring = () => {
 		const tool = sessionRef.current?.measurement;
@@ -266,6 +267,10 @@ export function TopoMap({
 		}
 		focusMarkCenter.current = true;
 		tool?.start();
+	};
+	const newMeasurement = () => {
+		focusMarkCenter.current = true;
+		sessionRef.current?.measurement.clear();
 	};
 	const doneMeasuring = () => {
 		sessionRef.current?.measurement.stop();
@@ -370,7 +375,10 @@ export function TopoMap({
 							state={measurement}
 							markCenterRef={markCenterRef}
 							onMarkCenter={() => sessionRef.current?.pickMapCenter()}
+							onUndo={() => sessionRef.current?.measurement.undo()}
+							onFinish={() => sessionRef.current?.measurement.finish()}
 							onClear={() => sessionRef.current?.measurement.clear()}
+							onNew={newMeasurement}
 							onDone={doneMeasuring}
 						/>
 						<InspectionPanel

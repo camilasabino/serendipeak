@@ -1,14 +1,16 @@
 import type { Coordinates } from '../api/contract';
 import {
 	clearMeasurement,
+	finishMeasurement,
 	INACTIVE,
 	placePoint,
 	startMeasurement,
+	undoPoint,
 	type MeasurementState
 } from './measurement';
 
 /**
- * The measurement the reader is making on one map. It holds the state the pure transitions in
+ * The measurement the reader is making on one map, a path of places added one by one. It holds the state the pure transitions in
  * `measurement.ts` produce and tells whoever draws or words it when that changes, so neither the map's
  * renderer nor the page keeps a copy. A transition that changes nothing is never announced, and the
  * snapshot is the same object until it does.
@@ -35,6 +37,15 @@ export class TopoMeasurement {
 		this.move(placePoint(this.state, place));
 	}
 
+	undo(): void {
+		this.move(undoPoint(this.state));
+	}
+
+	finish(): void {
+		this.move(finishMeasurement(this.state));
+	}
+
+	/** Forgets the places and keeps measuring: Clear while extending, New measurement once finished. */
 	clear(): void {
 		this.move(clearMeasurement(this.state));
 	}

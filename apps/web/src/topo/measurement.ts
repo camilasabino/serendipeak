@@ -2,27 +2,46 @@ import type { Coordinates } from '../api/contract';
 import { EARTH_RADIUS_KM, greatCircleDistanceKm } from '../nearby/greatCircle';
 
 /**
- * Where a two-point measurement stands. A place is stored as a geographic position, never as a
- * pixel, so it stays where the reader put it through every pan, zoom and resize.
+ * The places chosen so far, in order, and what they measure. A place is stored as a geographic
+ * position, never as a pixel, so it stays where the reader put it through every pan, zoom and resize.
+ */
+export interface MeasuredPath {
+	/** At least one place. */
+	points: readonly Coordinates[];
+	/** The distance from each place to the next, so one fewer than there are places. */
+	legsKm: readonly number[];
+	/** The sum of `legsKm`, in order and at full precision: the figure the reader is told. */
+	distanceKm: number;
+}
+
+/**
+ * Where a measurement stands. Places are added one at a time until the reader finishes, and no
+ * further place ever overwrites a finished result: only starting over does.
  */
 export type MeasurementState =
 	| { phase: 'inactive' }
 	| { phase: 'first' }
-	| { phase: 'second'; first: Coordinates }
-	| { phase: 'complete'; first: Coordinates; second: Coordinates; distanceKm: number };
+	| { phase: 'extending'; path: MeasuredPath }
+	| { phase: 'finished'; path: MeasuredPath };
 
 export const INACTIVE: MeasurementState = { phase: 'inactive' };
 
 /** Longitude, latitude: the order GeoJSON and the map take. */
 export type LngLat = readonly [longitude: number, latitude: number];
 
-/** What the map draws for a measurement: the places chosen, and the line between them if any. */
+/** What the map draws for a measurement: the places chosen, and the line through them if any. */
 export interface MeasurementDrawing {
+	/** The first place and the last: the first alone while it is the only one. */
 	endpoints: readonly LngLat[];
+	/** The places between the first and the last, which the map draws smaller. */
+	vertices: readonly LngLat[];
+	/** The last place chosen, where the line to the next one starts. */
+	last: LngLat;
 	/**
-	 * The route of the distance the figure states, in parts: an arc that leaves the latitudes the map
-	 * can show is cut there rather than clamped to the map's edge. Longitudes run on from one point to
-	 * the next, so an arc across the antimeridian is one line, not one that spans the world.
+	 * The route of the distance the figure states, in parts: each leg is a geodesic of its own, and one
+	 * that leaves the latitudes the map can show is cut there rather than clamped to the map's edge.
+	 * Longitudes run on from one point to the next within a leg, so an arc across the antimeridian is
+	 * one line, not one that spans the world.
 	 */
 	line: readonly (readonly LngLat[])[];
 }
@@ -37,8 +56,14 @@ const ARC_MAX_SEGMENTS = 360;
 /** Closer than this to the antipode the great circle between two places is not unique. */
 const MIN_SIN_ANGLE = 1e-9;
 
+/** Whether the map is waiting for a place: from entering the mode until the reader finishes. */
 export function isPicking(state: MeasurementState): boolean {
-	return state.phase === 'first' || state.phase === 'second';
+	return state.phase === 'first' || state.phase === 'extending';
+}
+
+/** The places chosen, if any have been. */
+export function pathOf(state: MeasurementState): MeasuredPath | undefined {
+	return state.phase === 'extending' || state.phase === 'finished' ? state.path : undefined;
 }
 
 /**
@@ -70,8 +95,9 @@ export function startMeasurement(state: MeasurementState): MeasurementState {
 }
 
 /**
- * Takes the next place. Once both are chosen a place never overwrites the result: only clearing
- * does. A position that cannot be measured is ignored, so the state never holds one.
+ * Adds a place to the end of the path. A position that cannot be measured is ignored, so the state
+ * never holds one; so is any place once the measurement is finished. A place the same as the last one
+ * is kept, as a leg of no length.
  */
 export function placePoint(state: MeasurementState, place: Coordinates): MeasurementState {
 	const point = normalizeCoordinates(place);
@@ -79,62 +105,99 @@ export function placePoint(state: MeasurementState, place: Coordinates): Measure
 		return state;
 	}
 	if (state.phase === 'first') {
-		return { phase: 'second', first: point };
+		return { phase: 'extending', path: { points: [point], legsKm: [], distanceKm: 0 } };
 	}
-	if (state.phase !== 'second') {
+	if (state.phase !== 'extending') {
 		return state;
 	}
-	const distanceKm = greatCircleDistanceKm(state.first, point);
+	const { points, legsKm } = state.path;
+	const legKm = greatCircleDistanceKm(points[points.length - 1]!, point);
+	if (!Number.isFinite(legKm)) {
+		return state;
+	}
+	const legs = [...legsKm, legKm];
 
-	return Number.isFinite(distanceKm)
-		? { phase: 'complete', first: state.first, second: point, distanceKm }
+	return {
+		phase: 'extending',
+		path: { points: [...points, point], legsKm: legs, distanceKm: sumOf(legs) }
+	};
+}
+
+/** Takes the last place away, and the first leaves the measurement waiting for one. Only while extending. */
+export function undoPoint(state: MeasurementState): MeasurementState {
+	if (state.phase !== 'extending') {
+		return state;
+	}
+	const { points, legsKm } = state.path;
+	if (points.length === 1) {
+		return { phase: 'first' };
+	}
+	const legs = legsKm.slice(0, -1);
+
+	return {
+		phase: 'extending',
+		path: { points: points.slice(0, -1), legsKm: legs, distanceKm: sumOf(legs) }
+	};
+}
+
+/** Stops taking places and keeps the result. It needs at least one leg to keep; otherwise nothing changes. */
+export function finishMeasurement(state: MeasurementState): MeasurementState {
+	return state.phase === 'extending' && state.path.legsKm.length > 0
+		? { phase: 'finished', path: state.path }
 		: state;
 }
 
-/** Forgets the places and keeps measuring. Not measuring, nothing changes. */
+/** Forgets the places and waits for a first one, in the mode still. Not measuring, nothing changes. */
 export function clearMeasurement(state: MeasurementState): MeasurementState {
 	return state.phase === 'inactive' || state.phase === 'first' ? state : { phase: 'first' };
 }
 
+function sumOf(legsKm: readonly number[]): number {
+	return legsKm.reduce((total, legKm) => total + legKm, 0);
+}
+
 export function drawingOf(state: MeasurementState): MeasurementDrawing | undefined {
-	if (state.phase === 'second') {
-		return { endpoints: [lngLatOf(state.first)], line: [] };
-	}
-	if (state.phase !== 'complete') {
+	const path = pathOf(state);
+	if (!path) {
 		return undefined;
 	}
+	const { points, legsKm } = path;
+	const places = points.map(lngLatOf);
+	const last = places[places.length - 1]!;
 
 	return {
-		endpoints: [lngLatOf(state.first), lngLatOf(state.second)],
-		line: geodesicLine(state.first, state.second, state.distanceKm)
+		endpoints: places.length === 1 ? [last] : [places[0]!, last],
+		vertices: places.slice(1, -1),
+		last,
+		line: legsKm.flatMap((legKm, index) => geodesicLine(points[index]!, points[index + 1]!, legKm))
 	};
 }
 
-/** The provisional line from the first place to wherever the reader is about to choose the second. */
+/** The provisional line from the last place to wherever the reader is about to choose the next. */
 export interface MeasurementPreview {
-	/** Drawn by the same geodesic as the finished line, so the two agree for the same places. */
+	/** Drawn by the same geodesic as a committed leg, so the two agree for the same places. */
 	line: readonly (readonly LngLat[])[];
 	/** Where the line ends, with its longitude wrapped as a chosen place's is. */
 	end: LngLat;
 }
 
 /**
- * The preview for what the map is drawing now, or undefined when there is none: only while the
- * second place is awaited (`drawing` holds the first place alone) and picking is on, and only for an
- * end that can be measured. The end is a geographic position, so the preview stays right as the
- * camera moves.
+ * The preview for what the map is drawing now, or undefined when there is none: only while a place
+ * is awaited after the first (`drawing` has a last place and picking is on), and only for an end that
+ * can be measured. Only that one leg is built, so moving the cursor never redraws the path chosen so
+ * far. The end is a geographic position, so the preview stays right as the camera moves.
  */
 export function previewOf(
 	drawing: MeasurementDrawing | undefined,
 	picking: boolean,
 	to: Coordinates | undefined
 ): MeasurementPreview | undefined {
-	const first = drawing?.endpoints.length === 1 ? drawing.endpoints[0] : undefined;
+	const last = drawing?.last;
 	const end = to && normalizeCoordinates(to);
-	if (!picking || !first || !end) {
+	if (!picking || !last || !end) {
 		return undefined;
 	}
-	const origin = { latitude: first[1], longitude: first[0] };
+	const origin = { latitude: last[1], longitude: last[0] };
 
 	return {
 		line: geodesicLine(origin, end, greatCircleDistanceKm(origin, end)),

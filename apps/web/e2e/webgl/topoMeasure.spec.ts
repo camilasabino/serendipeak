@@ -57,8 +57,13 @@ const ready = (page: Page) => region(page).getByRole('button', { name: 'Zoom in 
 const measure = (page: Page) => region(page).getByRole('button', { name: 'Measure distance' });
 const card = (page: Page) => region(page).getByRole('group', { name: 'Distance measurement' });
 const markCenter = (page: Page) => card(page).getByRole('button', { name: 'Use map center' });
+const undo = (page: Page) => card(page).getByRole('button', { name: 'Undo last point' });
+const finish = (page: Page) => card(page).getByRole('button', { name: 'Finish measurement' });
 const clear = (page: Page) => card(page).getByRole('button', { name: 'Clear' });
+const newMeasurement = (page: Page) => card(page).getByRole('button', { name: 'New measurement' });
 const done = (page: Page) => card(page).getByRole('button', { name: 'Done' });
+const prompt = (page: Page) => card(page).locator('p').nth(1);
+const segments = (page: Page) => card(page).getByText(/^\d+ segments?$/);
 const mapCanvas = (page: Page) => region(page).locator('canvas.maplibregl-canvas');
 const units = (page: Page) => page.getByRole('group', { name: 'Units' });
 const marks = (page: Page) => region(page).locator('[data-nearby-slug]');
@@ -99,7 +104,9 @@ async function middleOf(page: Page): Promise<Point> {
 
 /** One distance as the card words it, in kilometers or miles, whichever unit it is shown in. */
 async function figure(page: Page): Promise<{ value: number; unit: string }> {
-	const text = (await card(page).locator('p').nth(1).textContent())!.replace(/[,\s]+/g, ' ').trim();
+	const text = (await card(page).locator('[data-measurement-figure]').textContent())!
+		.replace(/[,\s]+/g, ' ')
+		.trim();
 	const [, value, unit] = /^([\d.]+|<1) (m|km|ft|mi)$/.exec(text) ?? [];
 	expect(unit, `a figure in a known unit: ${text}`).toBeDefined();
 
@@ -246,7 +253,7 @@ test.afterEach(async ({ request }) => {
 });
 
 test.describe('@webgl @lifecycle topographic distance measurement', () => {
-	test('measures two points, draws the line, and clears and exits on request', async ({
+	test('measures two points, draws the line, extends it, and clears and exits on request', async ({
 		page,
 		probe
 	}) => {
@@ -272,7 +279,7 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 		await test.step('the first click places point A and asks for the second', async () => {
 			await page.mouse.click(a.x, a.y);
 
-			await expect(card(page)).toContainText('Select the second point');
+			await expect(card(page)).toContainText('Select the next point');
 			await endpointShownAt(page, a, true);
 			await lineShownAt(page, between, false);
 		});
@@ -280,7 +287,7 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 		await test.step('the second click draws the line and states the straight-line distance', async () => {
 			await page.mouse.click(b.x, b.y);
 
-			await expect(card(page)).toContainText('Straight-line distance');
+			await expect(card(page)).toContainText('Total distance');
 			await endpointShownAt(page, b, true);
 			await lineShownAt(page, between, true);
 			const expected =
@@ -304,12 +311,17 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 				.toBe(0);
 		});
 
-		await test.step('a further click does not overwrite the result', async () => {
-			const result = await card(page).textContent();
-			await page.mouse.click(middle.x, middle.y - 60);
-			await page.mouse.dblclick(middle.x + 40, middle.y - 60);
+		await test.step('two points do not finish it: a further click extends the path', async () => {
+			const twoLegs = await kilometers(page);
+			await expect(segments(page)).toHaveText('1 segment');
+			const c = { x: middle.x + 120, y: middle.y + 170 };
 
-			await expect(card(page)).toHaveText(result!);
+			await page.mouse.click(c.x, c.y);
+
+			await expect(segments(page)).toHaveText('2 segments');
+			expect(await kilometers(page)).toBeGreaterThan(twoLegs);
+			await endpointShownAt(page, c, true);
+			await lineShownAt(page, { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2 }, true);
 		});
 
 		await test.step('Clear starts a new measurement without leaving the mode', async () => {
@@ -356,7 +368,7 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 		await measure(page).click();
 		await page.mouse.click(middle.x - 200, middle.y + 70);
 		await page.mouse.click(middle.x + 200, middle.y + 70);
-		await expect(card(page)).toContainText('Straight-line distance');
+		await expect(card(page)).toContainText('Total distance');
 		const metric = await kilometers(page);
 
 		await units(page).getByRole('button', { name: 'Imperial, feet' }).click();
@@ -379,10 +391,12 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 		const middle = await middleOf(page);
 		const a = { x: middle.x - 120, y: middle.y + 80 };
 		const b = { x: middle.x + 120, y: middle.y + 80 };
+		const c = { x: middle.x + 120, y: middle.y + 170 };
 		await measure(page).click();
 		await page.mouse.click(a.x, a.y);
 		await page.mouse.click(b.x, b.y);
-		await expect(card(page)).toContainText('Straight-line distance');
+		await page.mouse.click(c.x, c.y);
+		await expect(segments(page)).toHaveText('2 segments');
 		const result = await card(page).textContent();
 		const settled = async () => {
 			let last = '';
@@ -398,11 +412,13 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 		};
 
 		await test.step('panning carries the points with the map, and is not a click', async () => {
-			await drag(page, { x: middle.x, y: middle.y - 30 }, { x: middle.x - 70, y: middle.y - 50 });
+			// The card sits at the top of the map and takes a press that lands on it, so the drag starts below it.
+			await drag(page, { x: middle.x, y: middle.y + 30 }, { x: middle.x - 70, y: middle.y + 10 });
 
 			await expect(card(page)).toHaveText(result!);
 			await endpointShownAt(page, { x: a.x - 70, y: a.y - 20 }, true);
 			await endpointShownAt(page, { x: b.x - 70, y: b.y - 20 }, true);
+			await endpointShownAt(page, { x: c.x - 70, y: c.y - 20 }, true);
 			await endpointShownAt(page, a, false);
 		});
 
@@ -481,7 +497,7 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 			const middle = await middleOf(page);
 			await page.mouse.click(middle.x - 120, middle.y + 80);
 			await page.mouse.click(middle.x + 120, middle.y + 80);
-			await expect(card(page)).toContainText('Straight-line distance');
+			await expect(card(page)).toContainText('Total distance');
 			await lineShownAt(page, { x: middle.x, y: middle.y + 80 }, true);
 
 			await region(page).getByRole('button', { name: 'Hide mountain markers' }).click();
@@ -542,7 +558,7 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 		const middle = await middleOf(page);
 		await page.mouse.click(middle.x - 120, middle.y + 80);
 		await page.mouse.click(middle.x + 120, middle.y + 80);
-		await expect(card(page)).toContainText('Straight-line distance');
+		await expect(card(page)).toContainText('Total distance');
 
 		await page.getByRole('button', { name: '3D terrain' }).click();
 		await expect(region(page)).toHaveCount(0);
@@ -565,13 +581,13 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 			await page.keyboard.press('Enter');
 
 			await expect(markCenter(page)).toBeFocused();
-			await expect(markCenter(page)).toHaveAccessibleDescription('Select the first point');
+			await expect(markCenter(page)).toHaveAccessibleDescription(/^Select the first point/);
 		});
 
 		await test.step('Use map center takes the first point', async () => {
 			await page.keyboard.press('Enter');
 
-			await expect(card(page)).toContainText('Select the second point');
+			await expect(card(page)).toContainText('Select the next point');
 			await expect(markCenter(page)).toBeFocused();
 		});
 
@@ -580,19 +596,20 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 			for (let press = 0; press < 3; press += 1) {
 				await page.keyboard.press('ArrowRight');
 			}
-			await expect(card(page)).toContainText('Select the second point');
+			await expect(card(page)).toContainText('Select the next point');
 			await summitSettled(page);
 			await page.keyboard.press('Enter');
 
-			await expect(card(page)).toContainText('Straight-line distance');
+			await expect(card(page)).toContainText('Total distance');
 			expect(await kilometers(page)).toBeGreaterThan(0);
 		});
 
-		await test.step('Use map center has nothing to do now, and stays reachable', async () => {
-			await expect(markCenter(page)).toHaveAttribute('aria-disabled', 'true');
+		await test.step('Use map center keeps adding points until the measurement is finished', async () => {
+			await expect(markCenter(page)).not.toHaveAttribute('aria-disabled', 'true');
 			await markCenter(page).focus();
 			await page.keyboard.press('Enter');
-			await expect(card(page)).toContainText('Straight-line distance');
+
+			await expect(segments(page)).toHaveText('2 segments');
 		});
 
 		await test.step('Clear keeps focus, and Escape leaves the mode', async () => {
@@ -623,8 +640,482 @@ test.describe('@webgl @lifecycle topographic distance measurement', () => {
 	});
 });
 
+test.describe('@webgl @lifecycle topographic multi-segment measurement', () => {
+	const inspect = (page: Page) => region(page).getByRole('button', { name: 'Get coordinates' });
+	const coordinatesCard = (page: Page) => region(page).getByRole('group', { name: 'Coordinates' });
+	const announcement = (page: Page) => region(page).getByRole('status').filter({ hasText: /\S/ });
+
+	interface Trace {
+		points: Point[];
+		legs: [Point, Point][];
+	}
+
+	/** A zigzag across the map, away from the card and the controls, each leg well apart from the next. */
+	async function zigzag(page: Page): Promise<Trace> {
+		const middle = await middleOf(page);
+		const points = [
+			{ x: middle.x - 180, y: middle.y + 90 },
+			{ x: middle.x - 60, y: middle.y + 30 },
+			{ x: middle.x + 60, y: middle.y + 110 },
+			{ x: middle.x + 180, y: middle.y + 50 }
+		];
+
+		return {
+			points,
+			legs: points.slice(1).map((point, index) => [points[index]!, point] as [Point, Point])
+		};
+	}
+
+	const midpoint = ([from, to]: [Point, Point]): Point => ({
+		x: (from.x + to.x) / 2,
+		y: (from.y + to.y) / 2
+	});
+
+	async function placeAll(page: Page, points: Point[]) {
+		for (const point of points) {
+			await page.mouse.click(point.x, point.y);
+		}
+	}
+
+	test('traces a path of several points, totals every leg and draws the whole polyline', async ({
+		page,
+		probe
+	}) => {
+		await open(page, probe, MONT_BLANC);
+		const { points, legs } = await zigzag(page);
+		await measure(page).click();
+
+		await test.step('each point adds a segment and the card keeps counting', async () => {
+			await page.mouse.click(points[0]!.x, points[0]!.y);
+			await expect(prompt(page)).toContainText('Select the next point to extend the path');
+			await expect(segments(page)).toHaveCount(0);
+
+			await page.mouse.click(points[1]!.x, points[1]!.y);
+			await expect(segments(page)).toHaveText('1 segment');
+			await page.mouse.click(points[2]!.x, points[2]!.y);
+			await expect(segments(page)).toHaveText('2 segments');
+			await page.mouse.click(points[3]!.x, points[3]!.y);
+			await expect(segments(page)).toHaveText('3 segments');
+			await expect(card(page)).toContainText('Total distance');
+		});
+
+		await test.step('the total is the sum of the legs, not the way from the first point to the last', async () => {
+			const perPixel = (await metersPerPixel(page, MONT_BLANC.coordinates.latitude)) / 1000;
+			const walked = legs.reduce(
+				(sum, [from, to]) => sum + Math.hypot(to.x - from.x, to.y - from.y),
+				0
+			);
+			const direct = Math.hypot(points[3]!.x - points[0]!.x, points[3]!.y - points[0]!.y);
+
+			const total = await kilometers(page);
+
+			expect(total).toBeGreaterThan(walked * perPixel * 0.98);
+			expect(total).toBeLessThan(walked * perPixel * 1.02);
+			expect(total).toBeGreaterThan(direct * perPixel * 1.1);
+		});
+
+		await test.step('every leg is drawn, the ends full size and the points between them smaller', async () => {
+			for (const leg of legs) {
+				await lineShownAt(page, midpoint(leg), true);
+			}
+			for (const point of points) {
+				await endpointShownAt(page, point, true);
+			}
+		});
+
+		await test.step('it does not finish by itself, and the card still takes points', async () => {
+			await expect(finish(page)).toBeVisible();
+			await expect(newMeasurement(page)).toHaveCount(0);
+			await expect(measure(page)).toHaveAttribute('aria-pressed', 'true');
+		});
+	});
+
+	test('Undo takes back the last point, its leg and its share of the total, down to none', async ({
+		page,
+		probe
+	}) => {
+		await open(page, probe, MONT_BLANC);
+		const { points, legs } = await zigzag(page);
+		await measure(page).click();
+		await placeAll(page, points);
+		await expect(segments(page)).toHaveText('3 segments');
+		const totals = [await kilometers(page)];
+
+		await test.step('one point back: the last leg, its end and the total go', async () => {
+			await undo(page).click();
+
+			await expect(segments(page)).toHaveText('2 segments');
+			totals.push(await kilometers(page));
+			expect(totals[1]).toBeLessThan(totals[0]!);
+			await lineShownAt(page, midpoint(legs[2]!), false);
+			await endpointShownAt(page, points[3]!, false);
+			await lineShownAt(page, midpoint(legs[1]!), true);
+			await endpointShownAt(page, points[2]!, true);
+		});
+
+		await test.step('adding the point again brings the total back', async () => {
+			await page.mouse.click(points[3]!.x, points[3]!.y);
+
+			await expect(segments(page)).toHaveText('3 segments');
+			expect(await kilometers(page)).toBeCloseTo(totals[0]!, 1);
+		});
+
+		await test.step('undoing down to the first point leaves it alone, then none', async () => {
+			await undo(page).click();
+			await undo(page).click();
+			await undo(page).click();
+			await expect(segments(page)).toHaveCount(0);
+			await expect(prompt(page)).toContainText('Select the next point to extend the path');
+			await endpointShownAt(page, points[0]!, true);
+			await lineShownAt(page, midpoint(legs[0]!), false);
+
+			await undo(page).click();
+
+			await expect(prompt(page)).toContainText('Select the first point');
+			await endpointShownAt(page, points[0]!, false);
+			await expect(undo(page)).toHaveAttribute('aria-disabled', 'true');
+			await expect(finish(page)).toHaveAttribute('aria-disabled', 'true');
+			await expect(clear(page)).toHaveAttribute('aria-disabled', 'true');
+			await expect(measure(page)).toHaveAttribute('aria-pressed', 'true');
+		});
+
+		await test.step('a path can be started again straight away', async () => {
+			await placeAll(page, points.slice(0, 2));
+
+			await expect(segments(page)).toHaveText('1 segment');
+		});
+	});
+
+	test('the preview runs from the latest point, and only from it', async ({ page, probe }) => {
+		await open(page, probe, MONT_BLANC);
+		const middle = await middleOf(page);
+		const a = { x: middle.x - 150, y: middle.y + 60 };
+		const b = { x: middle.x - 50, y: middle.y + 60 };
+		const c = { x: middle.x + 50, y: middle.y + 60 };
+		const pointer = { x: middle.x + 50, y: middle.y + 150 };
+		await measure(page).click();
+		await placeAll(page, [a, b, c]);
+
+		await page.mouse.move(pointer.x, pointer.y, { steps: 6 });
+
+		await previewEndAt(page, pointer, true);
+		await dashedAlong(page, c, pointer, true);
+		await dashedAlong(page, a, pointer, false);
+		await dashedAlong(page, b, pointer, false);
+
+		await test.step('adding the point moves where the preview starts from', async () => {
+			await page.mouse.click(pointer.x, pointer.y);
+			const next = { x: pointer.x + 120, y: pointer.y - 20 };
+			await page.mouse.move(next.x, next.y, { steps: 6 });
+
+			await previewEndAt(page, next, true);
+			await dashedAlong(page, pointer, next, true);
+			await dashedAlong(page, c, next, false);
+		});
+
+		await test.step('Undo moves it back to the point before', async () => {
+			await undo(page).click();
+			const next = { x: c.x + 120, y: c.y + 30 };
+			await page.mouse.move(next.x, next.y, { steps: 6 });
+
+			await previewEndAt(page, next, true);
+			await dashedAlong(page, c, next, true);
+		});
+	});
+
+	test('Finish keeps the result on the map, stops taking points and offers a new measurement', async ({
+		page,
+		probe
+	}) => {
+		await open(page, probe, MONT_BLANC);
+		const { points, legs } = await zigzag(page);
+		await measure(page).click();
+		await placeAll(page, points);
+		await expect(segments(page)).toHaveText('3 segments');
+		const result = await card(page).locator('[data-measurement-figure]').textContent();
+
+		await test.step('the card keeps the total and its segments and swaps its actions', async () => {
+			await finish(page).click();
+
+			await expect(card(page).locator('[data-measurement-figure]')).toHaveText(result!);
+			await expect(segments(page)).toHaveText('3 segments');
+			await expect(card(page).getByRole('button')).toHaveText(['New measurement', 'Done']);
+			await expect(card(page)).toBeFocused();
+			await expect(announcement(page)).toContainText(
+				/Measurement finished\. Total distance: .+, 3 segments/
+			);
+		});
+
+		await test.step('the polyline and its points stay, and the preview and the crosshair go', async () => {
+			await page.mouse.move(points[3]!.x + 60, points[3]!.y + 10, { steps: 4 });
+			for (const leg of legs) {
+				await lineShownAt(page, midpoint(leg), true);
+			}
+			for (const point of points) {
+				await endpointShownAt(page, point, true);
+			}
+			await previewEndAt(page, { x: points[3]!.x + 60, y: points[3]!.y + 10 }, false);
+			await dashedAlong(page, points[3]!, { x: points[3]!.x + 60, y: points[3]!.y + 10 }, false);
+		});
+
+		await test.step('a click on the map neither adds a point nor changes the result', async () => {
+			const middle = await middleOf(page);
+			// Below the path and clear of the card, which sits at the top of the map.
+			const bare = { x: middle.x + 20, y: middle.y + 175 };
+			await page.mouse.click(bare.x, bare.y);
+			await framesPass(page);
+
+			await expect(segments(page)).toHaveText('3 segments');
+			await expect(card(page).locator('[data-measurement-figure]')).toHaveText(result!);
+			await endpointShownAt(page, bare, false);
+		});
+
+		await test.step('the result survives a pan, which is not a click either', async () => {
+			const middle = await middleOf(page);
+			await drag(page, { x: middle.x, y: middle.y + 20 }, { x: middle.x - 40, y: middle.y + 20 });
+
+			await expect(card(page).locator('[data-measurement-figure]')).toHaveText(result!);
+			await endpointShownAt(page, { x: points[3]!.x - 40, y: points[3]!.y }, true);
+		});
+
+		await test.step('a new measurement clears it, asks for a first point and takes the focus', async () => {
+			await newMeasurement(page).click();
+
+			await expect(prompt(page)).toContainText('Select the first point');
+			await expect(markCenter(page)).toBeFocused();
+			await expect(measure(page)).toHaveAttribute('aria-pressed', 'true');
+			await endpointShownAt(page, { x: points[3]!.x - 40, y: points[3]!.y }, false);
+			await lineShownAt(page, { x: midpoint(legs[0]!).x - 40, y: midpoint(legs[0]!).y }, false);
+			await page.mouse.click(points[0]!.x, points[0]!.y);
+			await expect(prompt(page)).toContainText('Select the next point');
+		});
+	});
+
+	test('Done leaves a finished path and takes everything of it away', async ({ page, probe }) => {
+		await open(page, probe, MONT_BLANC);
+		const { points, legs } = await zigzag(page);
+		await measure(page).click();
+		await placeAll(page, points);
+		await finish(page).click();
+		await lineShownAt(page, midpoint(legs[1]!), true);
+
+		await done(page).click();
+
+		await expect(card(page)).toHaveCount(0);
+		await expect(measure(page)).toBeFocused();
+		await expect(measure(page)).toHaveAttribute('aria-pressed', 'false');
+		for (const leg of legs) {
+			await lineShownAt(page, midpoint(leg), false);
+		}
+		await endpointShownAt(page, points[2]!, false);
+	});
+
+	test('Clear forgets a long path and keeps measuring', async ({ page, probe }) => {
+		await open(page, probe, MONT_BLANC);
+		const { points, legs } = await zigzag(page);
+		await measure(page).click();
+		await placeAll(page, points);
+
+		await clear(page).click();
+
+		await expect(prompt(page)).toContainText('Select the first point');
+		await expect(measure(page)).toHaveAttribute('aria-pressed', 'true');
+		for (const leg of legs) {
+			await lineShownAt(page, midpoint(leg), false);
+		}
+		await endpointShownAt(page, points[1]!, false);
+		await placeAll(page, [points[0]!]);
+		await expect(prompt(page)).toContainText('Select the next point');
+	});
+
+	test('rewords the total of a path when the units change, and nothing else', async ({
+		page,
+		probe
+	}) => {
+		await open(page, probe, MONT_BLANC);
+		const { points, legs } = await zigzag(page);
+		await measure(page).click();
+		await placeAll(page, points);
+		await expect(segments(page)).toHaveText('3 segments');
+		const metric = await kilometers(page);
+
+		await units(page).getByRole('button', { name: 'Imperial, feet' }).click();
+
+		expect(['ft', 'mi']).toContain((await figure(page)).unit);
+		expect(Math.abs((await kilometers(page)) - metric) / metric).toBeLessThan(0.01);
+		await expect(segments(page)).toHaveText('3 segments');
+		for (const leg of legs) {
+			await lineShownAt(page, midpoint(leg), true);
+		}
+
+		await units(page).getByRole('button', { name: 'Metric, meters' }).click();
+		expect(await kilometers(page)).toBeCloseTo(metric, 5);
+	});
+
+	test('measures a path along the shortest way across the antimeridian', async ({
+		page,
+		probe
+	}) => {
+		await open(page, probe, TAVEUNI);
+		const middle = await middleOf(page);
+		const points = [
+			{ x: middle.x - 140, y: middle.y + 60 },
+			{ x: middle.x + 20, y: middle.y + 100 },
+			{ x: middle.x + 200, y: middle.y + 60 }
+		];
+		await measure(page).click();
+
+		await placeAll(page, points);
+
+		await expect(segments(page)).toHaveText('2 segments');
+		const total = await kilometers(page);
+		expect(total).toBeGreaterThan(5);
+		expect(total).toBeLessThan(40);
+		await lineShownAt(page, midpoint([points[0]!, points[1]!]), true);
+		await lineShownAt(page, midpoint([points[1]!, points[2]!]), true);
+	});
+
+	test('can be built, undone, finished and restarted from the keyboard alone', async ({
+		page,
+		probe
+	}) => {
+		await open(page, probe, MONT_BLANC);
+		await measure(page).focus();
+		await page.keyboard.press('Enter');
+		await expect(markCenter(page)).toBeFocused();
+
+		await test.step('Use map center takes a point each time the map has been moved', async () => {
+			await page.keyboard.press('Enter');
+			await expect(prompt(page)).toContainText('Select the next point to extend the path');
+
+			for (const count of ['1 segment', '2 segments']) {
+				await mapCanvas(page).focus();
+				for (let press = 0; press < 3; press += 1) {
+					await page.keyboard.press('ArrowRight');
+				}
+				await summitSettled(page);
+				await markCenter(page).focus();
+				await page.keyboard.press('Enter');
+
+				await expect(segments(page)).toHaveText(count);
+			}
+			await expect(announcement(page)).toContainText(/Total distance: .+, 2 segments/);
+		});
+
+		await test.step('Undo and Finish are buttons in the tab order, reached and pressed from the keyboard', async () => {
+			await undo(page).focus();
+			await page.keyboard.press('Enter');
+			await expect(segments(page)).toHaveText('1 segment');
+			await expect(undo(page)).toBeFocused();
+
+			await markCenter(page).focus();
+			await page.keyboard.press('Enter');
+			await expect(segments(page)).toHaveText('2 segments');
+			await page.keyboard.press('Tab');
+			await expect(undo(page)).toBeFocused();
+			await page.keyboard.press('Tab');
+			await expect(finish(page)).toBeFocused();
+			await page.keyboard.press('Enter');
+		});
+
+		await test.step('after Finish the focus rests on the card, so a held key cannot repeat onto a button', async () => {
+			await expect(card(page)).toBeFocused();
+			await expect(card(page).getByRole('button')).toHaveText(['New measurement', 'Done']);
+
+			await page.keyboard.press('Tab');
+			await expect(newMeasurement(page)).toBeFocused();
+		});
+
+		await test.step('a new measurement puts the focus on Use map center again', async () => {
+			await page.keyboard.press('Enter');
+
+			await expect(prompt(page)).toContainText('Select the first point');
+			await expect(markCenter(page)).toBeFocused();
+		});
+
+		await test.step('Escape leaves the mode from anywhere in the card', async () => {
+			await undo(page).focus();
+			await page.keyboard.press('Escape');
+
+			await expect(card(page)).toHaveCount(0);
+			await expect(measure(page)).toBeFocused();
+		});
+	});
+
+	test('switching to Get coordinates takes the whole path away, and back leaves it empty', async ({
+		page,
+		probe
+	}) => {
+		await open(page, probe, MONT_BLANC);
+		const { points, legs } = await zigzag(page);
+		await measure(page).click();
+		await placeAll(page, points);
+		await expect(segments(page)).toHaveText('3 segments');
+
+		await test.step('Get coordinates ends the measurement, its geometry and its card', async () => {
+			await inspect(page).click();
+
+			await expect(card(page)).toHaveCount(0);
+			await expect(measure(page)).toHaveAttribute('aria-pressed', 'false');
+			await expect(inspect(page)).toHaveAttribute('aria-pressed', 'true');
+			await expect(coordinatesCard(page)).toBeVisible();
+			for (const leg of legs) {
+				await lineShownAt(page, midpoint(leg), false);
+			}
+			await endpointShownAt(page, points[1]!, false);
+		});
+
+		await test.step('a click now selects coordinates and adds no point', async () => {
+			await page.mouse.click(points[2]!.x, points[2]!.y);
+
+			await expect(coordinatesCard(page).locator('dd')).toHaveCount(2);
+			await expect(card(page)).toHaveCount(0);
+			await lineShownAt(page, midpoint(legs[1]!), false);
+		});
+
+		await test.step('Measure distance starts from nothing and takes the coordinates away', async () => {
+			await measure(page).click();
+
+			await expect(coordinatesCard(page)).toHaveCount(0);
+			await expect(inspect(page)).toHaveAttribute('aria-pressed', 'false');
+			await expect(prompt(page)).toContainText('Select the first point');
+			await page.mouse.click(points[0]!.x, points[0]!.y);
+			await page.mouse.click(points[1]!.x, points[1]!.y);
+			await expect(segments(page)).toHaveText('1 segment');
+			await expect(coordinatesCard(page)).toHaveCount(0);
+		});
+
+		await test.step('a finished path is taken away just the same', async () => {
+			await finish(page).click();
+			await lineShownAt(page, midpoint(legs[0]!), true);
+
+			await inspect(page).click();
+
+			await expect(card(page)).toHaveCount(0);
+			await lineShownAt(page, midpoint(legs[0]!), false);
+		});
+	});
+
+	test('Return to the summit and View surroundings leave every point alone', async ({
+		page,
+		probe
+	}) => {
+		await open(page, probe, MONT_BLANC);
+		const { points } = await zigzag(page);
+		await measure(page).click();
+		await placeAll(page, points);
+		const result = await card(page).textContent();
+
+		await region(page).getByRole('button', { name: 'View surroundings' }).click();
+		await region(page).getByRole('button', { name: 'Return to the summit' }).click();
+
+		await expect(card(page)).toHaveText(result!);
+		await expect(segments(page)).toHaveText('3 segments');
+	});
+});
+
 test.describe('@webgl @lifecycle topographic measurement preview', () => {
-	test('follows the pointer from the first point, and goes with the second, Clear and Done', async ({
+	test('follows the pointer from the last point, and goes with Finish, a new measurement and Done', async ({
 		page,
 		probe
 	}) => {
@@ -650,7 +1141,7 @@ test.describe('@webgl @lifecycle topographic measurement preview', () => {
 			await previewEndAt(page, near, true);
 			await dashedAlong(page, a, near, true);
 			await endpointShownAt(page, a, true);
-			await expect(card(page)).toContainText('Select the second point');
+			await expect(card(page)).toContainText('Select the next point');
 		});
 
 		await test.step('moving the pointer moves the end, and leaves nothing of the old line', async () => {
@@ -673,7 +1164,7 @@ test.describe('@webgl @lifecycle topographic measurement preview', () => {
 		await test.step('a drag is not a second point, and the preview keeps following', async () => {
 			await drag(page, near, { x: near.x + 60, y: near.y - 30 });
 
-			await expect(card(page)).toContainText('Select the second point');
+			await expect(card(page)).toContainText('Select the next point');
 			await previewEndAt(page, { x: near.x + 60, y: near.y - 30 }, true);
 		});
 
@@ -694,18 +1185,28 @@ test.describe('@webgl @lifecycle topographic measurement preview', () => {
 			await dashedAlong(page, zoomed, pointer, true);
 		});
 
-		await test.step('the second point takes the preview away, and a moving pointer draws none', async () => {
+		await test.step('the second point keeps the preview, now from the second point', async () => {
 			const b = { x: middle.x + 200, y: middle.y + 120 };
 			await page.mouse.click(b.x, b.y);
-			await expect(card(page)).toContainText('Straight-line distance');
-			const elsewhere = { x: middle.x + 90, y: middle.y - 60 };
+			await expect(card(page)).toContainText('Total distance');
+			const elsewhere = { x: middle.x + 90, y: middle.y + 10 };
 			await page.mouse.move(elsewhere.x, elsewhere.y, { steps: 4 });
 
+			await previewEndAt(page, elsewhere, true);
+			await dashedAlong(page, b, elsewhere, true);
+		});
+
+		await test.step('Finish takes the preview away, and a moving pointer draws none', async () => {
+			await finish(page).click();
+			const elsewhere = { x: middle.x + 90, y: middle.y + 10 };
+			await page.mouse.move(elsewhere.x + 30, elsewhere.y + 10, { steps: 4 });
+
+			await previewEndAt(page, { x: elsewhere.x + 30, y: elsewhere.y + 10 }, false);
 			await previewEndAt(page, elsewhere, false);
 		});
 
-		await test.step('Clear starts again with none, and Done leaves with none', async () => {
-			await clear(page).click();
+		await test.step('a new measurement starts again with none, and Done leaves with none', async () => {
+			await newMeasurement(page).click();
 			await page.mouse.move(near.x, near.y);
 			await previewEndAt(page, near, false);
 
@@ -729,7 +1230,7 @@ test.describe('@webgl @lifecycle topographic measurement preview', () => {
 		await measure(page).focus();
 		await page.keyboard.press('Enter');
 		await page.keyboard.press('Enter');
-		await expect(card(page)).toContainText('Select the second point');
+		await expect(card(page)).toContainText('Select the next point');
 
 		await mapCanvas(page).focus();
 		await page.keyboard.press('ArrowRight');
@@ -740,7 +1241,7 @@ test.describe('@webgl @lifecycle topographic measurement preview', () => {
 		await dashedAlong(page, moved, middle, true);
 
 		await page.keyboard.press('Enter');
-		await expect(card(page)).toContainText('Straight-line distance');
+		await expect(card(page)).toContainText('Total distance');
 		await page.keyboard.press('Tab');
 		await clear(page).focus();
 		await page.keyboard.press('Enter');
@@ -766,7 +1267,7 @@ test.describe('@webgl @lifecycle topographic measurement preview', () => {
 		await dashedAlong(page, { x: a.x, y: a.y }, { x: a.x - 100, y: a.y }, false);
 
 		await page.mouse.click(east.x, east.y);
-		await expect(card(page)).toContainText('Straight-line distance');
+		await expect(card(page)).toContainText('Total distance');
 		const result = await kilometers(page);
 		expect(result).toBeGreaterThan(5);
 		expect(result).toBeLessThan(20);
@@ -811,7 +1312,7 @@ test.describe('@webgl @lifecycle topographic measurement layout', () => {
 	test.use({ hasTouch: true, isMobile: true });
 
 	for (const viewport of VIEWPORTS) {
-		test(`keeps the card and the crosshair clear of every control at ${viewport.name}`, async ({
+		test(`keeps the card clear of every control as the path grows and finishes at ${viewport.name}`, async ({
 			page,
 			probe
 		}) => {
@@ -859,12 +1360,47 @@ test.describe('@webgl @lifecycle topographic measurement layout', () => {
 
 			await check('awaiting the first point');
 			const middle = await middleOf(page);
-			// Below the card, which on a phone keeps to the navigation column's side and can reach the middle.
-			const below = Math.max(middle.y + 45, (await boxes(card(page), 'card'))[0]!.bottom + 20);
-			await page.touchscreen.tap(middle.x - 40, below);
-			await page.touchscreen.tap(middle.x + 40, below);
-			await expect(card(page)).toContainText('Straight-line distance');
-			await check('with a result');
+			// Where the map is bare and on screen. Upright, that is below the card, which on a phone keeps
+			// to the navigation column's side and can reach the middle. In landscape the page is taller
+			// than the screen and the card is centered and wide, so it is the strip to its left.
+			const frame = await frameOf(page);
+			const cardBox = (await boxes(card(page), 'card'))[0]!;
+			const landscape = viewport.width > viewport.height;
+			const below = Math.max(middle.y + 45, cardBox.bottom + 20);
+			const [first, second, third] = landscape
+				? [85, 115, 145].map((x) => ({ x, y: frame.y + 90 }))
+				: [
+						{ x: middle.x - 40, y: below },
+						{ x: middle.x + 40, y: below },
+						{ x: middle.x + 40, y: below + 24 }
+					];
+			await page.touchscreen.tap(first!.x, first!.y);
+			await check('with one point');
+			await page.touchscreen.tap(second!.x, second!.y);
+			await expect(card(page)).toContainText('Total distance');
+			await check('with a first leg');
+			await page.touchscreen.tap(third!.x, third!.y);
+			await expect(segments(page)).toHaveText('2 segments');
+			await check('with a path');
+
+			const finishBox = (await boxes(finish(page), 'finish'))[0]!;
+			await finish(page).tap();
+			await expect(newMeasurement(page)).toBeVisible();
+			await check('finished');
+			// A second tap where Finish was must not land on a button that discards the result.
+			const where = {
+				x: (finishBox.left + finishBox.right) / 2,
+				y: (finishBox.top + finishBox.bottom) / 2
+			};
+			for (const button of await boxes(card(page).getByRole('button'), 'card button')) {
+				expect(
+					where.x >= button.left &&
+						where.x <= button.right &&
+						where.y >= button.top &&
+						where.y <= button.bottom,
+					`finished: ${button.name} is under where Finish was`
+				).toBe(false);
+			}
 		});
 	}
 });
@@ -909,14 +1445,14 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 		const frame = await frameOf(page);
 		const at = { x: frame.x + frame.width * 0.5, y: frame.y + frame.height * 0.6 };
 		const opening = await summitX(page);
-		const prompt = () => card(page).locator('p').first();
+		const promptText = () => prompt(page);
 
 		await test.step('a one-finger swipe scrolls the page and places nothing', async () => {
 			const before = await page.evaluate(() => window.scrollY);
 			await gesture(page, [{ from: at, to: { x: at.x, y: at.y - 160 } }]);
 
 			await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
-			await expect(prompt()).toHaveText('Select the first point');
+			await expect(promptText()).toContainText('Select the first point');
 			await page.evaluate(() => window.scrollTo(0, 0));
 		});
 
@@ -929,7 +1465,7 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 			]);
 
 			await expect.poll(async () => (await summitX(page)) - opening).toBeLessThan(-40);
-			await expect(prompt()).toHaveText('Select the first point');
+			await expect(promptText()).toContainText('Select the first point');
 		});
 
 		await test.step('a pinch zooms the map and places nothing', async () => {
@@ -940,7 +1476,7 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 				{ from: { x: start.x + 20, y: start.y }, to: { x: start.x + 90, y: start.y } }
 			]);
 
-			await expect(prompt()).toHaveText('Select the first point');
+			await expect(promptText()).toContainText('Select the first point');
 		});
 
 		await test.step('a tap places the first point, then the second', async () => {
@@ -948,19 +1484,20 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 			const first = { x: from.x + from.width * 0.35, y: from.y + from.height * 0.65 };
 			const second = { x: from.x + from.width * 0.7, y: from.y + from.height * 0.65 };
 			await page.touchscreen.tap(first.x, first.y);
-			await expect(prompt()).toHaveText('Select the second point');
+			await expect(promptText()).toContainText('Select the next point');
 
 			await page.touchscreen.tap(second.x, second.y);
-			await expect(card(page)).toContainText('Straight-line distance');
+			await expect(card(page)).toContainText('Total distance');
 			await lineShownAt(page, { x: (first.x + second.x) / 2, y: first.y }, true);
 		});
 
-		await test.step('a further tap does not overwrite the result', async () => {
-			const result = await card(page).textContent();
+		await test.step('a further tap extends the path rather than overwriting it', async () => {
+			const before = await kilometers(page);
 			const from = await frameOf(page);
 			await page.touchscreen.tap(from.x + from.width * 0.5, from.y + from.height * 0.8);
 
-			await expect(card(page)).toHaveText(result!);
+			await expect(segments(page)).toHaveText('2 segments');
+			expect(await kilometers(page)).toBeGreaterThan(before);
 		});
 	});
 
@@ -972,7 +1509,7 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 		const frame = await frameOf(page);
 		const a = { x: frame.x + frame.width * 0.3, y: frame.y + frame.height * 0.7 };
 		await page.touchscreen.tap(a.x, a.y);
-		await expect(card(page).locator('p').first()).toHaveText('Select the second point');
+		await expect(prompt(page)).toContainText('Select the next point');
 		const opening = await summitX(page);
 
 		const end = { x: a.x + 20, y: a.y - 90 };
@@ -986,7 +1523,7 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 		const centre = await middleOf(page);
 		await dashedAlong(page, { x: a.x - (opening - (await summitX(page))), y: a.y }, centre, false);
 		await dashedAlong(page, a, end, false);
-		await expect(card(page).locator('p').first()).toHaveText('Select the second point');
+		await expect(prompt(page)).toContainText('Select the next point');
 	});
 
 	test('one-finger map mode drags without placing, and still takes a tap', async ({
@@ -1005,10 +1542,10 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 		await gesture(page, [{ from: start, to: { x: start.x - 120, y: start.y } }]);
 
 		await expect.poll(async () => (await summitX(page)) - opening).toBeLessThan(-60);
-		await expect(card(page).locator('p').first()).toHaveText('Select the first point');
+		await expect(prompt(page)).toContainText('Select the first point');
 
 		await page.touchscreen.tap(frame.x + frame.width * 0.4, frame.y + frame.height * 0.7);
-		await expect(card(page).locator('p').first()).toHaveText('Select the second point');
+		await expect(prompt(page)).toContainText('Select the next point');
 		await expect(
 			region(page).getByRole('button', { name: 'Scroll the page with one finger' })
 		).toBeVisible();
@@ -1034,7 +1571,7 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 		}
 		await cdp.detach();
 
-		await expect(card(page).locator('p').first()).toHaveText('Select the second point');
+		await expect(prompt(page)).toContainText('Select the next point');
 		await expect.poll(async () => Math.abs((await summitX(page)) - opening)).toBeGreaterThan(20);
 	});
 });
@@ -1073,7 +1610,7 @@ test.describe('@webgl @lifecycle topographic measurement on the published style'
 		await page.mouse.click(middle.x - 160, middle.y + 60);
 		await page.mouse.click(middle.x + 160, middle.y + 60);
 
-		await expect(card(page)).toContainText('Straight-line distance');
+		await expect(card(page)).toContainText('Total distance');
 		expect(await kilometers(page)).toBeGreaterThan(0.5);
 		expect(await credit.innerHTML()).toBe(creditBefore);
 		expect(await region(page).locator('.maplibregl-ctrl').count()).toBe(controlsBefore);

@@ -848,13 +848,13 @@ describe('navigation guide on the topographic map', () => {
 
 		expect(row(guide.mouse.rows, 'Measure')).toMatchObject({
 			icon: 'measure',
-			description: 'With Measure distance on, click two points'
+			description: 'With Measure distance on, click points to trace a path'
 		});
 		expect(row(guide.touch.rows, 'Measure').description).toMatch(
-			/tap two points.*never places one/
+			/tap points to trace a path.*never places one/
 		);
 		expect(row(guide.controls.rows, 'Measure distance').description).toMatch(
-			/Straight-line distance.*Use map center, or Enter on the map/
+			/Total distance.*Use map center, or Enter on the map/
 		);
 		expect(descriptions({ ...TOPO, measure: true }).join('\n')).not.toMatch(
 			/\b(walk|route|trail length|elevation gain)\b/i
