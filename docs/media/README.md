@@ -12,12 +12,13 @@ docs/media/
 
 The README images show different mountains on purpose. See [Credits and rights](#credits-and-rights).
 
-No image shows the **Topo** map. The two mountain-page captures are the 3D view and include the **3D / Topo** switch, which is part of the stage. See [Topographic map screenshots](#topographic-map-screenshots).
+No image shows a **Topo** map. The two mountain-page captures are the 3D view and include the **3D / Topo** switch, which is part of the stage; the Atlas capture shows the globe and includes its **Globe / Topo** switch. See [Topographic map screenshots](#topographic-map-screenshots).
 
 ## Conventions
 
 - Capture real product pages, never mockups, in a Chromium with working WebGL. Headless Chromium with software WebGL (`--use-angle=swiftshader --enable-unsafe-swiftshader`) is enough.
 - Capture at 1920x1080 (desktop) or 390x844 (mobile), in English, without browser chrome. The saved camera of a mountain adapts to the stage size, so the desktop size matters: at 1440x900 Half Dome is partly hidden behind a ridge that the 1920x1080 framing clears.
+- The Atlas opens on **Globe** on a fresh visit; capture it that way.
 - Open the mountain's route directly and capture without touching the camera: no `setView`, `flyTo` or `lookAt`, no Camera Editor query and no manual orbit or zoom.
 - Use the production imagery configuration, `NEXT_PUBLIC_CESIUM_IMAGERY_MODE=world`. Sentinel-2, the development default, renders snow nearly white and does not look like the deployed site.
 - Serve a production build (`next build` with `NEXT_PUBLIC_CESIUM_IMAGERY_MODE=world`, then `next start`) so the Next.js development indicator never appears in the scene. Set `NEXT_DIST_DIR` to keep the build away from the `.next` that a running development server uses.
@@ -53,7 +54,7 @@ cwebp -q 82 -m 6 screenshot.png -o docs/media/mountain-view.webp
 
 ## Topographic map screenshots
 
-The Topo view draws Maptoolkit cartography, and the [Maptoolkit terms](https://www.maptoolkit.org/tos) bar the map from static documents and other fixed media. A screenshot of it in the README or in this folder is therefore **pending**: do not capture, commit or publish one unless Maptoolkit has given written permission for that use. Do not substitute an artificial or redrawn map.
+The Topo views, on mountain pages and in the Atlas, draw Maptoolkit cartography, and the [Maptoolkit terms](https://www.maptoolkit.org/tos) bar the map from static documents and other fixed media. A screenshot of either in the README or in this folder is therefore **pending**: do not capture, commit or publish one unless Maptoolkit has given written permission for that use. Do not substitute an artificial or redrawn map.
 
 If permission is granted, the proposed addition is one capture of a mountain page already shown here (K2, 1920x1080, canonical camera, Topo active, the Maptoolkit logo and the full `© Maptoolkit © OpenStreetMap © Mapterhorn` line visible and uncropped), taken with the conventions above and credited next to the image.
 
@@ -93,4 +94,4 @@ Review of the terms (guide, [Appendix B](https://cesium.com/legal/third-party-te
 - **Starfield**: the Atlas capture shows CesiumJS's built-in sky box, whose star images come from NASA (see the [CesiumJS license notices](https://github.com/CesiumGS/cesium/blob/main/LICENSE.md), "Sky box images from NASA", and [NASA's media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/)).
 - **Brand artwork and typefaces**: the SerendiPeak symbol and wordmark, and Marcellus and Archivo, which are open-licensed (SIL Open Font License) fonts self-hosted by the product.
 
-The K2 and Fitz Roy captures were recaptured on 2026-11-29 from a local production build of the current code with `NEXT_PUBLIC_CESIUM_IMAGERY_MODE=world`, against the same local catalog and saved cameras as before, to show the **3D / Topo** switch; the Atlas and Camera Editor captures (2026-11-28) have no such switch and were not retaken. The mountains, cameras and viewports are unchanged, no camera was touched, and both scenes are in 3D. The K2 capture shows the nearby-peak markers the current scene draws (Mount Kailash, Nanga Parbat and Khan Tengri). They match the deployed site for the same viewport. Each shows the Cesium ion logo and the scene's "Data attribution" link, and the credits above apply to it.
+The Atlas, K2 and Fitz Roy captures were retaken on 2026-12-02 from a local production build with `NEXT_PUBLIC_CESIUM_IMAGERY_MODE=world`, against the local catalog and its saved cameras, in headless Chromium with GPU rendering. No camera was touched. The Atlas is on **Globe** and the two mountain pages are in 3D, all with their stage controls, including **Point info** on the mountain pages; the desktop captures show the tab that collapses the side panel. The K2 capture shows the nearby-peak markers of Mount Kailash, Nanga Parbat and Khan Tengri. Each image shows the Cesium ion logo and the scene's **Data attribution** link, and the credits above apply to it. The scene's attribution panel was read the same day: the mountain scenes listed the imagery credits above and the Atlas a subset of them. The Camera Editor reference (2026-11-28) was not retaken and predates later changes to the interface.
