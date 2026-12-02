@@ -2,8 +2,9 @@ import type { SceneTarget } from './globe/camera';
 import type { PresentationObserver, PresentationOutcome } from './SceneSession';
 
 // `superseded` means a newer destination won; `interrupted` means nothing newer replaced it but the
-// presentation will not finish (cancelled by its owner, aborted, or the scene session ended).
-export type TransitionOutcome = PresentationOutcome | 'superseded';
+// presentation will not finish (cancelled by its owner, aborted, or the scene session ended);
+// `unseen` means another view covers the stage, so there is no presentation to wait for.
+export type TransitionOutcome = PresentationOutcome | 'superseded' | 'unseen';
 
 export interface Transition {
 	readonly destination: string;
@@ -26,6 +27,7 @@ interface ScenePresentation {
 export class TransitionCoordinator implements PresentationObserver {
 	private current: Pending | undefined;
 	private presentation: ScenePresentation | undefined;
+	private hidden = false;
 
 	begin(destination: string): Transition {
 		this.settleCurrent('superseded');
@@ -38,7 +40,9 @@ export class TransitionCoordinator implements PresentationObserver {
 		this.current = pending;
 
 		// The scene may already be at, or on its way to, the destination: no report will follow for it.
-		if (this.presentation?.slug === destination && this.presentation.outcome !== undefined) {
+		if (this.hidden) {
+			this.settleCurrent('unseen');
+		} else if (this.presentation?.slug === destination && this.presentation.outcome !== undefined) {
 			this.settleCurrent(this.presentation.outcome);
 		}
 
@@ -51,6 +55,15 @@ export class TransitionCoordinator implements PresentationObserver {
 				}
 			}
 		};
+	}
+
+	// The covered scene goes on presenting, so its camera is in place when it is shown again; only
+	// the waiting ends.
+	setStageHidden(hidden: boolean): void {
+		this.hidden = hidden;
+		if (hidden) {
+			this.settleCurrent('unseen');
+		}
 	}
 
 	presenting(target: SceneTarget): void {

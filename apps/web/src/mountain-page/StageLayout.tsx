@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { MountainIndexEntry } from '../api/contract';
 import { ATLAS_STAGE_LABEL } from '../atlas/atlasCopy';
 import { AtlasViewProvider, useAtlasBrowse } from '../atlas/AtlasViewContext';
@@ -85,6 +85,11 @@ export function StageLayout({
 	const target = presented && toSceneTarget(presented);
 	// The map is the mountain's alternative view, never the atlas's.
 	const [stageMode, setStageMode] = useStageMode(presented !== undefined);
+	// The coordinator outlives this layout, so leaving it must not leave the stage marked hidden.
+	useEffect(() => {
+		coordinator.setStageHidden(stageMode === 'topo');
+		return () => coordinator.setStageHidden(false);
+	}, [coordinator, stageMode]);
 	const mountains = onAtlas ? model.mountains : NO_MOUNTAINS;
 	const { matches, view } = useAtlasBrowse(atlasView, mountains);
 	// The scene reconciles the markers it holds with these, so a mountain the filters leave out is

@@ -219,3 +219,37 @@ describe('TransitionCoordinator scene already at the destination', () => {
 		expect(await settledNow(transition.arrival)).toBe('pending');
 	});
 });
+
+describe('TransitionCoordinator with the stage hidden', () => {
+	it('does not wait for a presentation nobody sees', async () => {
+		const coordinator = new TransitionCoordinator();
+		coordinator.setStageHidden(true);
+
+		const transition = coordinator.begin('fitz-roy');
+
+		expect(await transition.arrival).toBe('unseen');
+	});
+
+	it('releases the pending transition when the stage is covered during it', async () => {
+		const coordinator = new TransitionCoordinator();
+		const transition = coordinator.begin('fitz-roy');
+		coordinator.presenting(FITZ_ROY);
+
+		coordinator.setStageHidden(true);
+
+		expect(await transition.arrival).toBe('unseen');
+	});
+
+	it('waits again once the stage is shown, for the presentation that went on beneath', async () => {
+		const coordinator = new TransitionCoordinator();
+		coordinator.setStageHidden(true);
+		coordinator.presenting(FITZ_ROY);
+		coordinator.setStageHidden(false);
+
+		const transition = coordinator.begin('fitz-roy');
+		expect(await settledNow(transition.arrival)).toBe('pending');
+
+		coordinator.presented(FITZ_ROY, 'arrived');
+		expect(await transition.arrival).toBe('arrived');
+	});
+});

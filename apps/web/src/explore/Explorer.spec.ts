@@ -103,6 +103,16 @@ function pendingNavigation() {
 }
 
 describe('Explorer', () => {
+	it('is idle as soon as the destination is shown while the 3D stage is hidden', async () => {
+		const { explorer, coordinator, navigations } = setup();
+		coordinator.setStageHidden(true);
+
+		await explorer.explore('aconcagua');
+
+		expect(navigations).toEqual([OLYMPUS.slug]);
+		expect(explorer.getSnapshot()).toEqual({ status: 'idle' });
+	});
+
 	it('starts idle', () => {
 		const { explorer } = setup();
 
