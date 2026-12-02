@@ -1,7 +1,8 @@
 /* MapLibre's scale control as the 3D stage's scale bar: the reading above a bracket whose width is the
    distance, on the same chip. MapLibre sets the element's width to the bar's length, so the element
    is the bracket and the chip is drawn around it, out in the control's margin, without resizing it. */
-:global(.maplibregl-ctrl-bottom-left) .scale:global(.maplibregl-ctrl-scale) {
+:global(.maplibregl-ctrl-bottom-left) .scale:global(.maplibregl-ctrl-scale),
+:global(.maplibregl-ctrl-bottom-right) .scale:global(.maplibregl-ctrl-scale) {
 	--chip-pad-x: 0.45rem;
 	--chip-pad-top: 0.2rem;
 	--chip-pad-bottom: 0.3rem;
@@ -22,6 +23,10 @@
 	font-variant-numeric: tabular-nums;
 	letter-spacing: 0.03em;
 	line-height: 1;
+}
+
+:global(.maplibregl-ctrl-bottom-right) .scale:global(.maplibregl-ctrl-scale) {
+	margin: 0 1.2rem 0.75rem 0;
 }
 
 .scale::before {

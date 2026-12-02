@@ -1,0 +1,117 @@
+/* The globe's atlas dot, drawn flat: the red disc, snow ring and basalt halo, which no symbol of the
+   base map wears. The red is the globe's own, set on the element from its one definition. Marks let every pointer through, so the map hears each press and every drag pans it. */
+.mark {
+	width: 0;
+	height: 0;
+	pointer-events: none;
+}
+
+.dot,
+.cluster {
+	position: absolute;
+	box-sizing: border-box;
+	border-radius: 50%;
+	transform: translate(-50%, -50%);
+}
+
+.dot {
+	width: 0.75rem;
+	height: 0.75rem;
+	border: 1.5px solid var(--sp-snow);
+	box-shadow: 0 0 0 1px var(--sp-basalt);
+}
+
+.cluster {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.75rem;
+	height: 1.75rem;
+	padding: 0 0.4rem;
+	border: 2px solid;
+	border-radius: 999px;
+	background: var(--sp-basalt);
+	box-shadow:
+		0 0 0 1px var(--sp-snow),
+		0 2px 6px -1px rgb(0 0 0 / 60%);
+	color: var(--sp-snow);
+	font-family: var(--sp-face-ui);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+}
+
+.mark[data-emphasized] {
+	z-index: 1;
+}
+
+.mark[data-emphasized] .dot {
+	width: 0.9375rem;
+	height: 0.9375rem;
+	box-shadow:
+		0 0 0 1px var(--sp-basalt),
+		0 0 0 4px color-mix(in srgb, var(--sp-snow) 45%, transparent);
+}
+
+.mark[data-emphasized] .cluster {
+	box-shadow:
+		0 0 0 1px var(--sp-snow),
+		0 0 0 5px color-mix(in srgb, var(--sp-snow) 45%, transparent);
+}
+
+/* The summit's pill, over the one mountain it names. It keeps its size while hidden, so it can be
+   measured before it is given room. */
+.label,
+.preview {
+	position: absolute;
+	display: flex;
+	align-items: baseline;
+	gap: 0.4rem;
+	padding: 0.35rem 0.55rem;
+	border: 1px solid var(--sp-chip-rule);
+	border-radius: 6px;
+	background: color-mix(in srgb, var(--sp-basalt) 88%, transparent);
+	box-shadow: 0 2px 8px -2px rgb(0 0 0 / 50%);
+	white-space: nowrap;
+	font-family: var(--sp-face-ui);
+	line-height: 1.15;
+	pointer-events: none;
+}
+
+.label {
+	bottom: 0.625rem;
+	left: 0;
+	visibility: hidden;
+	transform: translateX(-50%);
+}
+
+.mark[data-labelled] .label {
+	visibility: visible;
+}
+
+.preview {
+	z-index: 2;
+	top: 0;
+	left: 0;
+}
+
+.preview[hidden] {
+	display: none;
+}
+
+.name {
+	color: var(--sp-geo-label);
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+.elevation {
+	color: var(--sp-geo-elevation);
+	font-size: 0.75rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.pointing :global(.maplibregl-canvas) {
+	cursor: pointer;
+}

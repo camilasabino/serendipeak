@@ -262,9 +262,11 @@ describe('AppFrame stage views', () => {
 		expect(render(pageProps)).toContain('aria-label="Stage view"');
 	});
 
-	it('never offers it on the atlas, whose stage presents no mountain', () => {
+	it('offers it on the atlas too, which opens on the globe', () => {
 		const html = render({ model: { kind: 'atlas', mountains: [] } }, '/atlas');
 
-		expect(html).not.toMatch(/Stage view|Topo map/);
+		expect(html).toMatch(/aria-pressed="true"[^>]*aria-label="3D globe"/);
+		expect(html).toMatch(/aria-pressed="false"[^>]*aria-label="Topo map"/);
+		expect(html).not.toMatch(/maplibre|maptoolkit|Loading the topographic map/i);
 	});
 });

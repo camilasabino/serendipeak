@@ -36,7 +36,7 @@ export const EXPERIENCE_BLOCKS: readonly Feature[] = [
 	{
 		name: "A world beyond today's mountain",
 		description:
-			"The Atlas puts the whole collection on a single globe. Browse by country, mountain range, or elevation, or search for a name, and find your way to peaks you didn't know existed."
+			"The Atlas puts the whole collection on one globe or one topo map. Browse by country, mountain range, or elevation, or search for a name, and find your way to peaks you didn't know existed."
 	}
 ];
 

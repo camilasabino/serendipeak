@@ -33,6 +33,11 @@ const terrainButton = (page: Page) => page.getByRole('button', { name: '3D terra
 const topoButton = (page: Page) => page.getByRole('button', { name: 'Topo map' });
 const exploreButton = (page: Page) => page.getByRole('button', { name: /^Explore another/ });
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
+const globeButton = (page: Page) => page.getByRole('button', { name: '3D globe' });
+const atlasMap = (page: Page) => page.getByRole('region', { name: 'Topographic atlas' });
+const atlasList = (page: Page) => page.getByRole('region', { name: 'Atlas mountains' });
+const listLink = (page: Page, { name }: Named) =>
+	atlasList(page).getByRole('link', { name: new RegExp(name) });
 const mapOf = (page: Page, { name }: Named) =>
 	page.getByRole('region', { name: `Topographic map around ${name}`, exact: true });
 
@@ -70,6 +75,21 @@ async function expectTerrain(page: Page, mountain: Named) {
 	await expect(heading(page)).toHaveText(mountain.name);
 	await expect(terrainButton(page)).toHaveAttribute('aria-pressed', 'true');
 	await expect(page.getByRole('region', { name: /^Topographic map around/ })).toHaveCount(0);
+}
+
+async function expectAtlas(page: Page, view: 'Globe' | 'Topo') {
+	await expect(page).toHaveURL(/\/atlas$/);
+	const pressed = view === 'Globe' ? globeButton(page) : topoButton(page);
+	await expect(pressed).toHaveAttribute('aria-pressed', 'true');
+	await expect(atlasMap(page)).toHaveCount(view === 'Globe' ? 0 : 1);
+	await expect(page.getByRole('region', { name: /^Topographic map around/ })).toHaveCount(0);
+}
+
+async function openFromList(page: Page, continent: string, mountain: Named) {
+	await atlasList(page)
+		.getByRole('button', { name: new RegExp(`^${continent}\\s*\\d`) })
+		.click();
+	await listLink(page, mountain).click();
 }
 
 async function search(page: Page, mountain: Named) {
@@ -176,20 +196,94 @@ test.describe('@nogl the stage view', () => {
 
 		await expectTerrain(page, BARE_PEAK);
 	});
+});
 
-	test('is let go by the atlas, which offers no map', async ({ page }) => {
-		const watched = await watch(page);
-		await open(page, ACONCAGUA);
+for (const [size, viewport] of VIEWPORTS) {
+	test.describe(`@nogl the stage view between the atlas and mountains on ${size}`, () => {
+		test.use({ viewport });
+
+		test('opens a mountain from the topo atlas as a map, through history too', async ({ page }) => {
+			const watched = await watch(page);
+			await page.goto('/atlas');
+			await expectAtlas(page, 'Globe');
+			await topoButton(page).click();
+			await expectAtlas(page, 'Topo');
+
+			await openFromList(page, 'Europe', OLYMPUS);
+			await expectTopo(page, OLYMPUS);
+			await expect(atlasMap(page)).toHaveCount(0);
+			await page.goBack();
+			await expectAtlas(page, 'Topo');
+			await expect(listLink(page, OLYMPUS)).toBeVisible();
+			await page.goForward();
+			await expectTopo(page, OLYMPUS);
+
+			expect(watched.documents).toHaveLength(1);
+			expect(watched.pageErrors).toEqual([]);
+		});
+
+		test('opens the atlas as a map from a mountain explored as one', async ({ page }) => {
+			const watched = await watch(page);
+			await open(page, ACONCAGUA);
+			await topoButton(page).click();
+			await expectTopo(page, ACONCAGUA);
+
+			await followHeaderLink(page, 'Atlas');
+
+			await expectAtlas(page, 'Topo');
+			await page.goBack();
+			await expectTopo(page, ACONCAGUA);
+			await page.goForward();
+			await expectAtlas(page, 'Topo');
+			expect(watched.documents).toHaveLength(1);
+			expect(watched.pageErrors).toEqual([]);
+		});
+
+		test('opens a mountain from the globe in 3D, through history too', async ({ page }) => {
+			const watched = await watch(page);
+			await page.goto('/atlas');
+
+			await openFromList(page, 'Europe', OLYMPUS);
+			await expectTerrain(page, OLYMPUS);
+			await page.goBack();
+			await expectAtlas(page, 'Globe');
+			await page.goForward();
+			await expectTerrain(page, OLYMPUS);
+
+			expect(watched.documents).toHaveLength(1);
+			expect(watched.pageErrors).toEqual([]);
+		});
+
+		test('shows the atlas the view last chosen, wherever it was chosen', async ({ page }) => {
+			await watch(page);
+			await page.goto('/atlas');
+			await openFromList(page, 'Europe', OLYMPUS);
+			await expectTerrain(page, OLYMPUS);
+
+			await topoButton(page).click();
+			await page.goBack();
+			await expectAtlas(page, 'Topo');
+
+			await globeButton(page).click();
+			await page.goForward();
+			await expectTerrain(page, OLYMPUS);
+		});
+	});
+}
+
+test.describe('@nogl a fresh visit', () => {
+	test('opens the atlas on the globe and a permalink in 3D, after a map was chosen', async ({
+		page
+	}) => {
+		await watch(page);
+		await page.goto('/atlas');
+		await expectAtlas(page, 'Globe');
 		await topoButton(page).click();
-		await expectTopo(page, ACONCAGUA);
+		await expectAtlas(page, 'Topo');
 
-		await followHeaderLink(page, 'Atlas');
-
-		await expect(page).toHaveURL(/\/atlas$/);
-		await expect(topoButton(page)).toHaveCount(0);
-		await expect(page.getByRole('region', { name: /^Topographic map around/ })).toHaveCount(0);
-		await page.goBack();
+		await page.reload();
+		await expectAtlas(page, 'Globe');
+		await open(page, ACONCAGUA);
 		await expectTerrain(page, ACONCAGUA);
-		expect(watched.pageErrors).toEqual([]);
 	});
 });

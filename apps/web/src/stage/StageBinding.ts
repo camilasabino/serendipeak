@@ -31,6 +31,8 @@ export interface StageBindingOptions {
 	markers?: readonly AtlasMarker[];
 	/** Whether the presented mountain's summit marker is drawn; it is unless told otherwise. */
 	summitMarkerVisible?: boolean;
+	/** Whether another view is drawn over the stage; none is unless told otherwise. */
+	covered?: boolean;
 	/** The summits near the presented mountain, followed once it is presented. */
 	nearbySummits?: readonly SightedSummit[];
 	unitSystem?: UnitSystem;
@@ -56,6 +58,7 @@ export class StageBinding {
 	private markers: readonly AtlasMarker[] | undefined;
 	private unitSystem: UnitSystem | undefined;
 	private summitMarkerVisible: boolean;
+	private covered: boolean;
 	private nearbySummits: readonly SightedSummit[];
 	private published: StageSize | undefined;
 	private disposed = false;
@@ -67,6 +70,7 @@ export class StageBinding {
 		this.unitSystem = options.unitSystem;
 		this.summitMarkerVisible = options.summitMarkerVisible ?? true;
 		this.nearbySummits = options.nearbySummits ?? [];
+		this.covered = options.covered ?? false;
 		this.session = this.openSession();
 		this.present();
 
@@ -104,6 +108,14 @@ export class StageBinding {
 		}
 		this.summitMarkerVisible = visible;
 		this.session.setSummitMarkerVisible(visible);
+	}
+
+	setCovered(covered: boolean): void {
+		if (this.disposed) {
+			return;
+		}
+		this.covered = covered;
+		this.session.setCovered(covered);
 	}
 
 	setNearbySummits(summits: readonly SightedSummit[]): void {
@@ -208,6 +220,7 @@ export class StageBinding {
 		}
 		this.session.setSummitMarkerVisible(this.summitMarkerVisible);
 		this.session.setNearbySummits(this.nearbySummits);
+		this.session.setCovered(this.covered);
 		this.session.setAtlas(this.atlas);
 		this.session.setAtlasMarkers(this.markers);
 		this.session.setTarget(this.target);

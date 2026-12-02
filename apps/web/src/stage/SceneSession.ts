@@ -109,6 +109,8 @@ export class SceneSession {
 	private orbiting = false;
 	/** The reader paused the ambient orbit; kept until they resume it, across atlas visits. */
 	private rotationPaused = false;
+	/** Another view is drawn over the globe, so ambient motion would turn unseen. */
+	private covered = false;
 	private mountainOrbit: MountainOrbitIntent = 'idle';
 
 	constructor({
@@ -264,6 +266,22 @@ export class SceneSession {
 	highlightMarker(slug: string | undefined): void {
 		if (!this.stopped) {
 			this.scene?.highlightAtlasMarker(slug);
+		}
+	}
+
+	/**
+	 * Holds the ambient orbit while another view covers the globe, and lets it go on from where it
+	 * stood once the globe shows again. Flights still run underneath, so the camera is in place.
+	 */
+	setCovered(covered: boolean): void {
+		if (this.stopped || this.covered === covered) {
+			return;
+		}
+		this.covered = covered;
+		if (covered) {
+			this.haltOrbit();
+		} else {
+			this.resumeOrbit();
 		}
 	}
 
@@ -580,6 +598,7 @@ export class SceneSession {
 			this.overview === 'idle' &&
 			!this.framing &&
 			!this.rotationPaused &&
+			!this.covered &&
 			!this.orbiting
 		) {
 			this.orbiting = ready.startOrbit(ATLAS_ORBIT_PERIOD_SECONDS, () => this.orbitHalted());

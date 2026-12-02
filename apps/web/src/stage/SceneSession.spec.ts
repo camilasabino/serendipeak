@@ -1258,6 +1258,43 @@ describe('SceneSession on the atlas', () => {
 	});
 });
 
+describe('SceneSession on a covered atlas', () => {
+	it('stops turning while another view covers the globe, and goes on once it shows', async () => {
+		const { session, scene } = await onAtlas();
+		expect(scene.orbiting).toBe(true);
+
+		session.setCovered(true);
+		expect(scene.orbiting).toBe(false);
+
+		session.setCovered(false);
+		expect(scene.orbiting).toBe(true);
+		expect(scene.overviews).toHaveLength(1);
+	});
+
+	it('never starts turning an overview reached while covered', async () => {
+		const { session, factory } = setup();
+		session.setCovered(true);
+		session.setAtlas(ATLAS);
+		const scene = factory.resolve(0);
+		await flush();
+
+		expect(scene.orbits).toEqual([]);
+
+		session.setCovered(false);
+		expect(scene.orbiting).toBe(true);
+	});
+
+	it('keeps a pause the reader asked for', async () => {
+		const { session, scene } = await onAtlas();
+		session.toggleRotation();
+
+		session.setCovered(true);
+		session.setCovered(false);
+
+		expect(scene.orbiting).toBe(false);
+	});
+});
+
 describe('SceneSession resizing on the atlas', () => {
 	const PORTRAIT = { width: 390, height: 520 };
 	const WIDE = { width: 900, height: 360 };

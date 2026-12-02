@@ -1,3 +1,4 @@
+import { ATLAS_GLOBE_MODE_LABEL, ATLAS_GLOBE_MODE_TEXT } from '../atlas/map/atlasMapCopy';
 import type { StageMode } from './stageMode';
 import styles from './StageModeSwitch.module.css';
 import {
@@ -8,18 +9,28 @@ import {
 	TOPO_MODE_TEXT
 } from './topoCopy';
 
-const OPTIONS: readonly { mode: StageMode; text: string; label: string }[] = [
-	{ mode: 'terrain', text: TERRAIN_MODE_TEXT, label: TERRAIN_MODE_LABEL },
-	{ mode: 'topo', text: TOPO_MODE_TEXT, label: TOPO_MODE_LABEL }
-];
+type Option = { mode: StageMode; text: string; label: string };
+
+const TOPO_OPTION: Option = { mode: 'topo', text: TOPO_MODE_TEXT, label: TOPO_MODE_LABEL };
+
+// The same two views everywhere; the atlas's three-dimensional one is a globe.
+const OPTIONS: Record<'mountain' | 'atlas', readonly Option[]> = {
+	mountain: [{ mode: 'terrain', text: TERRAIN_MODE_TEXT, label: TERRAIN_MODE_LABEL }, TOPO_OPTION],
+	atlas: [
+		{ mode: 'terrain', text: ATLAS_GLOBE_MODE_TEXT, label: ATLAS_GLOBE_MODE_LABEL },
+		TOPO_OPTION
+	]
+};
 
 interface StageModeSwitchProps {
 	mode: StageMode;
 	onChange: (mode: StageMode) => void;
+	/** What the stage shows, which names its views; a mountain unless said. */
+	subject?: 'mountain' | 'atlas';
 }
 
 // `data-stage-obstacle`: marks laid over the 3D stage keep clear of it, as of the stage's controls.
-export function StageModeSwitch({ mode, onChange }: StageModeSwitchProps) {
+export function StageModeSwitch({ mode, onChange, subject = 'mountain' }: StageModeSwitchProps) {
 	return (
 		<div
 			className={styles.group}
@@ -27,7 +38,7 @@ export function StageModeSwitch({ mode, onChange }: StageModeSwitchProps) {
 			aria-label={STAGE_MODE_GROUP_LABEL}
 			data-stage-obstacle=""
 		>
-			{OPTIONS.map((option) => (
+			{OPTIONS[subject].map((option) => (
 				<button
 					key={option.mode}
 					type="button"

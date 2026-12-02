@@ -126,6 +126,29 @@
 	margin: 0 0 0.75rem var(--legend-inset-left);
 }
 
+/* In the right corner, on a narrow stage, the panel opens beside the button, clear of the toolbar's
+   column above it and of the switch over the top. */
+.map .canvas :global(.maplibregl-ctrl-bottom-right .maplibre-legend-control) {
+	margin: 0 0.75rem 0.5rem 0;
+}
+
+.map
+	.canvas
+	:global(
+		.maplibregl-ctrl-bottom-right
+			.maplibre-legend-control-with-toggle
+			.maplibre-legend-control-panel
+	) {
+	right: calc(var(--legend-control-toggle-size) + 0.5rem);
+	bottom: 0;
+	width: min(14rem, calc(100cqw - 7.75rem));
+	min-width: 0;
+}
+
+.map .canvas :global(.maplibregl-ctrl-bottom-right .maplibre-legend-control-list) {
+	max-height: calc(100cqh - 12rem) !important;
+}
+
 .map .canvas :global(.maplibre-legend-control-toggle:not(:empty)) {
 	box-sizing: border-box;
 	border: 1px solid var(--sp-chip-rule);

@@ -4,9 +4,9 @@ import { DEFAULT_ATLAS_SORT, type AtlasSort } from './atlasSort';
 import { ELEVATION_BAND_SIZE, type BandSelection } from './elevationBands';
 
 export const ATLAS_LINK_LABEL = 'Atlas';
-export const ATLAS_TITLE = documentTitle('3D Mountain Atlas — Explore Peaks');
+export const ATLAS_TITLE = documentTitle('Mountain Atlas — 3D Globe & Topo Map');
 export const ATLAS_DESCRIPTION =
-	'Every mountain on SerendiPeak on an interactive 3D globe: see where each one rises, how high it is, and open its page.';
+	'Every mountain on SerendiPeak on a 3D globe or a topographic map: see where each one rises, how high it is, and open its page.';
 
 export const ATLAS_HEADING = 'Atlas';
 export const ATLAS_EMPTY = 'There are no mountains on the atlas yet.';
@@ -18,7 +18,7 @@ export function atlasLede(count: number): string {
 
 	return count === 1
 		? 'The one mountain on SerendiPeak. Click or tap its point, or choose it below, to open its page.'
-		: `Explore ${count.toLocaleString('en')} mountains on the globe: browse by continent, or filter and sort them.`;
+		: `Explore ${count.toLocaleString('en')} mountains on the globe or the topo map: browse by continent, or filter and sort them.`;
 }
 
 /** Names the region that holds the navigation, filters and list; its headings say where the reader is. */

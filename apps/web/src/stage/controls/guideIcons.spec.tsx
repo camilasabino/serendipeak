@@ -240,3 +240,31 @@ describe('navigation guide shows only the controls the stage offers', () => {
 		expect(JSON.stringify(navigationGuide(TOPO))).not.toMatch(/two points/i);
 	});
 });
+
+describe('the atlas map’s guide', () => {
+	const context: NavigationHelpContext = { kind: 'atlas-map', fullscreen: true };
+	const actions = (guide: ReturnType<typeof navigationGuide>) =>
+		[...guide.mouse.rows, ...guide.touch.rows, ...guide.controls.rows].map((row) => row.action);
+
+	it('describes a flat map and its clusters, with none of the globe’s or a mountain’s controls', () => {
+		const guide = navigationGuide({ ...context, markersHidden: false });
+
+		expect(actions(guide)).toEqual(expect.arrayContaining(['Move', 'Open', 'Group']));
+		expect(JSON.stringify(guide)).not.toMatch(
+			/globe|tilt|rotat|summit|surroundings|measure|point info|right-click/i
+		);
+	});
+
+	it('offers nothing to open while the markers are hidden, and says where the mountains are', () => {
+		const guide = navigationGuide({ ...context, markersHidden: true });
+
+		expect(actions(guide)).not.toContain('Open');
+		expect(actions(guide)).not.toContain('Group');
+		expect(guide.controls.note).toMatch(/still in the list/);
+	});
+
+	it('explains the one-finger button only where the map offers it', () => {
+		expect(actions(navigationGuide(context))).not.toContain('One finger');
+		expect(actions(navigationGuide({ ...context, oneFinger: false }))).toContain('One finger');
+	});
+});

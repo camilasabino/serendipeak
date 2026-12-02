@@ -36,6 +36,8 @@ export interface UseStageOptions {
 	markers?: readonly AtlasMarker[];
 	/** Applied without rebuilding the scene; drawn unless told otherwise. */
 	summitMarkerVisible?: boolean;
+	/** Another view is drawn over the stage. */
+	covered?: boolean;
 	/** Followed relative to the camera without rebuilding the scene; none unless given. */
 	nearbySummits?: readonly SightedSummit[];
 	/** Applied to the scene without rebuilding it; the stage is metric until one is given. */
@@ -70,6 +72,7 @@ export function useStage({
 	atlas,
 	markers,
 	summitMarkerVisible = true,
+	covered = false,
 	nearbySummits = NO_SUMMITS,
 	unitSystem,
 	observer,
@@ -85,6 +88,7 @@ export function useStage({
 	const markersRef = useRef(markers);
 	const summitVisibleRef = useRef(summitMarkerVisible);
 	const unitSystemRef = useRef(unitSystem);
+	const coveredRef = useRef(covered);
 	const activateRef = useRef(onMarkerActivate);
 	const sightingsRef = useRef(onSightings);
 	const resizeRef = useRef(onStageResize);
@@ -112,6 +116,12 @@ export function useStage({
 		setStableNearby(nearbySummits);
 	}
 	const nearbyRef = useRef(stableNearby);
+
+	// Before the atlas effect, so an overview reached under another view never starts turning.
+	useEffect(() => {
+		coveredRef.current = covered;
+		bindingRef.current?.setCovered(covered);
+	}, [covered]);
 
 	// Declared before the target effect so that, in one commit, the atlas a released target falls
 	// back to is already known.
@@ -170,6 +180,7 @@ export function useStage({
 			atlas: atlasRef.current,
 			markers: markersRef.current,
 			summitMarkerVisible: summitVisibleRef.current,
+			covered: coveredRef.current,
 			nearbySummits: nearbyRef.current,
 			unitSystem: unitSystemRef.current,
 			observer,

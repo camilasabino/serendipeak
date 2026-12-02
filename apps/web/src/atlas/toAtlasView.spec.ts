@@ -5,7 +5,7 @@ import { ATLAS_VIEW, sameAtlasFocus, sameAtlasView } from '../stage/globe/atlasV
 import { NO_FILTERS, type AtlasFilters } from './atlasFilter';
 import { AtlasViewStore, DEFAULT_ATLAS_VIEW, type AtlasView } from './AtlasViewStore';
 import { bandSelection } from './elevationBands';
-import { toAtlasView } from './toAtlasView';
+import { atlasScope, toAtlasView } from './toAtlasView';
 
 const SOUTH_AMERICA = { code: 'SA', name: 'South America' };
 const ASIA = { code: 'AS', name: 'Asia' };
@@ -215,5 +215,28 @@ describe('the camera focus along the reader’s navigation', () => {
 		store.browseContinent({ code: 'SA', ranges: true });
 
 		expect(sameAtlasView(framing(store), continent)).toBe(true);
+	});
+});
+
+describe('atlasScope', () => {
+	it('changes with each geographic choice', () => {
+		const scopes = [
+			view(NO_FILTERS),
+			view(NO_FILTERS, { code: 'SA', ranges: false }),
+			view({ ...NO_FILTERS, country: 'CL' }),
+			view({ ...NO_FILTERS, range: 'andes' }, { code: 'SA', ranges: false })
+		].map(atlasScope);
+
+		expect(new Set(scopes).size).toBe(scopes.length);
+	});
+
+	it('stays for what only narrows or orders the same part of the world', () => {
+		const mountains = view(NO_FILTERS, { code: 'SA', ranges: false });
+		const ranges = view(
+			{ ...NO_FILTERS, elevationBands: bandSelection('metric', [6000]) },
+			{ code: 'SA', ranges: true }
+		);
+
+		expect(atlasScope({ ...ranges })).toBe(atlasScope(mountains));
 	});
 });

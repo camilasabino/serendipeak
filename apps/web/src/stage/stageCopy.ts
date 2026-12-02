@@ -111,6 +111,14 @@ export type NavigationHelpContext =
 			fullscreenActive?: boolean;
 	  }
 	| {
+			kind: 'atlas-map';
+			markersHidden?: boolean;
+			/** As on the mountain's map: absent where one finger moves the map already. */
+			oneFinger?: boolean;
+			fullscreen: boolean;
+			fullscreenActive?: boolean;
+	  }
+	| {
 			kind: 'topo';
 			markersHidden?: boolean;
 			nearby: boolean;
@@ -186,23 +194,7 @@ function topoGestureRows(
 	return [
 		{ icon: 'drag-two', action: 'Move', description: 'Drag with two fingers' },
 		{ icon: 'pinch', action: 'Zoom', description: 'Pinch, or double-tap' },
-		...(oneFinger === undefined
-			? []
-			: [
-					oneFinger
-						? {
-								icon: 'one-finger-scroll' as const,
-								action: 'One finger',
-								description:
-									'Moves the map. “Scroll the page with one finger” gives it back to the page'
-							}
-						: {
-								icon: 'one-finger-move' as const,
-								action: 'One finger',
-								description:
-									'Scrolls the page. “Move the map with one finger” lets it move the map; press the button again to scroll'
-							}
-				]),
+		...oneFingerRows(oneFinger),
 		...(openable
 			? [{ icon: 'open' as const, action: 'Open', description: 'Tap a nearby summit' }]
 			: []),
@@ -229,9 +221,97 @@ function topoGestureRows(
 	];
 }
 
+const ONE_FINGER_ROWS: Record<'moving' | 'scrolling', GuideRow> = {
+	moving: {
+		icon: 'one-finger-scroll',
+		action: 'One finger',
+		description: 'Moves the map. “Scroll the page with one finger” gives it back to the page'
+	},
+	scrolling: {
+		icon: 'one-finger-move',
+		action: 'One finger',
+		description:
+			'Scrolls the page. “Move the map with one finger” lets it move the map; press the button again to scroll'
+	}
+};
+
+function oneFingerRows(oneFinger: boolean | undefined): readonly GuideRow[] {
+	return oneFinger === undefined ? [] : [ONE_FINGER_ROWS[oneFinger ? 'moving' : 'scrolling']];
+}
+
+const ONE_FINGER_NOTE = 'In fullscreen, or on a wider screen, one finger moves the map directly.';
+const KEYBOARD_ROW: GuideRow = {
+	icon: 'keys',
+	action: 'Keyboard',
+	description: 'Arrow keys move, + and − zoom, once the map has focus'
+};
+
+type AtlasMapContext = Extract<NavigationHelpContext, { kind: 'atlas-map' }>;
+
+function atlasMapGuide(context: AtlasMapContext): Record<GuideTab, GuideContent> {
+	const hidden = context.markersHidden === true;
+	const openRows = (verb: 'Click' | 'Tap'): readonly GuideRow[] =>
+		hidden
+			? []
+			: [
+					{ icon: 'open', action: 'Open', description: `${verb} a point or name` },
+					{ icon: 'open', action: 'Group', description: `${verb} a number to zoom in on it` }
+				];
+	const note = hidden ? undefined : 'Where points overlap, a short list opens.';
+
+	return {
+		mouse: {
+			rows: [
+				{ icon: 'move', action: 'Move', description: 'Drag the map' },
+				{ icon: 'scroll', action: 'Zoom', description: 'Scroll, or double-click' },
+				...openRows('Click')
+			],
+			note
+		},
+		touch: {
+			rows: [
+				{ icon: 'drag-two', action: 'Move', description: 'Drag with two fingers' },
+				{ icon: 'pinch', action: 'Zoom', description: 'Pinch, or double-tap' },
+				...oneFingerRows(context.oneFinger),
+				...openRows('Tap')
+			],
+			note: ONE_FINGER_NOTE
+		},
+		controls: {
+			rows: [
+				ZOOM_ROW,
+				{
+					icon: 'reset',
+					action: 'Reset the map view',
+					description: 'The whole world, or the places you have narrowed the atlas to'
+				},
+				...(context.markersHidden === undefined
+					? []
+					: [
+							{
+								icon: markersIcon(context.markersHidden),
+								action: 'Markers',
+								description: context.markersHidden
+									? 'Show the mountain markers'
+									: 'Hide the mountain markers'
+							}
+						]),
+				...(context.fullscreen ? [fullscreenRow(context.fullscreenActive)] : []),
+				KEYBOARD_ROW
+			],
+			note: hidden
+				? 'Markers are hidden. Every mountain is still in the list and in Search.'
+				: undefined
+		}
+	};
+}
+
 // Each gesture is a camera binding this stage actually has: Cesium's defaults, plus a trackpad
 // pinch, which browsers report as Ctrl and the wheel.
-function gestureRows(tab: 'mouse' | 'touch', context: NavigationHelpContext): readonly GuideRow[] {
+function gestureRows(
+	tab: 'mouse' | 'touch',
+	context: Exclude<NavigationHelpContext, AtlasMapContext>
+): readonly GuideRow[] {
 	if (context.kind === 'topo') {
 		return topoGestureRows(
 			tab,
@@ -289,7 +369,9 @@ function gestureRows(tab: 'mouse' | 'touch', context: NavigationHelpContext): re
 	];
 }
 
-function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
+function controlRows(
+	context: Exclude<NavigationHelpContext, AtlasMapContext>
+): readonly GuideRow[] {
 	if (context.kind === 'topo') {
 		return [
 			ZOOM_ROW,
@@ -335,11 +417,7 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 					]
 				: []),
 			...(context.fullscreen ? [fullscreenRow(context.fullscreenActive)] : []),
-			{
-				icon: 'keys',
-				action: 'Keyboard',
-				description: 'Arrow keys move, + and − zoom, once the map has focus'
-			}
+			KEYBOARD_ROW
 		];
 	}
 
@@ -409,12 +487,15 @@ function controlRows(context: NavigationHelpContext): readonly GuideRow[] {
 }
 
 export function navigationGuide(context: NavigationHelpContext): Record<GuideTab, GuideContent> {
+	if (context.kind === 'atlas-map') {
+		return atlasMapGuide(context);
+	}
 	if (context.kind === 'topo') {
 		return {
 			mouse: { rows: gestureRows('mouse', context) },
 			touch: {
 				rows: gestureRows('touch', context),
-				note: 'In fullscreen, or on a wider screen, one finger moves the map directly.'
+				note: ONE_FINGER_NOTE
 			},
 			controls: {
 				rows: controlRows(context),

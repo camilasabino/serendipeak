@@ -15,6 +15,7 @@ export const SCENARIOS = [
 	'no-eligible',
 	'catalog',
 	'regions',
+	'twins',
 	'no-discoveries'
 ];
 
@@ -179,6 +180,22 @@ function regionsIndex(served) {
 	return { mountains: [...entries, ...REGION_ENTRIES] };
 }
 
+// `twins` adds to `regions` a summit a hundred meters from Mount Olympus, which no zoom the atlas
+// groups markers at can tell apart.
+function twinsIndex(served) {
+	const { mountains } = regionsIndex(served);
+	const olympus = mountains.find(({ slug }) => slug === 'mount-olympus');
+	const { latitude, longitude } = olympus.coordinates;
+	const twin = {
+		...olympus,
+		slug: 'olympus-twin',
+		name: 'Olympus Twin',
+		coordinates: { latitude: latitude + 0.0009, longitude }
+	};
+
+	return { mountains: [...mountains, twin] };
+}
+
 function buildRoutes() {
 	const mountainsBySlug = new Map(
 		['mountain-complete.json', 'mountain-minimal.json', 'mountain-sparse.json']
@@ -194,6 +211,7 @@ function buildRoutes() {
 		index,
 		catalogIndex: catalogIndex(mountainsBySlug),
 		regionsIndex: regionsIndex(mountainsBySlug),
+		twinsIndex: twinsIndex(mountainsBySlug),
 		archive: archiveOf(mountainsBySlug),
 		daily: fixture('daily-mountain.json'),
 		notFound: fixture('error-mountain-not-found.json'),
@@ -256,6 +274,7 @@ export function createStubApi() {
 		index,
 		catalogIndex,
 		regionsIndex,
+		twinsIndex,
 		archive,
 		daily,
 		notFound,
@@ -342,7 +361,8 @@ export function createStubApi() {
 			} else if (scenario === 'server-error') {
 				send(500, internal, { 'Cache-Control': 'no-store' });
 			} else {
-				send(200, { catalog: catalogIndex, regions: regionsIndex }[scenario] ?? index);
+				const indexes = { catalog: catalogIndex, regions: regionsIndex, twins: twinsIndex };
+				send(200, indexes[scenario] ?? index);
 			}
 			return;
 		}

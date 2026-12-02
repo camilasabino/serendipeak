@@ -34,6 +34,16 @@ describe('StageModeSwitch', () => {
 		expect(pressed.map((match) => match[1])).toEqual([label]);
 	});
 
+	it('calls the atlas’s views Globe and Topo, each name holding its visible text', () => {
+		const html = renderToStaticMarkup(
+			<StageModeSwitch subject="atlas" mode="terrain" onChange={() => undefined} />
+		);
+
+		expect(textsOf(html, 'button')).toEqual(['Globe', 'Topo']);
+		expect(html).toMatch(/aria-pressed="true"[^>]*aria-label="3D globe"/);
+		expect(html).toContain('aria-label="Topo map"');
+	});
+
 	it('is an obstacle the marks laid over the 3D stage keep clear of', () => {
 		expect(render('terrain')).toContain('data-stage-obstacle=""');
 	});

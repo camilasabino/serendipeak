@@ -1,9 +1,4 @@
-import { LegendControl } from '@maptoolkit/maplibre-legend-control';
-import '@maptoolkit/maplibre-legend-control/style.css';
-import { LogoControl } from '@maptoolkit/maplibre-logo-control';
-import '@maptoolkit/maplibre-logo-control/style.css';
-import { LngLat, Map as MapLibreMap, Marker, setWorkerUrl, type ErrorEvent } from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import { LngLat, Map as MapLibreMap, Marker } from 'maplibre-gl';
 import type { Coordinates } from '../../api/contract';
 import type { NearbyMountain } from '../../nearby/findNearbyMountains';
 import type { ScreenBox } from '../../stage/globe/atlasMarkers';
@@ -22,8 +17,7 @@ import {
 	type FitBounds,
 	type SurroundingsFraming
 } from '../surroundings';
-import { SCROLLING_PAGE_QUERY } from '../pageScroll';
-import { summitMarkerLabel, TOPO_CANVAS_LABEL, TOPO_TWO_FINGER_HINT } from '../topoCopy';
+import { summitMarkerLabel } from '../topoCopy';
 import { scaleMaxWidthPx } from '../topoScale';
 import {
 	sameTopoPlace,
@@ -34,48 +28,22 @@ import {
 	type TopoSummit,
 	type TopoZoomDirection
 } from '../TopoMapScene';
+import {
+	addCornerControls,
+	CooperativeGestures,
+	cornerControlBoxes,
+	createFlatMap,
+	listenForStyle,
+	sizeOf
+} from './baseMap';
 import { InspectionLayer } from './InspectionLayer';
 import { MapContextMenuTrigger } from './MapContextMenuTrigger';
 import { MapPicker } from './MapPicker';
 import { MeasurementLayer } from './MeasurementLayer';
-import { NorthIndicator } from './NorthIndicator';
 import { ScaleControl } from './ScaleControl';
 import styles from './SummitMarker.module.css';
 
-// The Maptoolkit Community style. Its terms require the tile, glyph and sprite references to stay
-// on Maptoolkit's own endpoints, so the style is loaded as published and never rewritten.
-const STYLE_URL = 'https://styles.maptoolkit.org/hiking-en.json';
-
-// The style's terrain comes from Mapterhorn, whose tiles carry no credit through the style.
-const MAPTERHORN_CREDIT = '<a href="https://mapterhorn.com/attribution">&copy; Mapterhorn</a>';
-
-// MapLibre locates its worker beside its own module through import.meta.url, which the bundler
-// rewrites to a build path; this hands it the worker the bundler emitted instead.
-const WORKER_URL = new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).href;
-
-// Where one finger scrolls the page, two move the map. In fullscreen there is no page to scroll, so
-// one finger moves the map there too, and so it does while the reader has asked for that.
-
-// The controls MapLibre stacks in the bottom corners: the provider's logo and copyright line, then
-// the scale and the north arrow above them.
-const CORNER_CONTROLS =
-	'.maplibregl-ctrl-bottom-left > .maplibregl-ctrl, .maplibregl-ctrl-bottom-right > .maplibregl-ctrl';
-
 const ZOOM_STEP = 1;
-
-// The legend reads the style's own `maptoolkit:legend` metadata for what is in view. It starts closed
-// and costs nothing until opened, since the control defers its updates while collapsed. Its ground is
-// the sheet's surface, passed as a variable so the stylesheet owns the colour; names in the map's
-// typeface are capped so one long name does not widen the panel.
-function createLegendControl(): LegendControl {
-	return new LegendControl({
-		button: 'icon',
-		collapsed: true,
-		language: 'en',
-		background: 'var(--sp-surface-sheet)',
-		maxNameWidth: { fraction: 0.5, px: 150 }
-	});
-}
 
 interface SummitElement {
 	root: HTMLElement;
@@ -118,12 +86,11 @@ class MapLibreTopoScene implements TopoMapScene {
 	private readonly picker: MapPicker;
 	private readonly contextMenu: MapContextMenuTrigger;
 	private readonly markerElement = summitElement();
-	private readonly scrollingPage: MediaQueryList;
+	private readonly gestures: CooperativeGestures;
 	private readonly events: TopoSceneEvents;
 	private summit: TopoSummit;
 	private neighbours: readonly NearbyMountain[] = [];
 	private summitShown = true;
-	private oneFinger = false;
 	private destroyed = false;
 	// Until the reader moves the map, it keeps the view they last asked for, the summit's or the
 	// summit with its surroundings, for whatever size the stage takes: the container can still be
@@ -141,37 +108,17 @@ class MapLibreTopoScene implements TopoMapScene {
 	) {
 		this.summit = summit;
 		this.events = events;
-		this.scrollingPage = matchMedia(SCROLLING_PAGE_QUERY);
-		this.map = new MapLibreMap({
+		this.gestures = new CooperativeGestures(container);
+		this.map = createFlatMap({
 			container,
-			style: STYLE_URL,
 			center: [summit.longitude, summit.latitude],
 			zoom: summitZoom(summit.latitude, sizeOf(container)),
 			minZoom: MAP_ZOOM_MIN,
 			maxZoom: MAP_ZOOM_MAX,
-			// A north-up plan view: contours read without a compass, and no tilt hides the ground.
-			dragRotate: false,
-			pitchWithRotate: false,
-			touchPitch: false,
-			maxPitch: 0,
-			cooperativeGestures: this.cooperative(container),
-			// Expanded at every width: the provider's terms do not accept a collapsed credit.
-			attributionControl: { compact: false, customAttribution: MAPTERHORN_CREDIT },
-			locale: {
-				'Map.Title': TOPO_CANVAS_LABEL,
-				'CooperativeGesturesHandler.MobileHelpText': TOPO_TWO_FINGER_HINT
-			}
+			cooperativeGestures: this.gestures.wanted()
 		});
 		this.scale = new ScaleControl(unitSystem, scaleMaxWidthPx(container.clientWidth));
-		// Each corner stacks the control added last on top: the logo and the credit stay at the
-		// edge, and the scale and the north arrow sit above them.
-		this.map.addControl(new LogoControl(), 'bottom-left');
-		this.map.addControl(this.scale, 'bottom-left');
-		this.map.addControl(createLegendControl(), 'bottom-left');
-		this.map.addControl(new NorthIndicator(), 'bottom-right');
-
-		this.map.touchZoomRotate.disableRotation();
-		this.map.keyboard.disableRotation();
+		addCornerControls(this.map, this.scale);
 
 		labelSummit(this.markerElement, summit);
 		this.marker = new Marker({ element: this.markerElement.root, anchor: 'center' })
@@ -189,8 +136,7 @@ class MapLibreTopoScene implements TopoMapScene {
 		);
 
 		this.listen(events);
-		this.scrollingPage.addEventListener('change', this.onGestureContextChange);
-		document.addEventListener('fullscreenchange', this.onGestureContextChange);
+		this.gestures.follow(this.map);
 	}
 
 	setSummit(summit: TopoSummit): void {
@@ -252,11 +198,7 @@ class MapLibreTopoScene implements TopoMapScene {
 		if (this.destroyed) {
 			return [];
 		}
-		const container = this.map.getContainer();
-		const origin = container.getBoundingClientRect();
-		const boxes = [...container.querySelectorAll(CORNER_CONTROLS)].map((control) =>
-			relativeBox(control.getBoundingClientRect(), origin, marginsOf(control))
-		);
+		const boxes = cornerControlBoxes(this.map);
 		if (this.summitShown) {
 			boxes.push(...this.summitBoxes());
 		}
@@ -265,11 +207,9 @@ class MapLibreTopoScene implements TopoMapScene {
 	}
 
 	setOneFingerPan(enabled: boolean): void {
-		if (this.destroyed || this.oneFinger === enabled) {
-			return;
+		if (!this.destroyed) {
+			this.gestures.setOneFinger(enabled);
 		}
-		this.oneFinger = enabled;
-		this.onGestureContextChange();
 	}
 
 	setNeighbours(neighbours: readonly NearbyMountain[]): void {
@@ -341,8 +281,7 @@ class MapLibreTopoScene implements TopoMapScene {
 			return;
 		}
 		this.destroyed = true;
-		this.scrollingPage.removeEventListener('change', this.onGestureContextChange);
-		document.removeEventListener('fullscreenchange', this.onGestureContextChange);
+		this.gestures.dispose();
 		this.picker.dispose();
 		this.contextMenu.dispose();
 		this.measurement.dispose();
@@ -436,14 +375,6 @@ class MapLibreTopoScene implements TopoMapScene {
 		return [disc, { left, top, right: left + pillRect.width, bottom: top + pillRect.height }];
 	}
 
-	private cooperative(container: HTMLElement): boolean {
-		return (
-			this.scrollingPage.matches &&
-			!this.oneFinger &&
-			!document.fullscreenElement?.contains(container)
-		);
-	}
-
 	private listen(events: TopoSceneEvents): void {
 		this.map.on('resize', () => {
 			this.scale.setMaxWidth(scaleMaxWidthPx(this.map.getContainer().clientWidth));
@@ -462,30 +393,8 @@ class MapLibreTopoScene implements TopoMapScene {
 			if (event.originalEvent) this.intent = 'free';
 		});
 
-		// Ready once the style is in: tiles then fill in as they arrive, the remote terrain taking
-		// seconds where it is not cached, instead of a blank loader until the last one lands.
-		let styleLoaded = false;
-		this.map.once('style.load', () => {
-			styleLoaded = true;
-			if (!this.destroyed) events.onReady();
-		});
-		// Without its style the map has nothing to draw. Once the style is in, a failed tile only
-		// leaves a gap: MapLibre requests it again as the reader moves, and the map stays usable.
-		this.map.on('error', (event: ErrorEvent) => {
-			if (!this.destroyed && !styleLoaded) {
-				events.onFailure(event.error);
-			}
-		});
+		listenForStyle(this.map, events, () => this.destroyed);
 	}
-
-	// Arrow property: added and removed as a detached listener.
-	private readonly onGestureContextChange = (): void => {
-		if (this.cooperative(this.map.getContainer())) {
-			this.map.cooperativeGestures.enable();
-		} else {
-			this.map.cooperativeGestures.disable();
-		}
-	};
 }
 
 interface CameraView extends CameraTarget {
@@ -498,38 +407,6 @@ function facingNorth({ center, zoom }: CameraTarget): CameraView {
 	return { center, zoom, bearing: 0, pitch: 0 };
 }
 
-interface Margins {
-	left: number;
-	top: number;
-	right: number;
-	bottom: number;
-}
-
-// MapLibre spaces its corner controls with margins, and the scale's chip is drawn in its own.
-function marginsOf(control: Element): Margins {
-	const style = getComputedStyle(control);
-
-	return {
-		left: Number.parseFloat(style.marginLeft) || 0,
-		top: Number.parseFloat(style.marginTop) || 0,
-		right: Number.parseFloat(style.marginRight) || 0,
-		bottom: Number.parseFloat(style.marginBottom) || 0
-	};
-}
-
-function relativeBox(rect: DOMRect, origin: DOMRect, margins: Margins): ScreenBox {
-	return {
-		left: rect.left - margins.left - origin.left,
-		top: rect.top - margins.top - origin.top,
-		right: rect.right + margins.right - origin.left,
-		bottom: rect.bottom + margins.bottom - origin.top
-	};
-}
-
-function sizeOf(element: HTMLElement): { width: number; height: number } {
-	return { width: element.clientWidth, height: element.clientHeight };
-}
-
 export const createMapLibreTopoScene: CreateTopoMapScene = async ({
 	container,
 	summit,
@@ -538,7 +415,6 @@ export const createMapLibreTopoScene: CreateTopoMapScene = async ({
 	signal
 }) => {
 	signal.throwIfAborted();
-	setWorkerUrl(WORKER_URL);
 
 	return new MapLibreTopoScene(container, summit, unitSystem, events);
 };

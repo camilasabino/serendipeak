@@ -14,6 +14,8 @@ export class TopoChunkLoadError extends Error {
 
 interface TopoBoundaryProps {
 	onExit: () => void;
+	hint?: string;
+	exitLabel?: string;
 	children: ReactNode;
 }
 
@@ -44,7 +46,8 @@ export class TopoBoundary extends Component<TopoBoundaryProps, TopoBoundaryState
 
 	render(): ReactNode {
 		if (this.state.failed) {
-			return <TopoFailure onRetry={this.retry} onExit={this.props.onExit} />;
+			const { onExit, hint, exitLabel } = this.props;
+			return <TopoFailure onRetry={this.retry} onExit={onExit} hint={hint} exitLabel={exitLabel} />;
 		}
 
 		return this.props.children;

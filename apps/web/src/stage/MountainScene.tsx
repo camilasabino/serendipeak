@@ -51,6 +51,8 @@ interface MountainSceneProps {
 	summitMarkerVisible?: boolean;
 	/** The reader's switch for every marker on the globe, drawn or not: it stays while they are away. */
 	markerToggle?: MarkerToggle;
+	/** Another view is drawn over the globe, which goes on beneath it. */
+	covered?: boolean;
 	/** The whole stage's fullscreen, owned by the page so the map laid over the globe shares it. */
 	fullscreen: StageFullscreen;
 	/** Offers the reader an orbit around the presented mountain; never shown on the atlas. */
@@ -80,6 +82,7 @@ export default function MountainScene({
 	markers,
 	summitMarkerVisible = true,
 	markerToggle,
+	covered = false,
 	fullscreen,
 	mountainOrbit = false,
 	pointInfo = false,
@@ -120,6 +123,7 @@ export default function MountainScene({
 		atlas,
 		markers,
 		summitMarkerVisible,
+		covered,
 		nearbySummits,
 		unitSystem,
 		observer,

@@ -37,3 +37,14 @@ export function toAtlasView(
 
 	return places.length > 0 ? focusOn(places) : ATLAS_VIEW;
 }
+
+/**
+ * The reader's geographic choices alone, as one comparable value: whether the places framed changed
+ * because the reader chose another part of the world, or only narrowed the same one.
+ */
+export function atlasScope({
+	filters,
+	continent
+}: Pick<ReaderView, 'filters' | 'continent'>): string {
+	return JSON.stringify([continent?.code ?? null, filters.country, filters.range]);
+}

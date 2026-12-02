@@ -3,13 +3,17 @@ import type { MountainIndexEntry } from '../api/contract';
 import { ATLAS_STAGE_LABEL } from '../atlas/atlasCopy';
 import { AtlasViewProvider, useAtlasBrowse } from '../atlas/AtlasViewContext';
 import { AtlasViewStore } from '../atlas/AtlasViewStore';
+import { AtlasMapMemory, type AtlasFraming } from '../atlas/map/atlasMapPolicy';
+import { AtlasTopoStage } from '../atlas/map/AtlasTopoStage';
+import { MarkerEmphasis } from '../atlas/map/MarkerEmphasis';
 import { MarkerChooser } from '../atlas/MarkerChooser';
 import { MarkerHighlightProvider, type MarkerHighlight } from '../atlas/MarkerHighlightContext';
 import { OpenContinentsProvider } from '../atlas/OpenContinentsContext';
 import { toAtlasMarkers } from '../atlas/toAtlasMarkers';
-import { toAtlasView } from '../atlas/toAtlasView';
+import { atlasScope, toAtlasView } from '../atlas/toAtlasView';
 import { useMarkerActivation } from '../atlas/useMarkerActivation';
 import type { MarkerToggle } from '../stage/controls/StageControls';
+import type { AtlasMarker } from '../stage/globe/atlasMarkers';
 import type { StageController } from '../stage/MountainScene';
 import { SceneStore } from '../stage/SceneStore';
 import { StageBoundary } from '../stage/StageBoundary';
@@ -18,7 +22,7 @@ import { useStageFullscreen } from '../stage/useStageFullscreen';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import { NearbyIndicators, sightedSummitsOf } from '../nearby/NearbyIndicators';
 import { SightingFeed } from '../nearby/SightingFeed';
-import { useStageMode } from '../topo/stageMode';
+import { useStageMode, type StageMode } from '../topo/stageMode';
 import { TopoStage } from '../topo/TopoStage';
 import { useOnUnitSystemChange } from '../units/UnitPreferenceContext';
 import { DetailsToggle } from './DetailsToggle';
@@ -31,6 +35,7 @@ import { StageShell } from './StageShell';
 
 const NO_MOUNTAINS: readonly MountainIndexEntry[] = [];
 const NO_NEARBY: readonly NearbyMountain[] = [];
+const NO_MARKERS: readonly AtlasMarker[] = [];
 
 interface StageLayoutProps {
 	model: StageModel;
@@ -47,6 +52,9 @@ interface StageLayoutProps {
  * The layout of every page built around the 3D stage. AppFrame renders it at one tree position
  * for each of them, so React keeps this instance, and with it the one Cesium Viewer, across client
  * navigation between the daily page, mountain pages and the atlas.
+ *
+ * It also holds the one choice between the 3D view and the topographic map, so the reader keeps
+ * exploring the same way from the atlas to a mountain and back.
  *
  * A mountain page presents its mountain. The atlas presents none: entering it lets go of the
  * mountain shown before and flies to the overview, however it was reached. Only the atlas draws
@@ -69,22 +77,27 @@ export function StageLayout({
 	const [openContinents] = useState(() => new Set<string>());
 	const [atlasView] = useState(() => new AtlasViewStore());
 	const controller = useRef<StageController>(null);
+	const [atlasMapMemory] = useState(() => new AtlasMapMemory());
+	const [emphasis] = useState(() => new MarkerEmphasis());
 	// The whole stage fills the screen, the map and its switch with the globe, so a reader can change
 	// views without leaving fullscreen; both views' controls drive this one state.
 	const stageRef = useRef<HTMLDivElement>(null);
 	const fullscreen = useStageFullscreen(stageRef);
 	// Bound to whichever scene the stage hosts now; before the scene exists, or while it is being
-	// rebuilt, an emphasis is simply not drawn.
+	// rebuilt, an emphasis is simply not drawn. The map reads the same one while it is shown.
 	const [markerHighlight] = useState<MarkerHighlight>(() => ({
-		highlight: (slug) => controller.current?.highlightMarker(slug)
+		highlight: (slug) => {
+			controller.current?.highlightMarker(slug);
+			emphasis.set(slug);
+		}
 	}));
 	// Elevation bands are native to a unit, so the reader's own switch clears them wherever they are.
 	useOnUnitSystemChange(() => atlasView.clearElevationForUnits());
 	const onAtlas = model.kind === 'atlas';
 	const presented = onAtlas ? undefined : mountainOf(model);
 	const target = presented && toSceneTarget(presented);
-	// The map is the mountain's alternative view, never the atlas's.
-	const [stageMode, setStageMode] = useStageMode(presented !== undefined);
+	const [stageMode, setStageMode] = useStageMode();
+	const onTopo = stageMode === 'topo';
 	// The coordinator outlives this layout, so leaving it must not leave the stage marked hidden.
 	useEffect(() => {
 		coordinator.setStageHidden(stageMode === 'topo');
@@ -106,6 +119,11 @@ export function StageLayout({
 		() => (onAtlas ? toAtlasView({ filters, continent }, mountains, matches) : undefined),
 		[onAtlas, filters, continent, mountains, matches]
 	);
+	// The map follows the same framing as the globe, told apart by the geographic choices behind it.
+	const atlasFraming = useMemo<AtlasFraming | undefined>(
+		() => atlas && { scope: atlasScope({ filters, continent }), view: atlas },
+		[atlas, filters, continent]
+	);
 	const [markersHidden, setMarkersHidden] = useState(false);
 	const toggleMarkers = useCallback(() => setMarkersHidden((hidden) => !hidden), []);
 	// One preference for every marker on the globe, reaching the scene by the path each kind already
@@ -117,7 +135,17 @@ export function StageLayout({
 		() => ({ shown: !markersHidden, onToggle: toggleMarkers }),
 		[markersHidden, toggleMarkers]
 	);
-	const { choice, activate, dismiss } = useMarkerActivation(drawnMarkers);
+	const activation = useMarkerActivation(drawnMarkers);
+	const { choice, activate, dismiss } = activation;
+	// Neither view keeps what was open or emphasized on the other.
+	const changeStageMode = useCallback(
+		(mode: StageMode) => {
+			dismiss();
+			markerHighlight.highlight(undefined);
+			setStageMode(mode);
+		},
+		[dismiss, markerHighlight, setStageMode]
+	);
 	// The same neighbours the details panel lists, pointed to from the stage while a mountain is
 	// presented. Hiding markers hides these too: they are the stage's marks for other mountains.
 	const [sightings] = useState(() => new SightingFeed());
@@ -135,7 +163,7 @@ export function StageLayout({
 							store={store}
 							label={onAtlas ? ATLAS_STAGE_LABEL : revealLabel(model.kind === 'daily')}
 							className={styles.stage}
-							terrainHidden={stageMode === 'topo'}
+							terrainHidden={onTopo}
 							// Fullscreen has no sheet beside it to open or close.
 							edge={
 								onDetailsToggle &&
@@ -148,15 +176,29 @@ export function StageLayout({
 								)
 							}
 							overlay={
-								presented && (
+								presented ? (
 									<TopoStage
 										mountain={presented}
 										nearby={nearby}
 										mode={stageMode}
-										onModeChange={setStageMode}
+										onModeChange={changeStageMode}
 										markerToggle={markerToggle}
 										fullscreen={fullscreen}
 									/>
+								) : (
+									atlasFraming && (
+										<AtlasTopoStage
+											mode={stageMode}
+											onModeChange={changeStageMode}
+											markers={drawnMarkers ?? NO_MARKERS}
+											framing={atlasFraming}
+											memory={atlasMapMemory}
+											emphasis={emphasis}
+											markerToggle={markerToggle}
+											fullscreen={fullscreen}
+											activation={activation}
+										/>
+									)
 								)
 							}
 						>
@@ -168,9 +210,10 @@ export function StageLayout({
 									markers={drawnMarkers}
 									summitMarkerVisible={!markersHidden}
 									markerToggle={markerToggle}
+									covered={onTopo}
 									fullscreen={fullscreen}
 									mountainOrbit
-									pointInfo={stageMode !== 'topo'}
+									pointInfo={!onTopo}
 									nearbySummits={nearbySummits}
 									onSightings={sightings.publish}
 									observer={coordinator}
@@ -178,7 +221,7 @@ export function StageLayout({
 									onMarkerActivate={onAtlas ? activate : undefined}
 									onStageResize={dismiss}
 								>
-									{choice && <MarkerChooser choice={choice} onClose={dismiss} />}
+									{choice && !onTopo && <MarkerChooser choice={choice} onClose={dismiss} />}
 									{pointedNearby.length > 0 && (
 										<NearbyIndicators mountains={pointedNearby} sightings={sightings} />
 									)}

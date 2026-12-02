@@ -34,16 +34,22 @@ describe('map renderer import boundary (sources)', () => {
 		expect(importers.filter((file) => !file.startsWith(ADAPTER_DIRECTORY))).toEqual([]);
 	});
 
-	it('reaches the page only through the lazily loaded entry', () => {
+	it('reaches the page only through the lazily loaded entries', () => {
 		const adapterImporters = files.filter(
 			(file) =>
 				!file.startsWith(ADAPTER_DIRECTORY) &&
 				specifiers(file).some((s) => s.includes('/maplibre/'))
 		);
 
-		expect(adapterImporters).toEqual([join('topo', 'LazyTopoMap.tsx')]);
+		expect(adapterImporters).toEqual([
+			join('atlas', 'map', 'LazyAtlasMap.tsx'),
+			join('topo', 'LazyTopoMap.tsx')
+		]);
 		expect(readFileSync(join(SRC, 'topo', 'LazyTopoMap.tsx'), 'utf8')).toMatch(
 			/import\('\.\/maplibre\/MapLibreTopoMap'\)[\s\S]*ssr: false/
+		);
+		expect(readFileSync(join(SRC, 'atlas', 'map', 'LazyAtlasMap.tsx'), 'utf8')).toMatch(
+			/import\('\.\.\/\.\.\/topo\/maplibre\/MapLibreAtlasMap'\)[\s\S]*ssr: false/
 		);
 	});
 
