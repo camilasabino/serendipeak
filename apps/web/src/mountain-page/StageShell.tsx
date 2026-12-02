@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ReactNode, type Ref } from 'react';
-import { BrandSymbol } from '../shell/BrandLogo';
+import { BrandSymbol, BrandWordmark } from '../shell/BrandLogo';
 import { ContourMotif } from '../shell/ContourMotif';
 import { LOADING_CONTOURS } from '../shell/contourPatterns';
 import { sceneBlocksExperience } from '../stage/experience';
@@ -64,6 +64,10 @@ export function StageShell({
 						</div>
 					</div>
 				)}
+			</div>
+			<div className={styles.brand} aria-hidden="true">
+				<BrandSymbol className={styles.brandSymbol} />
+				<BrandWordmark className={styles.brandWordmark} />
 			</div>
 		</div>
 	);

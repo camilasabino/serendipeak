@@ -93,3 +93,44 @@
 	line-height: 1.4;
 	color: var(--sp-text-muted);
 }
+
+/* Shown only while this very element fills the screen, where the site header is absent. Above the
+   map overlay but never in the way: it takes no pointer or touch, and sits in the free centre of the
+   bottom edge, lifted clear of the providers' credits (left and right, one line tall) and level
+   with the compass and scale. Hidden where the stage is too small to spare the room. */
+.brand {
+	display: none;
+	position: absolute;
+	z-index: 2;
+	left: 50%;
+	bottom: 2.35rem;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.3rem 0.6rem;
+	border-radius: 6px;
+	background: var(--sp-chip);
+	pointer-events: none;
+	user-select: none;
+	transform: translateX(-50%);
+}
+
+.stage:fullscreen .brand {
+	display: flex;
+}
+
+.brandSymbol,
+.brandWordmark {
+	display: block;
+	width: auto;
+	height: 1rem;
+}
+
+.brandSymbol {
+	height: 0.9rem;
+}
+
+@media (max-width: 28rem), (max-height: 20rem) {
+	.stage:fullscreen .brand {
+		display: none;
+	}
+}
