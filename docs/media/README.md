@@ -57,7 +57,7 @@ The Topo view draws Maptoolkit cartography, and the [Maptoolkit terms](https://w
 
 If permission is granted, the proposed addition is one capture of a mountain page already shown here (K2, 1920x1080, canonical camera, Topo active, the Maptoolkit logo and the full `© Maptoolkit © OpenStreetMap © Mapterhorn` line visible and uncropped), taken with the conventions above and credited next to the image.
 
-Separately, the Community License eligibility of an independent developer is unconfirmed and must be settled before the Topo view is deployed (see [docs/deployment.md](../deployment.md#4-deploying-changes)).
+Separately, the Community License eligibility of an independent developer has not been confirmed with Maptoolkit. The Topo view is already deployed, so this remains an open question (see [docs/deployment.md](../deployment.md#4-deploying-changes)).
 
 ## Brand images
 

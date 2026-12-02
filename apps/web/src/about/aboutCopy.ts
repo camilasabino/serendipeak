@@ -31,7 +31,7 @@ export const EXPERIENCE_BLOCKS: readonly Feature[] = [
 	{
 		name: 'See the landscape differently',
 		description:
-			'Start from a viewpoint chosen for each mountain and move through its terrain in 3D, even circling the summit. Then switch to a topographic map to read its contours, relief and glaciers from above. Either way, a mountain points to others nearby, so one discovery leads to the next.'
+			'Start from a viewpoint chosen for each mountain and move through its terrain in 3D, even circling the summit. Then switch to a topographic map to read its contours, relief and glaciers from above, find the coordinates of any spot, or trace a path point by point to estimate the distance. Either way, a mountain points to others nearby, so one discovery leads to the next.'
 	},
 	{
 		name: "A world beyond today's mountain",
