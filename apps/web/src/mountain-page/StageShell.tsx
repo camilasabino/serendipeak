@@ -1,7 +1,6 @@
 import { useSyncExternalStore, type ReactNode, type Ref } from 'react';
 import { BrandSymbol, BrandWordmark } from '../shell/BrandLogo';
-import { ContourMotif } from '../shell/ContourMotif';
-import { LOADING_CONTOURS } from '../shell/contourPatterns';
+import { StageLoader } from '../shell/StageLoader';
 import { sceneBlocksExperience } from '../stage/experience';
 import type { SceneStore } from '../stage/SceneStore';
 import styles from './StageShell.module.css';
@@ -51,22 +50,7 @@ export function StageShell({
 				data-hidden={terrainHidden ? '' : undefined}
 			>
 				{children}
-				{sceneBlocksExperience(state) && (
-					<div className={styles.loader} role="status">
-						<ContourMotif
-							pattern={LOADING_CONTOURS}
-							level="index"
-							align="center"
-							reveal
-							className={styles.motif}
-						/>
-						<div className={styles.lockup}>
-							<BrandSymbol className={styles.symbol} />
-							<p className={styles.name}>SerendiPeak</p>
-							<p className={styles.label}>{label}</p>
-						</div>
-					</div>
-				)}
+				{sceneBlocksExperience(state) && <StageLoader label={label} role="status" />}
 			</div>
 			<div className={styles.brand} aria-hidden="true" data-stage-brand="">
 				<BrandSymbol className={styles.brandSymbol} />

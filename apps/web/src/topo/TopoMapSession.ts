@@ -96,6 +96,8 @@ export class TopoMapSession {
 			this.measurement.stop();
 			this.inspection.stop();
 			this.contextMenu.close();
+			// Back to loading until the scene has drawn the new place; a failed map stays failed.
+			this.report('loading');
 		}
 		this.scene?.setSummit(summit);
 	}

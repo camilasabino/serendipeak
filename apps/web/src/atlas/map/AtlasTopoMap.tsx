@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RESET_GLYPH, ZOOM_IN_GLYPH, ZOOM_OUT_GLYPH } from '../../stage/controls/controlGlyphs';
 import { FullscreenControl } from '../../stage/controls/FullscreenControl';
 import { MarkerVisibilityControl } from '../../stage/controls/MarkerVisibilityControl';
@@ -13,7 +13,6 @@ import type { StageFullscreen } from '../../stage/useStageFullscreen';
 import { OneFingerControl } from '../../topo/OneFingerControl';
 import { useTouchScrollsPage } from '../../topo/pageScroll';
 import {
-	TOPO_LOADING_MESSAGE,
 	TOPO_ZOOM_GROUP_LABEL,
 	TOPO_ZOOM_IN_LABEL,
 	TOPO_ZOOM_OUT_LABEL
@@ -51,6 +50,8 @@ export interface AtlasTopoMapProps {
 	activation: MarkerActivationState;
 	/** Leaves the map for the globe. */
 	onExit: () => void;
+	/** Whether the map is still without a view to show, and so is to stay covered. */
+	onLoadingChange: (loading: boolean) => void;
 }
 
 interface AtlasTopoMapViewProps extends AtlasTopoMapProps {
@@ -71,6 +72,7 @@ export function AtlasTopoMap({
 	fullscreen,
 	activation,
 	onExit,
+	onLoadingChange,
 	createScene
 }: AtlasTopoMapViewProps) {
 	const containerRef = useRef<HTMLDivElement>(null);
@@ -98,6 +100,10 @@ export function AtlasTopoMap({
 		}),
 		[markersHidden, offersOneFinger, oneFinger, fullscreen.supported, fullscreen.active]
 	);
+
+	useLayoutEffect(() => {
+		onLoadingChange(status === 'loading');
+	}, [status, onLoadingChange]);
 
 	useEffect(() => {
 		latest.current = { markers, framing, unitSystem, activate, dismiss };
@@ -223,18 +229,13 @@ export function AtlasTopoMap({
 					{choice && <MarkerChooser choice={choice} onClose={dismiss} />}
 				</>
 			)}
-			{status === 'failed' ? (
+			{status === 'failed' && (
 				<TopoFailure
 					onRetry={retry}
 					onExit={onExit}
 					hint={ATLAS_MAP_FAILURE_HINT}
 					exitLabel={ATLAS_MAP_EXIT_LABEL}
 				/>
-			) : (
-				// Kept mounted until a failure: a live region inserted already filled is not reliably read.
-				<div role="status" className={status === 'loading' ? styles.loading : undefined}>
-					{status === 'loading' && <p>{TOPO_LOADING_MESSAGE}</p>}
-				</div>
 			)}
 		</div>
 	);

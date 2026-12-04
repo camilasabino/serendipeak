@@ -5,3 +5,8 @@
 	pointer-events: auto;
 	background: var(--sp-surface-base);
 }
+
+/* Above the marks and corner controls the renderer raises over its own canvas. */
+.cover {
+	z-index: 3;
+}

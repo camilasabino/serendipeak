@@ -40,69 +40,6 @@
 	pointer-events: none;
 }
 
-.loader {
-	position: absolute;
-	inset: 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	box-sizing: border-box;
-	padding: var(--sp-space-5);
-	overflow: hidden;
-	container-type: size;
-	/* Opaque: the canvas renders beneath while the scene loads, and atlas markers must not show through. */
-	background: var(--sp-surface-base);
-	color: var(--sp-text);
-	text-align: center;
-}
-
-/* The rings are whole, nested loops, so none is masked or cropped by the box. The box keeps the
-   pattern's aspect, overflows its viewBox, and is placed so the centre of the innermost ring (the
-   point 295.5, 101 of the 552 x 230 viewBox) sits on the lockup. Every ring then encloses the
-   lockup and no line can cross it; on a narrow stage the unit shrinks until the innermost ring
-   still fits, and the outer rings run off the edge like terrain. */
-.motif {
-	--unit: min(1.6px, calc((100cqw - 2rem) / 235));
-	position: absolute;
-	top: 50%;
-	left: 50%;
-	width: calc(552 * var(--unit));
-	height: calc(230 * var(--unit));
-	overflow: visible;
-	transform: translate(-53.53%, -43.91%);
-}
-
-.lockup {
-	position: relative;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 0.75rem;
-	max-width: 28rem;
-}
-
-.symbol {
-	display: block;
-	width: auto;
-	height: 4rem;
-}
-
-.name {
-	margin: 0;
-	font-family: var(--sp-face-display);
-	font-size: clamp(1.75rem, 4vw, 2.25rem);
-	font-weight: 400;
-	line-height: 1;
-}
-
-.label {
-	margin: 0;
-	font-family: var(--sp-face-ui);
-	font-size: var(--sp-text-ui);
-	line-height: 1.4;
-	color: var(--sp-text-muted);
-}
-
 /* Shown only while this very element fills the screen, where the site header is absent. Above the
    map overlay but never in the way: it takes no pointer or touch, and sits in the free centre of the
    bottom edge, lifted clear of the providers' credits (left and right, one line tall) and level

@@ -199,6 +199,81 @@ describe('TopoMapSession', () => {
 		expect(statuses).toEqual(['ready']);
 	});
 
+	it('is loading again from a move to another summit until the scene has drawn it', async () => {
+		const factory = new FakeFactory();
+		const { session, statuses } = start(factory);
+		await factory.resolve();
+		const { events } = factory.requests[0]!;
+		events.onReady();
+		const elsewhere = { ...ACONCAGUA, name: 'Elsewhere', latitude: 10 };
+
+		session.setSummit(elsewhere);
+		expect(statuses).toEqual(['ready', 'loading']);
+		expect(factory.scenes[0]!.summits).toEqual([elsewhere]);
+		session.setSummit({ ...elsewhere, latitude: 11 });
+		events.onReady();
+
+		expect(statuses).toEqual(['ready', 'loading', 'ready']);
+	});
+
+	it('stays ready when the same summit is only worded again', async () => {
+		const factory = new FakeFactory();
+		const { session, statuses } = start(factory);
+		await factory.resolve();
+		factory.requests[0]!.events.onReady();
+
+		session.setSummit({ ...ACONCAGUA, elevationText: '22,838 ft' });
+		session.zoom('in');
+		session.returnToSummit();
+
+		expect(statuses).toEqual(['ready']);
+	});
+
+	it('stays failed through a move to another summit', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const factory = new FakeFactory();
+		const { session, statuses } = start(factory);
+		await factory.resolve();
+		factory.requests[0]!.events.onFailure(new Error('style unreachable'));
+
+		session.setSummit({ ...ACONCAGUA, latitude: 10 });
+
+		expect(statuses).toEqual(['failed']);
+	});
+
+	it('fails a view that never arrives after a move, and recovers in a session of its own', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		const factory = new FakeFactory();
+		const first = start(factory);
+		await factory.resolve();
+		factory.requests[0]!.events.onReady();
+		const elsewhere = { ...ACONCAGUA, latitude: 10 };
+
+		first.session.setSummit(elsewhere);
+		factory.requests[0]!.events.onFailure(new Error('The base map did not arrive.'));
+		first.session.dispose();
+		const second = start(factory, elsewhere);
+		await factory.resolve(1);
+		factory.requests[1]!.events.onReady();
+
+		expect(first.statuses).toEqual(['ready', 'loading', 'failed']);
+		expect(factory.scenes[0]!.destroyed).toBe(1);
+		expect(factory.requests[1]!.summit).toEqual(elsewhere);
+		expect(second.statuses).toEqual(['ready']);
+	});
+
+	it('hands a scene the summit moved to while it was being created', async () => {
+		const factory = new FakeFactory();
+		const { session, statuses } = start(factory);
+		const elsewhere = { ...ACONCAGUA, latitude: 10 };
+
+		session.setSummit(elsewhere);
+		await factory.resolve();
+
+		expect(factory.scenes[0]!.summits).toEqual([elsewhere]);
+		expect(statuses).toEqual([]);
+	});
+
 	it('forwards the map controls to the scene once it exists, and ignores them before', async () => {
 		const factory = new FakeFactory();
 		const { session } = start(factory);

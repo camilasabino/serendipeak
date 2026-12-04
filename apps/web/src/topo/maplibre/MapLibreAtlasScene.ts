@@ -23,9 +23,10 @@ import {
 	CooperativeGestures,
 	cornerControlBoxes,
 	createFlatMap,
-	listenForStyle,
 	sizeOf,
-	type StackCorner
+	watchView,
+	type StackCorner,
+	type ViewWatch
 } from './baseMap';
 import { ScaleControl } from './ScaleControl';
 
@@ -80,6 +81,7 @@ class MapLibreAtlasScene implements AtlasMapScene {
 	private readonly markers: AtlasMarkerLayer;
 	private readonly gestures: CooperativeGestures;
 	private readonly moveStack: (corner: StackCorner) => void;
+	private readonly view: ViewWatch;
 	private destroyed = false;
 
 	constructor(
@@ -104,6 +106,7 @@ class MapLibreAtlasScene implements AtlasMapScene {
 			...stageControlBoxes(container)
 		]);
 		this.listen();
+		this.view = watchView(this.map, events, () => this.destroyed);
 		this.gestures.follow(this.map);
 	}
 
@@ -166,6 +169,7 @@ class MapLibreAtlasScene implements AtlasMapScene {
 			return;
 		}
 		this.destroyed = true;
+		this.view.dispose();
 		this.gestures.dispose();
 		this.markers.dispose();
 		this.map.remove();
@@ -195,7 +199,6 @@ class MapLibreAtlasScene implements AtlasMapScene {
 		this.map.on('click', this.onClick);
 		this.map.on('mousemove', (event: MapMouseEvent) => this.point(event));
 		this.map.on('mouseout', () => this.point(undefined));
-		listenForStyle(this.map, this.events, () => this.destroyed);
 	}
 
 	private point(event: MapMouseEvent | undefined): void {

@@ -33,8 +33,9 @@ import {
 	CooperativeGestures,
 	cornerControlBoxes,
 	createFlatMap,
-	listenForStyle,
-	sizeOf
+	sizeOf,
+	watchView,
+	type ViewWatch
 } from './baseMap';
 import { InspectionLayer } from './InspectionLayer';
 import { MapContextMenuTrigger } from './MapContextMenuTrigger';
@@ -88,6 +89,7 @@ class MapLibreTopoScene implements TopoMapScene {
 	private readonly markerElement = summitElement();
 	private readonly gestures: CooperativeGestures;
 	private readonly events: TopoSceneEvents;
+	private readonly view: ViewWatch;
 	private summit: TopoSummit;
 	private neighbours: readonly NearbyMountain[] = [];
 	private summitShown = true;
@@ -136,6 +138,7 @@ class MapLibreTopoScene implements TopoMapScene {
 		);
 
 		this.listen(events);
+		this.view = watchView(this.map, events, () => this.destroyed);
 		this.gestures.follow(this.map);
 	}
 
@@ -154,6 +157,7 @@ class MapLibreTopoScene implements TopoMapScene {
 			this.intent = 'summit';
 			this.framing = undefined;
 			this.map.jumpTo(this.summitView());
+			this.view.moved();
 		}
 		this.events.onViewChange();
 	}
@@ -281,6 +285,7 @@ class MapLibreTopoScene implements TopoMapScene {
 			return;
 		}
 		this.destroyed = true;
+		this.view.dispose();
 		this.gestures.dispose();
 		this.picker.dispose();
 		this.contextMenu.dispose();
@@ -392,8 +397,6 @@ class MapLibreTopoScene implements TopoMapScene {
 		this.map.on('movestart', (event) => {
 			if (event.originalEvent) this.intent = 'free';
 		});
-
-		listenForStyle(this.map, events, () => this.destroyed);
 	}
 }
 

@@ -25,6 +25,7 @@ function render(createScene = vi.fn()): string {
 			markerToggle={SHOWN}
 			fullscreen={FULLSCREEN}
 			onExit={() => undefined}
+			onLoadingChange={() => undefined}
 			createScene={createScene}
 			elevationSource={{ elevationAt: () => Promise.resolve(undefined) }}
 		/>
@@ -32,11 +33,11 @@ function render(createScene = vi.fn()): string {
 }
 
 describe('TopoMap', () => {
-	it('is a region named for the mountain, announcing that the map is loading', () => {
+	it('is a region named for the mountain, leaving the loading state to the stage cover', () => {
 		const html = render();
 
 		expect(html).toMatch(/role="region"[^>]*aria-label="Topographic map around Fitz Roy"/);
-		expect(html).toMatch(/role="status"[^>]*><p>Loading the topographic map\.\.\.<\/p>/);
+		expect(html).not.toContain('role="status"');
 	});
 
 	it('creates no scene and offers no map controls before it is mounted in a browser', () => {

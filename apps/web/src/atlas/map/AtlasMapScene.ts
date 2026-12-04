@@ -30,7 +30,7 @@ export interface AtlasMapScene {
 }
 
 export interface AtlasSceneEvents {
-	/** The map's style is loaded: from here on it draws. */
+	/** The opening view is drawn well enough to be shown. */
 	onReady(): void;
 	/** The map cannot be shown; heard at most once, never after destroy. */
 	onFailure(error: unknown): void;

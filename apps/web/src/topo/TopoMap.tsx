@@ -46,7 +46,6 @@ import { useTouchScrollsPage } from './pageScroll';
 import { TopoMapSession, type TopoMapStatus } from './TopoMapSession';
 import { TopoNearbyMarkers, type TopoMapView } from './TopoNearbyMarkers';
 import {
-	TOPO_LOADING_MESSAGE,
 	TOPO_RESET_LABEL,
 	TOPO_SURROUNDINGS_LABEL,
 	TOPO_TOOLS_GROUP_LABEL,
@@ -67,6 +66,8 @@ export interface TopoMapProps {
 	fullscreen: StageFullscreen;
 	/** Leaves the map for the 3D stage. */
 	onExit: () => void;
+	/** Whether the map is still without a view to show, and so is to stay covered. */
+	onLoadingChange: (loading: boolean) => void;
 }
 
 interface TopoMapViewProps extends TopoMapProps {
@@ -85,6 +86,7 @@ export function TopoMap({
 	markerToggle,
 	fullscreen,
 	onExit,
+	onLoadingChange,
 	createScene,
 	elevationSource
 }: TopoMapViewProps) {
@@ -212,10 +214,15 @@ export function TopoMap({
 		]
 	);
 
-	useEffect(() => {
+	// A layout effect, so a move to another mountain is covered before the map is painted there.
+	useLayoutEffect(() => {
 		summitRef.current = summit;
 		sessionRef.current?.setSummit(summit);
 	}, [summit]);
+
+	useLayoutEffect(() => {
+		onLoadingChange(status === 'loading');
+	}, [status, onLoadingChange]);
 
 	useEffect(() => {
 		unitSystemRef.current = unitSystem;
@@ -461,14 +468,7 @@ export function TopoMap({
 					</div>
 				</>
 			)}
-			{status === 'failed' ? (
-				<TopoFailure onRetry={retry} onExit={onExit} />
-			) : (
-				// Kept mounted until a failure: a live region inserted already filled is not reliably read.
-				<div role="status" className={status === 'loading' ? styles.loading : undefined}>
-					{status === 'loading' && <p>{TOPO_LOADING_MESSAGE}</p>}
-				</div>
-			)}
+			{status === 'failed' && <TopoFailure onRetry={retry} onExit={onExit} />}
 		</div>
 	);
 }

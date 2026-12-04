@@ -86,9 +86,12 @@ export interface TopoMapScene {
 }
 
 export interface TopoSceneEvents {
-	/** The map's style is loaded: from here on it draws, filling in tiles as they arrive. */
+	/**
+	 * The view asked for is drawn well enough to be shown: heard for the opening view, and again
+	 * after each setSummit that moves to another place. Never for the reader's own moves.
+	 */
 	onReady(): void;
-	/** The map cannot be shown; heard at most once, never after destroy. */
+	/** There is no map to show: its style or its base cartography never arrived. Never after destroy. */
 	onFailure(error: unknown): void;
 	/** The map moved or changed size, or its own marks changed: `project` and `occupied` answer anew. */
 	onViewChange(): void;

@@ -63,7 +63,8 @@ describe('map renderer import boundary (sources)', () => {
 		'TopoMapScene.ts',
 		'TopoMapSession.ts',
 		'TopoMeasurement.ts',
-		'topoCopy.ts'
+		'topoCopy.ts',
+		'ViewReadiness.ts'
 	])('%s stays free of the renderer, React and Next', (file) => {
 		expect(
 			specifiers(join('topo', file)).filter((s) =>

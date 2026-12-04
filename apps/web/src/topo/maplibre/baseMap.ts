@@ -7,6 +7,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ScreenBox } from '../../stage/globe/atlasMarkers';
 import { SCROLLING_PAGE_QUERY } from '../pageScroll';
 import { TOPO_CANVAS_LABEL, TOPO_TWO_FINGER_HINT } from '../topoCopy';
+import { ViewReadiness } from '../ViewReadiness';
 import { NorthIndicator } from './NorthIndicator';
 import type { ScaleControl } from './ScaleControl';
 
@@ -112,27 +113,116 @@ export function cornerControlBoxes(map: MapLibreMap): ScreenBox[] {
 	);
 }
 
+export interface ViewWatch {
+	/** The camera was sent to another place, whose view is then reported in its own right. */
+	moved(): void;
+	dispose(): void;
+}
+
+// A coarse grid is enough to tell a drawn map from a bare ground with a patch or two on it. Cells
+// are left large because open land far out is bare background, with nothing of its own to paint.
+const VIEW_GRID = 3;
+
 /**
- * Ready once the style is in: tiles then fill in as they arrive, the remote terrain taking seconds
- * where it is not cached, instead of a blank loader until the last one lands. Without its style the
- * map has nothing to draw. Once the style is in, a failed tile only leaves a gap: MapLibre requests
- * it again as the reader moves, and the map stays usable.
+ * Reports ready once the view is drawn, not once the style is in: until its tiles arrive the style
+ * paints only a pale ground. Reports failure where there is no base map to show: no style, or no
+ * essential cartography by the time it is given up on. Once the view has been reported, a failed
+ * tile only leaves a gap: MapLibre requests it again as the reader moves, and the map stays usable.
  */
-export function listenForStyle(
+export function watchView(
 	map: MapLibreMap,
 	events: { onReady(): void; onFailure(error: unknown): void },
 	destroyed: () => boolean
-): void {
-	let styleLoaded = false;
+): ViewWatch {
+	let styleArrived = false;
+	// The vector tiles carry the land, water, contours, paths and names; the background is a bare
+	// ground, and the rasters and terrain only shade what the vectors draw.
+	let essentialSources: string[] = [];
+	let essentialLayers: string[] = [];
+	let essentialsFailed = false;
+	const readiness = new ViewReadiness(
+		{
+			styleArrived: () => styleArrived,
+			everythingSettled: () => styleArrived && map.loaded(),
+			// A failed tile or TileJSON counts as loaded here, so failures are heard apart.
+			essentialsSettled: () =>
+				styleArrived && essentialSources.every((id) => map.isSourceLoaded(id)),
+			essentialsFailed: () => essentialsFailed,
+			baseMapPainted: () => paintsEnoughOfView(map, essentialLayers),
+			hidden: () => document.hidden,
+			onFrame: (listener) => {
+				map.on('render', listener);
+				return () => map.off('render', listener);
+			},
+			requestFrame: () => map.triggerRepaint()
+		},
+		{
+			onDrawn: () => {
+				if (!destroyed()) events.onReady();
+			},
+			// Deferred past the frame that concluded it: the answer to a failure is to remove the map,
+			// which MapLibre does not survive from inside its own render.
+			onUnavailable: () => {
+				queueMicrotask(() => {
+					if (!destroyed()) events.onFailure(new Error('The base map did not arrive.'));
+				});
+			}
+		}
+	);
 	map.once('style.load', () => {
-		styleLoaded = true;
-		if (!destroyed()) events.onReady();
+		styleArrived = true;
+		const { sources, layers } = map.getStyle();
+		essentialSources = Object.keys(sources).filter((id) => sources[id]!.type === 'vector');
+		essentialLayers = layers
+			.filter((layer) => 'source' in layer && essentialSources.includes(layer.source as string))
+			.map((layer) => layer.id);
+		if (!destroyed()) map.triggerRepaint();
 	});
-	map.on('error', (event: ErrorEvent) => {
-		if (!destroyed() && !styleLoaded) {
+	map.on('error', (event: ErrorEvent & { sourceId?: string }) => {
+		if (destroyed()) {
+			return;
+		}
+		if (!styleArrived) {
+			readiness.cancel();
 			events.onFailure(event.error);
+			return;
+		}
+		if (event.sourceId !== undefined && essentialSources.includes(event.sourceId)) {
+			essentialsFailed = true;
+			// A failed request draws nothing, so no frame would otherwise follow it.
+			map.triggerRepaint();
 		}
 	});
+	readiness.watch();
+
+	return {
+		moved: () => {
+			if (!destroyed()) readiness.moved();
+		},
+		dispose: () => readiness.cancel()
+	};
+}
+
+function paintsEnoughOfView(map: MapLibreMap, layers: string[]): boolean {
+	if (layers.length === 0) {
+		return false;
+	}
+	const { width, height } = sizeOf(map.getContainer());
+	let painted = 0;
+	for (let column = 0; column < VIEW_GRID; column += 1) {
+		for (let row = 0; row < VIEW_GRID; row += 1) {
+			const features = map.queryRenderedFeatures(
+				[
+					[(column * width) / VIEW_GRID, (row * height) / VIEW_GRID],
+					[((column + 1) * width) / VIEW_GRID, ((row + 1) * height) / VIEW_GRID]
+				],
+				{ layers }
+			);
+			if (features.length > 0) painted += 1;
+		}
+	}
+
+	return painted * 2 >= VIEW_GRID * VIEW_GRID;
 }
 
 /**

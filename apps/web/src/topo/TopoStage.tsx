@@ -10,6 +10,7 @@ import { LazyTopoMap } from './LazyTopoMap';
 import type { StageMode } from './stageMode';
 import { StageModeSwitch } from './StageModeSwitch';
 import { TopoBoundary } from './TopoBoundary';
+import { TopoMapCover } from './TopoMapCover';
 import type { TopoSummit } from './TopoMapScene';
 import styles from './TopoStage.module.css';
 
@@ -56,13 +57,18 @@ export function TopoStage({
 			{mode === 'topo' && (
 				<div className={styles.layer}>
 					<TopoBoundary onExit={exit}>
-						<LazyTopoMap
-							summit={summit}
-							nearby={nearby}
-							markerToggle={markerToggle}
-							fullscreen={fullscreen}
-							onExit={exit}
-						/>
+						<TopoMapCover>
+							{(onLoadingChange) => (
+								<LazyTopoMap
+									summit={summit}
+									nearby={nearby}
+									markerToggle={markerToggle}
+									fullscreen={fullscreen}
+									onExit={exit}
+									onLoadingChange={onLoadingChange}
+								/>
+							)}
+						</TopoMapCover>
 					</TopoBoundary>
 				</div>
 			)}
