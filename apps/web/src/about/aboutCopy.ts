@@ -1,7 +1,6 @@
 import { SITE_TAGLINE } from '../mountain-page/pageCopy';
 
 export const ABOUT_PATH = '/about';
-export const ABOUT_LINK_LABEL = 'About';
 
 export const ABOUT_TITLE = 'About SerendiPeak — Our Story';
 export const ABOUT_DESCRIPTION =

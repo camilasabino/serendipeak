@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { SITE_ORIGIN, STUB_API_PORT, WEB_PORT } from './e2e/support/ports';
+import { LANGUAGES_OFF_WEB_PORT, SITE_ORIGIN, STUB_API_PORT, WEB_PORT } from './e2e/support/ports';
 
 // WebGL scene tests live in playwright.webgl.config.ts: they need a different build and server.
 export default defineConfig({
@@ -21,8 +21,14 @@ export default defineConfig({
 			// The build must have inlined NEXT_PUBLIC_API_BASE_URL for the stub (npm run test:ssr).
 			command: `next start --hostname 127.0.0.1 --port ${WEB_PORT}`,
 			url: `http://127.0.0.1:${WEB_PORT}/`,
-			// Read per request on the server, so it needs no build of its own.
-			env: { SITE_ORIGIN: SITE_ORIGIN }
+			// Read per request on the server, so they need no build of their own.
+			env: { SITE_ORIGIN: SITE_ORIGIN, LOCALE_STAGE_ES: 'hidden' }
+		},
+		{
+			command: `next start --hostname 127.0.0.1 --port ${LANGUAGES_OFF_WEB_PORT}`,
+			url: `http://127.0.0.1:${LANGUAGES_OFF_WEB_PORT}/`,
+			// Blank rather than absent, so a value in the shell that runs the suite cannot leak in.
+			env: { SITE_ORIGIN: SITE_ORIGIN, LOCALE_STAGE_ES: '' }
 		}
 	]
 });

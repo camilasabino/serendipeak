@@ -23,6 +23,17 @@ export async function serveMountain(request: APIRequestContext, mountain: { slug
 	}
 }
 
+/** Answers a slug the mountain used to have with the mountain, until the next reset. */
+export async function serveFormerSlug(
+	request: APIRequestContext,
+	alias: { formerSlug: string; slug: string }
+) {
+	const response = await request.post(`${STUB_API_URL}/__control/former-slugs`, { data: alias });
+	if (!response.ok()) {
+		throw new Error(`the stub refused ${alias.formerSlug}: ${await response.text()}`);
+	}
+}
+
 export async function useScenario(request: APIRequestContext, scenario: string) {
 	await request.post(`${STUB_API_URL}/__control/scenario/${scenario}`);
 }

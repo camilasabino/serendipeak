@@ -288,6 +288,8 @@ export function createStubApi() {
 	// other test's catalog as it was. A mountain page renders on the server, which a browser route
 	// cannot reach, so a test that hands the browser a mountain of its own adds it here as well.
 	const addedMountains = new Map();
+	// A slug a mountain used to have: the API answers it with the mountain under its current slug.
+	const formerSlugs = new Map();
 
 	function handleControl(request, response, pathname) {
 		const send = (status, body) => {
@@ -302,6 +304,7 @@ export function createStubApi() {
 			scenario = 'ok';
 			requests = [];
 			addedMountains.clear();
+			formerSlugs.clear();
 			send(200, { scenario });
 		} else if (request.method === 'POST' && action === 'mountains') {
 			readJson(request).then(
@@ -312,6 +315,22 @@ export function createStubApi() {
 					}
 					addedMountains.set(mountain.slug, mountain);
 					send(200, { slug: mountain.slug });
+				},
+				() => send(400, { error: 'the body is not JSON' })
+			);
+		} else if (request.method === 'POST' && action === 'former-slugs') {
+			readJson(request).then(
+				(alias) => {
+					if (
+						typeof alias?.formerSlug !== 'string' ||
+						mountainsBySlug.has(alias.formerSlug) ||
+						!mountainsBySlug.has(alias.slug)
+					) {
+						send(400, { error: 'an alias needs an unused former slug and a served slug' });
+						return;
+					}
+					formerSlugs.set(alias.formerSlug, alias.slug);
+					send(200, alias);
 				},
 				() => send(400, { error: 'the body is not JSON' })
 			);
@@ -401,7 +420,11 @@ export function createStubApi() {
 			send(200, eligible[0] ?? daily.mountain, headers);
 		} else {
 			const mountain =
-				slug === null ? undefined : (mountainsBySlug.get(slug) ?? addedMountains.get(slug));
+				slug === null
+					? undefined
+					: (mountainsBySlug.get(slug) ??
+						addedMountains.get(slug) ??
+						mountainsBySlug.get(formerSlugs.get(slug)));
 			send(mountain ? 200 : 404, mountain ?? notFound);
 		}
 	});

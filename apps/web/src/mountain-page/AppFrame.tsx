@@ -1,4 +1,7 @@
+import Head from 'next/head';
 import { useState, type ReactNode } from 'react';
+import { pageLanguages } from '../i18n/languageProps';
+import { useLocale } from '../i18n/LocaleContext';
 import { SiteShell } from '../shell/SiteShell';
 import { mountainOf, nearbyOf, pageModelOf } from './pageModel';
 import { StageLayout } from './StageLayout';
@@ -12,6 +15,7 @@ interface AppFrameProps {
 
 export function AppFrame({ pageProps, year, pathname, children }: AppFrameProps) {
 	const model = pageModelOf(pageProps);
+	const languages = pageLanguages(pageProps, useLocale());
 	const stageModel = model?.kind === 'error' ? undefined : model;
 	// Kept here, above the shell and the stage, because both lay themselves out by it. Closing a
 	// sheet is a way to look at the stage for now, never a reason to hide what a newly opened page
@@ -39,8 +43,14 @@ export function AppFrame({ pageProps, year, pathname, children }: AppFrameProps)
 			layout={stageModel ? 'split' : 'plain'}
 			year={year}
 			pathname={pathname}
+			languages={languages?.choices}
 			detailsCollapsed={stageModel !== undefined && detailsClosed}
 		>
+			{languages?.indexable === false && (
+				<Head>
+					<meta key="robots" name="robots" content="noindex, nofollow" />
+				</Head>
+			)}
 			{stageModel ? (
 				<StageLayout
 					model={stageModel}

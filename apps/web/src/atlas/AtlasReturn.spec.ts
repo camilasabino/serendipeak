@@ -331,6 +331,30 @@ describe('AtlasReturn history policy', () => {
 	});
 });
 
+// Next announces a route change in a non-default language with its prefix, while the router's
+// pathname, which the tracker compares it with, never has one.
+describe('AtlasReturn in another language', () => {
+	it('records a mountain opened from the atlas', () => {
+		const { browser, atlasReturn } = setup(ATLAS);
+
+		browser.start(`/es${OLYMPUS}`);
+		browser.commitPush(OLYMPUS);
+		browser.complete(`/es${OLYMPUS}`);
+
+		expect(atlasReturn.entryBelowIsAtlas).toBe(true);
+	});
+
+	it('does not take the atlas in another language for a page opened from the atlas', () => {
+		const { browser, atlasReturn } = setup(ATLAS);
+
+		browser.start(`/es${ATLAS}?region=andes`);
+		browser.commitPush(ATLAS);
+		browser.complete(`/es${ATLAS}?region=andes`);
+
+		expect(atlasReturn.entryBelowIsAtlas).toBe(false);
+	});
+});
+
 describe('AtlasReturn origin of the page on screen', () => {
 	it.each([
 		['a mountain opened from the atlas', ['/', ATLAS], OLYMPUS, true],

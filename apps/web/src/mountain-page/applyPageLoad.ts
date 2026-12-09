@@ -1,4 +1,6 @@
 import type { ServerResponse } from 'node:http';
+import { localizedPath } from '../i18n/paths';
+import type { Locale } from '../i18n/locales';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type {
 	ErrorModel,
@@ -36,9 +38,14 @@ export function applyPageLoad<M extends PageModel>(
 
 export function applyPermanentRedirect(
 	response: Pick<ServerResponse, 'setHeader'>,
-	redirect: PermanentRedirect
+	redirect: PermanentRedirect,
+	locale: Locale
 ): { redirect: { destination: string; statusCode: 308 } } {
 	response.setHeader('Cache-Control', redirect.cacheControl);
 
-	return { redirect: { destination: redirect.destination, statusCode: 308 } };
+	// Next prefixes a redirect with the language of neither the request nor the destination, so a
+	// former address in one language would otherwise lead to the default one.
+	return {
+		redirect: { destination: localizedPath(redirect.destination, locale), statusCode: 308 }
+	};
 }

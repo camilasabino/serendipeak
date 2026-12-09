@@ -44,9 +44,23 @@ describe('applyPermanentRedirect', () => {
 	it('answers with a 308 to the destination and a bounded cache lifetime', () => {
 		const response = { setHeader: vi.fn() };
 
-		const result = applyPermanentRedirect(response, permanentRedirect('/mountains/aconcagua'));
+		const result = applyPermanentRedirect(
+			response,
+			permanentRedirect('/mountains/aconcagua'),
+			'en'
+		);
 
 		expect(result).toEqual({ redirect: { destination: '/mountains/aconcagua', statusCode: 308 } });
 		expect(response.setHeader).toHaveBeenCalledExactlyOnceWith('Cache-Control', 'no-store');
+	});
+
+	it('keeps a request in another language in that language', () => {
+		const result = applyPermanentRedirect(
+			{ setHeader: vi.fn() },
+			permanentRedirect('/mountains/aconcagua'),
+			'es'
+		);
+
+		expect(result.redirect.destination).toBe('/es/mountains/aconcagua');
 	});
 });

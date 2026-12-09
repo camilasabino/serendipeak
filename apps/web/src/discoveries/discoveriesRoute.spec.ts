@@ -21,6 +21,7 @@ function serve(query: Record<string, string | string[]>) {
 
 beforeEach(() => {
 	vi.stubEnv('SITE_ORIGIN', 'https://serendipeak.example');
+	vi.stubEnv('LOCALE_STAGE_ES', '');
 	api.current = new FakeMountainApi({ pastDiscoveries: { kind: 'found', page: PAGE } });
 });
 
@@ -35,7 +36,8 @@ describe('the discoveries route', () => {
 		expect(await result).toEqual({
 			props: {
 				archive: { kind: 'page', page: PAGE, before: null },
-				canonicalUrl: 'https://serendipeak.example/discoveries'
+				canonicalUrl: 'https://serendipeak.example/discoveries',
+				languages: { choices: [], indexable: true }
 			}
 		});
 		expect(res.statusCode).toBe(200);

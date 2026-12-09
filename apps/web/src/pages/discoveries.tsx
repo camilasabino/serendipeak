@@ -1,15 +1,12 @@
-import type { GetServerSideProps } from 'next';
 import { createServerMountainApi } from '../api/serverMountainApi';
 import { canonicalUrl } from '../config/siteOrigin';
 import { readCursor } from '../discoveries/archiveQuery';
 import { DiscoveriesPage, type DiscoveriesPageProps } from '../discoveries/DiscoveriesPage';
 import { DISCOVERIES_PATH } from '../discoveries/discoveriesCopy';
 import { loadDiscoveriesPage } from '../discoveries/loadDiscoveriesPage';
+import { withLanguages } from '../i18n/withLanguages';
 
-export const getServerSideProps: GetServerSideProps<DiscoveriesPageProps> = async ({
-	res,
-	query
-}) => {
+export const getServerSideProps = withLanguages<DiscoveriesPageProps>(async ({ res, query }) => {
 	const load = await loadDiscoveriesPage(createServerMountainApi(), readCursor(query));
 	if (load.kind === 'not-found') {
 		return { notFound: true };
@@ -28,6 +25,6 @@ export const getServerSideProps: GetServerSideProps<DiscoveriesPageProps> = asyn
 					: null
 		}
 	};
-};
+});
 
 export default DiscoveriesPage;

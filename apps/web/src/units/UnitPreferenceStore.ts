@@ -1,8 +1,7 @@
+import type { PreferenceStorage } from '../preferenceStorage';
 import { DEFAULT_UNIT_SYSTEM, isUnitSystem, type UnitSystem } from './unitSystem';
 
 export const UNIT_PREFERENCE_STORAGE_KEY = 'serendipeak:unit-system';
-
-type PreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 /**
  * The visitor's chosen unit system, shared by the whole app. It starts from what storage holds and
@@ -56,14 +55,5 @@ export class UnitPreferenceStore {
 		} catch {
 			// Private windows and blocked site data throw; the choice then lasts for the session.
 		}
-	}
-}
-
-/** `window.localStorage`, or nothing where reading the property itself throws. */
-export function browserPreferenceStorage(): PreferenceStorage | undefined {
-	try {
-		return typeof window === 'undefined' ? undefined : window.localStorage;
-	} catch {
-		return undefined;
 	}
 }

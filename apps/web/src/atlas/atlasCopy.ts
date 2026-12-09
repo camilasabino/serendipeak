@@ -3,7 +3,6 @@ import { elevationUnit, type UnitSystem } from '../units/unitSystem';
 import { DEFAULT_ATLAS_SORT, type AtlasSort } from './atlasSort';
 import { ELEVATION_BAND_SIZE, type BandSelection } from './elevationBands';
 
-export const ATLAS_LINK_LABEL = 'Atlas';
 export const ATLAS_TITLE = documentTitle('Mountain Atlas — 3D Globe & Topo Map');
 export const ATLAS_DESCRIPTION =
 	'Every mountain on SerendiPeak on a 3D globe or a topographic map: see where each one rises, how high it is, and open its page.';

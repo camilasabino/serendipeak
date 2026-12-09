@@ -8,9 +8,9 @@ import {
 	type ReactNode
 } from 'react';
 import { bindRouteChanges } from '../explore/navigate';
+import { useCopy } from '../i18n/catalog';
+import { HEADER_COPY } from './headerCopy';
 import styles from './SiteHeader.module.css';
-
-const MENU_LABEL = 'Menu';
 
 interface HeaderMenuProps {
 	children: ReactNode;
@@ -23,6 +23,7 @@ interface HeaderMenuProps {
  */
 export function HeaderMenu({ children }: HeaderMenuProps) {
 	const panelId = useId();
+	const { menu } = useCopy(HEADER_COPY);
 	const [open, setOpen] = useState(false);
 	const toggleRef = useRef<HTMLButtonElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
@@ -103,7 +104,7 @@ export function HeaderMenu({ children }: HeaderMenuProps) {
 				<svg className={styles.toggleIcon} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
 					{open ? <path d="m4.5 4.5 11 11m0-11-11 11" /> : <path d="M3 5.5h14M3 10h14M3 14.5h14" />}
 				</svg>
-				<span>{MENU_LABEL}</span>
+				<span>{menu}</span>
 			</button>
 			<div
 				ref={panelRef}

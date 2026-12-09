@@ -1,5 +1,7 @@
-/* The track is drawn inside the 44 px row, so each segment keeps a full-height hit area while the
-   control reads as one compact capsule. */
+/* A compact choice of one among a few, shared by the header's settings. The track is drawn inside
+   the 44 px row, so each segment keeps a full-height hit area while the control reads as one
+   capsule. Segments are buttons when they change a setting in place, links when the choice is an
+   address of its own. */
 .group {
 	position: relative;
 	display: inline-flex;
@@ -19,7 +21,8 @@
 	background: var(--sp-surface-raised);
 }
 
-/* The unit symbols are lowercase by definition, unlike the header's uppercase links. */
+/* Unit symbols are lowercase by definition, unlike the header's uppercase links, so segments keep
+   the case they are given. */
 .option {
 	position: relative;
 	display: inline-flex;
@@ -37,6 +40,7 @@
 	font-stretch: var(--sp-stretch-nav);
 	font-weight: 500;
 	line-height: 1;
+	text-decoration: none;
 	cursor: pointer;
 	transition: color var(--sp-duration-short) var(--sp-ease-out);
 }
@@ -64,12 +68,14 @@
 	background: color-mix(in srgb, var(--sp-snow) 14%, transparent);
 }
 
-.option[aria-pressed='true'] {
+.option[aria-pressed='true'],
+.option[aria-current='true'] {
 	color: var(--sp-copper-light);
 	cursor: default;
 }
 
-.option[aria-pressed='true']::before {
+.option[aria-pressed='true']::before,
+.option[aria-current='true']::before {
 	background: color-mix(in srgb, var(--sp-copper) 16%, transparent);
 	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sp-copper) 50%, transparent);
 }

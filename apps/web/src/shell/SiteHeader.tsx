@@ -1,28 +1,36 @@
 import Link from 'next/link';
-import { ABOUT_LINK_LABEL, ABOUT_PATH } from '../about/aboutCopy';
-import { ATLAS_LINK_LABEL } from '../atlas/atlasCopy';
+import { ABOUT_PATH } from '../about/aboutCopy';
 import { ATLAS_PATH } from '../atlas/atlasQuery';
-import { TODAY_LINK_LABEL, TODAY_PATH } from '../mountain-page/pageCopy';
+import { useCopy } from '../i18n/catalog';
+import type { Locale } from '../i18n/locales';
+import { TODAY_PATH } from '../mountain-page/pageCopy';
 import { SearchControl } from '../search/SearchControl';
-import { UNITS_GROUP_LABEL, UnitSelector } from '../units/UnitSelector';
+import { UNIT_COPY } from '../units/unitCopy';
+import { UnitSelector } from '../units/UnitSelector';
 import { BrandSymbol, BrandWordmark } from './BrandLogo';
 import { HeaderMenu } from './HeaderMenu';
+import { HEADER_COPY } from './headerCopy';
+import { LanguageSelector } from './LanguageSelector';
 import styles from './SiteHeader.module.css';
-
-const BRAND_LINK_LABEL = 'SerendiPeak home';
 
 interface SiteHeaderProps {
 	pathname?: string;
+	/** The languages the page is offered in; none hides the language selector. */
+	languages?: readonly Locale[];
 }
 
-export function SiteHeader({ pathname }: SiteHeaderProps) {
+export function SiteHeader({ pathname, languages = [] }: SiteHeaderProps) {
+	const copy = useCopy(HEADER_COPY);
+	const units = useCopy(UNIT_COPY);
+	const offersLanguages = languages.length > 0;
+
 	return (
-		<header className={styles.header}>
-			<Link className={styles.brand} href={TODAY_PATH} aria-label={BRAND_LINK_LABEL}>
+		<header className={styles.header} data-languages={offersLanguages || undefined}>
+			<Link className={styles.brand} href={TODAY_PATH} aria-label={copy.home}>
 				<BrandSymbol className={styles.symbol} />
 				<BrandWordmark className={styles.wordmark} />
 			</Link>
-			<nav className={styles.nav} aria-label="Primary">
+			<nav className={styles.nav} aria-label={copy.primaryNavigation}>
 				<SearchControl />
 				<HeaderMenu>
 					<div className={styles.links}>
@@ -31,29 +39,37 @@ export function SiteHeader({ pathname }: SiteHeaderProps) {
 							href={TODAY_PATH}
 							aria-current={pathname === TODAY_PATH ? 'page' : undefined}
 						>
-							{TODAY_LINK_LABEL}
+							{copy.today}
 						</Link>
 						<Link
 							className={styles.link}
 							href={ATLAS_PATH}
 							aria-current={pathname === ATLAS_PATH ? 'page' : undefined}
 						>
-							{ATLAS_LINK_LABEL}
+							{copy.atlas}
 						</Link>
 						<Link
 							className={styles.link}
 							href={ABOUT_PATH}
 							aria-current={pathname === ABOUT_PATH ? 'page' : undefined}
 						>
-							{ABOUT_LINK_LABEL}
+							{copy.about}
 						</Link>
 					</div>
-					<div className={styles.units}>
-						<span className={styles.unitsLabel} aria-hidden="true">
-							{UNITS_GROUP_LABEL}
+					<div className={styles.setting}>
+						<span className={styles.settingLabel} aria-hidden="true">
+							{units.group}
 						</span>
 						<UnitSelector />
 					</div>
+					{offersLanguages && (
+						<div className={styles.setting}>
+							<span className={styles.settingLabel} aria-hidden="true">
+								{copy.language}
+							</span>
+							<LanguageSelector choices={languages} />
+						</div>
+					)}
 				</HeaderMenu>
 			</nav>
 		</header>

@@ -1,7 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { anchorsOf } from '../mountain-page/test-support/markup';
+import { LocaleProvider } from '../i18n/LocaleContext';
+import type { Locale } from '../i18n/locales';
 import { TestExperience } from '../test/TestExperience';
+import { TestRouter } from '../test/TestRouter';
 import { SiteHeader } from './SiteHeader';
 
 function render(pathname?: string): string {
@@ -9,6 +12,18 @@ function render(pathname?: string): string {
 		<TestExperience>
 			<SiteHeader pathname={pathname} />
 		</TestExperience>
+	);
+}
+
+function renderIn(locale: Locale, languages: Locale[]): string {
+	return renderToStaticMarkup(
+		<TestRouter pathname="/atlas" locale={locale}>
+			<LocaleProvider value={locale}>
+				<TestExperience>
+					<SiteHeader pathname="/atlas" languages={languages} />
+				</TestExperience>
+			</LocaleProvider>
+		</TestRouter>
 	);
 }
 
@@ -77,5 +92,40 @@ describe('SiteHeader menu', () => {
 
 		expect(html).toMatch(/<a[^>]*aria-label="SerendiPeak home"/);
 		expect(html.match(/<img[^>]*alt=""/g)).toHaveLength(2);
+	});
+});
+
+describe('SiteHeader languages', () => {
+	it('offers no language selector when the page offers no choice', () => {
+		const html = renderIn('en', []);
+
+		expect(html).not.toContain('aria-label="Language"');
+		expect(html).not.toContain('data-languages');
+	});
+
+	it('puts the language selector after the units, in the panel', () => {
+		const nav = navOf(renderIn('en', ['en', 'es']));
+
+		expect(nav.indexOf('aria-label="Units"')).toBeLessThan(nav.indexOf('aria-label="Language"'));
+		expect(nav).toMatch(/<span[^>]*aria-hidden="true"[^>]*>Language<\/span>/);
+	});
+
+	it('names the header in the language of the page', () => {
+		const html = renderIn('es', ['en', 'es']);
+
+		expect(html).toContain('data-languages="true"');
+		expect(html).toMatch(/<a[^>]*aria-label="Inicio de SerendiPeak"/);
+		expect(html).toContain('aria-label="Principal"');
+		expect(anchorsOf(navOf(html)).map(({ text }) => text)).toEqual([
+			'Hoy',
+			'Atlas',
+			'Acerca de',
+			'EN',
+			'ES'
+		]);
+		expect(html).toMatch(/<span>Menú<\/span><\/button>/);
+		expect(html).toContain('role="group" aria-label="Unidades"');
+		expect(html).toContain('aria-label="Métrico, metros"');
+		expect(html).toContain('role="group" aria-label="Idioma"');
 	});
 });

@@ -14,7 +14,7 @@ export function MountainPageView({ model, siteOrigin, nearby }: MountainPageProp
 			<Head>
 				<title>{pageTitle(model)}</title>
 				{model.kind === 'mountain' && model.preview && (
-					<meta name="robots" content="noindex, nofollow" />
+					<meta key="robots" name="robots" content="noindex, nofollow" />
 				)}
 				{social && socialTags(social)}
 				{model.kind === 'daily' && websiteStructuredData(siteOrigin)}

@@ -88,6 +88,18 @@ describe('bindRouteChanges', () => {
 		expect(started.mock.calls).toEqual([['/mountains/aconcagua'], ['/']]);
 	});
 
+	it('reports the url without the language prefix Next announces it with', () => {
+		const { events, emit } = fakeEvents();
+		const started = vi.fn();
+		bindRouteChanges(events, started);
+
+		emit('routeChangeStart', '/es/mountains/aconcagua?from=atlas');
+		emit('routeChangeStart', '/es');
+		emit('routeChangeStart', '/estonia');
+
+		expect(started.mock.calls).toEqual([['/mountains/aconcagua?from=atlas'], ['/'], ['/estonia']]);
+	});
+
 	it('listens to route starts only', () => {
 		const { events, emit } = fakeEvents();
 		const started = vi.fn();

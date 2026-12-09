@@ -1,3 +1,4 @@
+import { unlocalizedPath } from '../i18n/paths';
 import { ATLAS_PATH } from './atlasQuery';
 
 type RouteEventName = 'routeChangeStart' | 'routeChangeComplete' | 'routeChangeError';
@@ -23,8 +24,12 @@ function historyEntryKey(): string | undefined {
 	return typeof state.key === 'string' ? state.key : undefined;
 }
 
+// Router events announce a URL with its language prefix, while `pathname` never has one; leaving
+// the atlas for the same atlas in another language is not leaving it.
 function pathOf(url: string): string {
-	return url.split(/[?#]/, 1)[0] ?? url;
+	const path = unlocalizedPath(url);
+
+	return path.split(/[?#]/, 1)[0] ?? path;
 }
 
 /**

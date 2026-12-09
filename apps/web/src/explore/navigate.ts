@@ -1,3 +1,5 @@
+import { unlocalizedPath } from '../i18n/paths';
+
 export interface RoutePusher {
 	push(url: string): Promise<boolean>;
 }
@@ -30,9 +32,14 @@ export interface RouteEvents {
 	off(event: 'routeChangeStart', handler: (url: string) => void): void;
 }
 
-// Observes only: the router is never intercepted, so unrelated navigation behaves as before.
+/**
+ * Calls `started` with the destination of every route change, as the app's own routes spell it:
+ * without a language prefix, which Next adds to the URLs it announces but not to the ones it is
+ * given. Observes only: the router is never intercepted, so unrelated navigation behaves as before.
+ */
 export function bindRouteChanges(events: RouteEvents, started: (url: string) => void): () => void {
-	events.on('routeChangeStart', started);
+	const handler = (url: string) => started(unlocalizedPath(url));
+	events.on('routeChangeStart', handler);
 
-	return () => events.off('routeChangeStart', started);
+	return () => events.off('routeChangeStart', handler);
 }

@@ -501,9 +501,10 @@ The 3D stage reads two more build-time values through `readCesiumConfig`, so a b
 - `NEXT_PUBLIC_CESIUM_ION_TOKEN`: the Cesium ion access token. It is public by design; restrict it by domain on the ion side. Without it the stage shows "The 3D globe isn't available on this site." and makes no provider request; the editorial content is unaffected.
 - `NEXT_PUBLIC_CESIUM_IMAGERY_MODE`: `sentinel2`, `world` or `none`. When unset, development uses `sentinel2` and production uses `world`. An invalid value makes the stage report that the globe could not be loaded; the adapter only ever receives the resolved mode.
 
-The server also reads one runtime value, so changing it needs a restart but no new build:
+The server also reads runtime values, so changing one needs a restart but no new build:
 
 - `SITE_ORIGIN`: the public origin the site is served from (for example `https://serendipeak.example`, no path), used for absolute URLs: the canonical links, `og:url`, the brand `og:image` and the Share control's link. Unset, no canonical link is published; a value that is not a bare `http` or `https` origin is logged as a warning and treated as unset, because a wrong canonical is worse than none.
+- `LOCALE_STAGE_ES`: how far the Spanish pages are released, `off`, `hidden` or `public` (see [Languages](#languages)). Unset or blank is `off`; any other value is logged as a warning and treated as `off`, because exposing an unfinished language is worse than withholding it.
 
 ### Sitemap and robots.txt
 
@@ -589,7 +590,18 @@ The same tool and menu are offered on the 3D stage of today's mountain and every
 
 ### Site header
 
-The header shows Search, the Today, Atlas and About links and the unit selector. When the row does not fit, the links and the unit selector move behind a **Menu** disclosure button (`HeaderMenu`: ordinary links and buttons, closed by Escape, an outside press or focus leaving it, and by widening the header). The wordmark is hidden on very narrow headers.
+The header shows Search, the Today, Atlas and About links, the unit selector and, on a page offered in more than one language, the language selector. When the row does not fit, the links and the selectors move behind a **Menu** disclosure button (`HeaderMenu`: ordinary links and buttons, closed by Escape, an outside press or focus leaving it, and by widening the header). The wordmark is hidden on very narrow headers. The language selector needs up to about 6 rem of the row; a header that shows it reserves that width at its end, so every container-query threshold of the header moves by the same amount and the row never collapses onto the brand.
+
+### Languages
+
+English is the default language and the one every editorial text is written in first. The site uses the Pages Router's own i18n routing (`next.config.ts`, from `src/i18n/locales.ts`) with locale detection off: English pages keep their unprefixed addresses, Spanish ones live under `/es` with the same segments and slugs, and nothing ever redirects a visitor because of their browser's language or a cookie.
+
+- **Release stages.** `LOCALE_STAGE_<CODE>` (today `LOCALE_STAGE_ES`) is read per request by the proxy (`src/proxy.ts`) and by `withLanguages`, so a change needs a restart and no build. `off`: every page and data request under `/es` answers the English 404, `no-store` so it does not outlive a change of stage. `hidden`: Spanish pages answer at their address with `X-Robots-Tag: noindex, nofollow` and a `robots` meta tag; nothing links to them (no selector on English pages, no alternate links, no sitemap entry), and each offers a way back to English, the not-found and error pages included. It hides nothing from anyone who has the address. Pages that a shared cache may keep (About and Discoveries, `s-maxage=300`) can show the previous stage's selector for up to five minutes after a change. `public`: offered and indexable; not for use while Spanish pages still name the English page as canonical. English is always public.
+- **Pages without a language.** `/preview`, `/editorial`, `/qa-loader`, `/sitemap.xml` and `/robots.txt` exist in English only; the proxy answers 404 for them under any other prefix.
+- **The address decides.** The page's language is the router's locale, provided to components by `LocaleProvider` in `_app`; there is no other language state. `<html lang>` follows it. A visitor's explicit choice is stored under `serendipeak:locale` in `localStorage`, only when they pick a language, and is never read to redirect or to change what an address serves.
+- **Selector.** `LanguageSelector` renders one link per language (`EN`/`ES`, each named in its own language, `lang` and `hrefLang` set), to the same page and query with `next/link`'s `locale`. Switching is a client navigation: the stage, its 3D/Globe/Topo mode, the atlas view and filters, and the unit preference are kept. Pages list the languages they offer through `withLanguages` around `getServerSideProps`; a draft preview offers none, and a page that lists none offers the way back to English when it is not in English (`pageLanguages`). The not-found page answers every missing address, so until the router is ready its links point at `/404`; once hydrated they point at the visited address.
+- **Routing details.** Next announces route changes with the destination's language prefix, while `router.pathname`, `router.asPath` and the routes the app builds never carry one, so `bindRouteChanges` and `AtlasReturn` compare unprefixed paths (`unlocalizedPath`). Redirects returned from `getServerSideProps` are not prefixed by Next, so the old-slug 308 and the legacy atlas redirect add the request's prefix (`localizedPath`). `/en/...` also serves the English page, as Next does for the default locale; it cannot be told apart from the unprefixed address, and its canonical link names the unprefixed one.
+- **Interface text.** Translated text lives in typed per-namespace catalogs (`Catalog<T>`, read with `useCopy`); today only the header and the unit selector have Spanish text.
 
 ### Collapsible details panels
 
