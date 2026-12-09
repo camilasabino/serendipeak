@@ -8,11 +8,14 @@ export function TestRouter({
 	pathname,
 	query = {},
 	locale,
+	asPath,
 	children
 }: {
 	pathname: string;
 	query?: NextRouter['query'];
 	locale?: string;
+	/** The visited address, where it differs from the page's route. */
+	asPath?: string;
 	children: ReactNode;
 }) {
 	const search = new URLSearchParams(query as Record<string, string>).toString();
@@ -20,7 +23,7 @@ export function TestRouter({
 		pathname,
 		route: pathname,
 		query,
-		asPath: search ? `${pathname}?${search}` : pathname,
+		asPath: asPath ?? (search ? `${pathname}?${search}` : pathname),
 		basePath: '',
 		...(locale === undefined
 			? {}

@@ -1,14 +1,16 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useState } from 'react';
+import { useCopy } from '../i18n/catalog';
 import { ContourMotif } from '../shell/ContourMotif';
 import { ERROR_CONTOURS } from '../shell/contourPatterns';
 import styles from './ErrorView.module.css';
-import type { ErrorContent } from './pageCopy';
+import { PAGE_COPY, type ErrorContent } from './pageCopy';
 
 export function ErrorView({ content }: { content: ErrorContent }) {
 	const router = useRouter();
 	const [retrying, setRetrying] = useState(false);
+	const copy = useCopy(PAGE_COPY);
 
 	async function retry() {
 		if (retrying) {
@@ -41,12 +43,12 @@ export function ErrorView({ content }: { content: ErrorContent }) {
 							aria-busy={retrying}
 							onClick={retry}
 						>
-							{retrying ? 'Trying again…' : 'Try again'}
+							{retrying ? copy.retrying : copy.retry}
 						</button>
 					)}
 					{router.pathname !== '/' && (
 						<Link href="/" className={content.retryable ? styles.quiet : styles.action}>
-							Go to today&apos;s mountain
+							{copy.goToToday}
 						</Link>
 					)}
 				</div>

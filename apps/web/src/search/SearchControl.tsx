@@ -2,9 +2,10 @@ import Router from 'next/router';
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { useAtlasReturn } from '../atlas/AtlasReturnContext';
 import { bindRouteChanges, createNavigate } from '../explore/navigate';
+import { useCopy } from '../i18n/catalog';
 import { focusMountainHeading } from '../mountain-page/focusMountainHeading';
 import { useMountainIndex } from '../mountain-index/MountainIndexContext';
-import { SEARCH_BUTTON_LABEL, SEARCH_BUTTON_LABEL_SUFFIX } from './searchCopy';
+import { SEARCH_COPY } from './searchCopy';
 import styles from './SearchControl.module.css';
 import { SearchDialog } from './SearchDialog';
 
@@ -19,6 +20,8 @@ export function SearchButton({
 	onOpen: () => void;
 	buttonRef?: Ref<HTMLButtonElement>;
 }) {
+	const copy = useCopy(SEARCH_COPY);
+
 	return (
 		<button
 			ref={buttonRef}
@@ -31,8 +34,8 @@ export function SearchButton({
 				<circle cx="8.5" cy="8.5" r="5.5" />
 				<path d="m12.6 12.6 4.6 4.6" />
 			</svg>
-			<span className={styles.label}>{SEARCH_BUTTON_LABEL}</span>
-			<span className={styles.hidden}>{SEARCH_BUTTON_LABEL_SUFFIX}</span>
+			<span className={styles.label}>{copy.button}</span>
+			<span className={styles.hidden}>{copy.buttonSuffix}</span>
 		</button>
 	);
 }

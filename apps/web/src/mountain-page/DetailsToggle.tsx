@@ -1,3 +1,4 @@
+import { useCopy } from '../i18n/catalog';
 import { Tooltip } from '../stage/controls/Tooltip';
 import {
 	DETAILS_COPY,
@@ -20,7 +21,7 @@ interface DetailsToggleProps {
  * the way to the right while it is open, back in to the left while it is closed.
  */
 export function DetailsToggle({ context, collapsed, onToggle }: DetailsToggleProps) {
-	const copy = DETAILS_COPY[context];
+	const copy = useCopy(DETAILS_COPY[context]);
 
 	return (
 		<div className={styles.dock}>

@@ -1,18 +1,23 @@
+import { useLocale } from '../i18n/LocaleContext';
 import { ExternalLink } from '../links/ExternalLink';
-import { SITE_TAGLINE } from '../mountain-page/pageCopy';
+import { PAGE_COPY } from '../mountain-page/pageCopy';
+import { FOOTER_COPY } from './footerCopy';
 import styles from './SiteFooter.module.css';
 
 export function SiteFooter({ year }: { year: number }) {
+	const locale = useLocale();
+
 	return (
 		<footer className={styles.footer}>
-			<p className={styles.tagline}>{SITE_TAGLINE}</p>
+			<p className={styles.tagline}>{PAGE_COPY[locale].tagline}</p>
 			<p className={styles.meta}>
 				<span>© {year}</span>
 				<span className={styles.separator} aria-hidden="true">
 					·
 				</span>
 				<span>
-					Created by <ExternalLink href="https://camilasabino.dev">Camila Sabino</ExternalLink>
+					{FOOTER_COPY[locale].createdBy}{' '}
+					<ExternalLink href="https://camilasabino.dev">Camila Sabino</ExternalLink>
 				</span>
 				<span className={styles.separator} aria-hidden="true">
 					·

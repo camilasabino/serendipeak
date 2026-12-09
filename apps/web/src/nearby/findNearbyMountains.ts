@@ -1,4 +1,5 @@
 import type { Coordinates, MountainIndexEntry } from '../api/contract';
+import type { Locale } from '../i18n/locales';
 import { placeOf } from '../mountain-index/describeEntry';
 import { greatCircleDistanceKm } from './greatCircle';
 
@@ -24,6 +25,8 @@ export interface NearbyMountain {
 export interface NearbyOptions {
 	maxDistanceKm?: number;
 	limit?: number;
+	/** The language the place line is written in. */
+	locale?: Locale;
 }
 
 /**
@@ -36,7 +39,7 @@ export interface NearbyOptions {
 export function findNearbyMountains(
 	origin: { slug: string; coordinates: Coordinates },
 	index: readonly MountainIndexEntry[],
-	{ maxDistanceKm = NEARBY_MAX_DISTANCE_KM, limit = NEARBY_LIMIT }: NearbyOptions = {}
+	{ maxDistanceKm = NEARBY_MAX_DISTANCE_KM, limit = NEARBY_LIMIT, locale }: NearbyOptions = {}
 ): NearbyMountain[] {
 	const candidates: NearbyMountain[] = [];
 
@@ -53,7 +56,7 @@ export function findNearbyMountains(
 		candidates.push({
 			slug: entry.slug,
 			name: entry.name,
-			place: placeOf(entry),
+			place: placeOf(entry, locale),
 			elevationMeters: entry.elevationMeters,
 			coordinates: { latitude: entry.coordinates.latitude, longitude: entry.coordinates.longitude },
 			distanceKm

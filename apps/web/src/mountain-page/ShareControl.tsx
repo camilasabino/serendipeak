@@ -8,6 +8,8 @@ import {
 	type ReactNode,
 	type Ref
 } from 'react';
+import { useCopy } from '../i18n/catalog';
+import { SHARE_COPY, type ShareCopy } from './shareCopy';
 import {
 	copyLink,
 	readShareEnvironment,
@@ -17,12 +19,6 @@ import {
 	type ShareOutcome
 } from './shareLink';
 import styles from './ShareControl.module.css';
-
-export const COPY_LINK_LABEL = 'Copy link';
-export const SHARE_LABEL = 'Share';
-export const SHARED_MESSAGE = 'Link shared.';
-export const COPIED_MESSAGE = 'Link copied.';
-export const COPY_FAILED_MESSAGE = "Couldn't copy the link. You can copy it from here:";
 
 const FEEDBACK_MS = 4000;
 
@@ -41,24 +37,16 @@ export function feedbackFor(outcome: ShareOutcome, url: string): ShareFeedback {
 	}
 }
 
-function announcementFor(feedback: ShareFeedback): string {
+function announcementFor(feedback: ShareFeedback, copy: ShareCopy): string {
 	switch (feedback.status) {
 		case 'shared':
-			return SHARED_MESSAGE;
+			return copy.shared;
 		case 'copied':
-			return COPIED_MESSAGE;
+			return copy.copied;
 		case 'failed':
 		case 'idle':
 			return '';
 	}
-}
-
-export function shareButtonLabel(title: string): string {
-	return `${SHARE_LABEL} ${title}`;
-}
-
-export function copyFallbackLabel(title: string): string {
-	return `Link to ${title}`;
 }
 
 export interface Dismissal {
@@ -89,6 +77,7 @@ export function ShareButton({
 	const failed = feedback.status === 'failed';
 	const shared = feedback.status === 'shared';
 	const copied = feedback.status === 'copied';
+	const copy = useCopy(SHARE_COPY);
 
 	useEffect(() => {
 		if (!failed) {
@@ -129,19 +118,19 @@ export function ShareButton({
 				}
 			}}
 		>
-			<span role="group" aria-label={SHARE_LABEL} className={styles.group}>
+			<span role="group" aria-label={copy.share} className={styles.group}>
 				{native && (
 					<ActionButton
-						label={shareButtonLabel(title)}
-						tip={shared ? SHARED_MESSAGE : SHARE_LABEL}
+						label={copy.shareButton(title)}
+						tip={shared ? copy.shared : copy.share}
 						done={shared}
 						icon={shared ? <CheckIcon /> : <ShareIcon />}
 						onClick={onShare}
 					/>
 				)}
 				<ActionButton
-					label={COPY_LINK_LABEL}
-					tip={copied ? COPIED_MESSAGE : COPY_LINK_LABEL}
+					label={copy.copyLink}
+					tip={copied ? copy.copied : copy.copyLink}
 					done={copied}
 					icon={copied ? <CheckIcon /> : <LinkIcon />}
 					onClick={onCopy}
@@ -149,7 +138,7 @@ export function ShareButton({
 				/>
 			</span>
 			<span aria-live="polite" aria-atomic="true" className={styles.hidden}>
-				{announcementFor(feedback)}
+				{announcementFor(feedback, copy)}
 			</span>
 			{feedback.status === 'failed' && <CopyFallback title={title} attempt={feedback} />}
 		</div>
@@ -196,6 +185,7 @@ function CopyFallback({
 }) {
 	const field = useRef<HTMLInputElement>(null);
 	const messageId = useId();
+	const copy = useCopy(SHARE_COPY);
 
 	useEffect(() => {
 		const input = field.current;
@@ -212,13 +202,13 @@ function CopyFallback({
 	return (
 		<div role="group" aria-labelledby={messageId} className={styles.popover}>
 			<p id={messageId} className={styles.message}>
-				{COPY_FAILED_MESSAGE}
+				{copy.copyFailed}
 			</p>
 			<input
 				ref={field}
 				readOnly
 				value={attempt.url}
-				aria-label={copyFallbackLabel(title)}
+				aria-label={copy.fallbackLabel(title)}
 				aria-describedby={messageId}
 				className={styles.field}
 			/>

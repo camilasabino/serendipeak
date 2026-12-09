@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Mountain } from '../api/contract';
+import { useCopy } from '../i18n/catalog';
+import { useLocale } from '../i18n/LocaleContext';
 import { ExternalLink } from '../links/ExternalLink';
 import { formatElevationValue } from '../formatElevation';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
@@ -14,6 +16,7 @@ import {
 } from './format';
 import { googleMapsUrl } from './googleMaps';
 import { MOUNTAIN_HEADING_ID } from './focusMountainHeading';
+import { INFO_COPY } from './infoCopy';
 import styles from './MountainInfoPanel.module.css';
 
 interface MountainInfoPanelProps {
@@ -30,6 +33,8 @@ export function MountainInfoPanel({ mountain, plate, action, related }: Mountain
 	const { continent, coordinates, countries, region, summary, description } = mountain;
 	const formattedCoordinates = formatCoordinates(coordinates);
 	const countryNames = distinctCountryNames(continent, countries);
+	const locale = useLocale();
+	const copy = INFO_COPY[locale];
 
 	return (
 		<>
@@ -38,23 +43,23 @@ export function MountainInfoPanel({ mountain, plate, action, related }: Mountain
 					{mountain.name}
 				</h1>
 				<ElevationFigure meters={mountain.elevationMeters} />
-				<PlaceLine parts={formatPlaceParts(continent, countries, region)} />
+				<PlaceLine parts={formatPlaceParts(continent, countries, region, locale)} />
 			</div>
 			<section aria-labelledby={MOUNTAIN_HEADING_ID} className={styles.body}>
 				{plate}
 				{summary && <p className={styles.lede}>{summary}</p>}
 				<Facts>
-					{region && <Fact term="Region">{formatRegionPath(region)}</Fact>}
+					{region && <Fact term={copy.region}>{formatRegionPath(region)}</Fact>}
 					{countryNames.length > 0 && (
-						<Fact term={countryNames.length === 1 ? 'Country' : 'Countries'}>
-							{formatCountries(countryNames)}
+						<Fact term={copy.countries(countryNames.length)}>
+							{formatCountries(countryNames, locale)}
 						</Fact>
 					)}
-					<Fact term="Continent">{continent.name}</Fact>
-					<Fact term="Coordinates">
+					<Fact term={copy.continent}>{continent.name}</Fact>
+					<Fact term={copy.coordinates}>
 						<ExternalLink
 							href={googleMapsUrl(coordinates.latitude, coordinates.longitude)}
-							aria-label={`${formattedCoordinates} on Google Maps`}
+							aria-label={copy.onGoogleMaps(formattedCoordinates)}
 						>
 							{formattedCoordinates}
 						</ExternalLink>
@@ -73,6 +78,7 @@ function Description({ text }: { text: string }) {
 	const [expanded, setExpanded] = useState(false);
 	const moreId = useId();
 	const toggle = useRef<HTMLButtonElement>(null);
+	const copy = useCopy(INFO_COPY);
 	const collapsedByVisitor = useRef(false);
 
 	useEffect(() => {
@@ -105,7 +111,7 @@ function Description({ text }: { text: string }) {
 							setExpanded(!expanded);
 						}}
 					>
-						{expanded ? 'Show less' : 'Read more'}
+						{expanded ? copy.showLess : copy.readMore}
 					</button>
 				</>
 			)}
@@ -115,6 +121,7 @@ function Description({ text }: { text: string }) {
 
 function ElevationFigure({ meters }: { meters: number }) {
 	const system = useUnitSystem();
+	const locale = useLocale();
 
 	return (
 		<p className={styles.figure}>
@@ -124,8 +131,8 @@ function ElevationFigure({ meters }: { meters: number }) {
 					fill="currentColor"
 				/>
 			</svg>
-			<span className={styles.hidden}>Elevation </span>
-			<span className={styles.num}>{formatElevationValue(meters, system)}</span>{' '}
+			<span className={styles.hidden}>{`${INFO_COPY[locale].elevation} `}</span>
+			<span className={styles.num}>{formatElevationValue(meters, system, locale)}</span>{' '}
 			<span className={styles.unit}>{elevationUnit(system)}</span>
 		</p>
 	);

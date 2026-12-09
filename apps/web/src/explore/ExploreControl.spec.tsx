@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { textsOf } from '../mountain-page/test-support/markup';
 import { ExploreButton } from './ExploreControl';
 
+// One test calls the component as a plain function, where React has no context to read.
+vi.mock('../i18n/LocaleContext', () => ({ useLocale: () => 'en' }));
+
 const noop = () => {};
 
 describe('ExploreButton', () => {
@@ -46,7 +49,7 @@ describe('ExploreButton', () => {
 	it('is not busy when idle or failed', () => {
 		for (const state of [
 			{ status: 'idle' },
-			{ status: 'failed', message: 'x', from: 'aconcagua' }
+			{ status: 'failed', reason: 'api-error', from: 'aconcagua' }
 		] as const) {
 			const html = renderToStaticMarkup(
 				<ExploreButton slug="aconcagua" state={state} onExplore={noop} />
@@ -63,7 +66,7 @@ describe('ExploreButton', () => {
 				slug="aconcagua"
 				state={{
 					status: 'failed',
-					message: 'No mountain is available right now.',
+					reason: 'no-eligible-mountains',
 					from: 'aconcagua'
 				}}
 				onExplore={noop}
@@ -81,7 +84,7 @@ describe('ExploreButton', () => {
 				slug="mount-olympus"
 				state={{
 					status: 'failed',
-					message: 'No mountain is available right now.',
+					reason: 'no-eligible-mountains',
 					from: 'aconcagua'
 				}}
 				onExplore={noop}

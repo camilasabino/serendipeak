@@ -2,20 +2,19 @@ import type { ReactElement } from 'react';
 import type { Mountain } from '../api/contract';
 import { mountainHref } from '../explore/navigate';
 import { formatElevation } from '../formatElevation';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import { socialPhotographUrl } from '../media/socialPhotograph';
 import { photoAlt } from '../media/primaryPhoto';
 import type { MountainPageModel } from './applyPageLoad';
 import { formatCountries, formatRegion } from './format';
+import { METADATA_COPY } from './metadataCopy';
+import { PAGE_COPY, SITE_NAME } from './pageCopy';
 import type { MountainShare } from './shareLink';
-import { SITE_DESCRIPTION, SITE_NAME } from './pageCopy';
 
 export const HOME_PATH = '/';
 export const BRAND_IMAGE_PATH = '/brand/serendipeak-mark.png';
 export const MOUNTAIN_CARD_PATH = '/brand/serendipeak-mountain-social-v2.png';
 const BRAND_IMAGE_SIZE = 1254;
-const BRAND_IMAGE_ALT = 'The SerendiPeak symbol: concentric contour lines around a summit';
-const MOUNTAIN_CARD_ALT =
-	'SerendiPeak: white and copper contour lines rise to a summit on a dark background';
 const MOUNTAIN_CARD_WIDTH = 1200;
 const MOUNTAIN_CARD_HEIGHT = 630;
 const MAX_DESCRIPTION_LENGTH = 200;
@@ -37,7 +36,7 @@ export interface SocialDescriptor {
 	image: SocialImage | null;
 }
 
-export function mountainDescription(mountain: Mountain): string {
+export function mountainDescription(mountain: Mountain, locale: Locale = DEFAULT_LOCALE): string {
 	const summary = mountain.summary?.replace(/\s+/g, ' ').trim();
 	if (summary) {
 		return truncate(summary);
@@ -46,10 +45,17 @@ export function mountainDescription(mountain: Mountain): string {
 	const place = mountain.region
 		? formatRegion(mountain.region)
 		: mountain.countries.length > 0
-			? formatCountries(mountain.countries.map((country) => country.name))
+			? formatCountries(
+					mountain.countries.map((country) => country.name),
+					locale
+				)
 			: mountain.continent.name;
 
-	return `${mountain.name} rises ${formatElevation(mountain.elevationMeters)} in ${place}. Discover it on ${SITE_NAME}.`;
+	return METADATA_COPY[locale].fallbackDescription(
+		mountain.name,
+		formatElevation(mountain.elevationMeters, 'metric', locale),
+		place
+	);
 }
 
 function truncate(text: string): string {
@@ -75,22 +81,28 @@ function absolute(origin: string | null, path: string): string | null {
 	return origin === null ? null : `${origin}${path}`;
 }
 
-function brandImage(origin: string | null): SocialImage | null {
+function brandImage(origin: string | null, locale: Locale): SocialImage | null {
 	const url = absolute(origin, BRAND_IMAGE_PATH);
 
 	return url === null
 		? null
-		: { url, alt: BRAND_IMAGE_ALT, width: BRAND_IMAGE_SIZE, height: BRAND_IMAGE_SIZE, wide: false };
+		: {
+				url,
+				alt: METADATA_COPY[locale].brandImageAlt,
+				width: BRAND_IMAGE_SIZE,
+				height: BRAND_IMAGE_SIZE,
+				wide: false
+			};
 }
 
-function mountainCard(origin: string | null): SocialImage | null {
+function mountainCard(origin: string | null, locale: Locale): SocialImage | null {
 	const url = absolute(origin, MOUNTAIN_CARD_PATH);
 
 	return url === null
 		? null
 		: {
 				url,
-				alt: MOUNTAIN_CARD_ALT,
+				alt: METADATA_COPY[locale].mountainCardAlt,
 				width: MOUNTAIN_CARD_WIDTH,
 				height: MOUNTAIN_CARD_HEIGHT,
 				wide: true
@@ -99,40 +111,45 @@ function mountainCard(origin: string | null): SocialImage | null {
 
 // The canonical is the permanent address from the API's current slug, so a historical alias and
 // any query string never leak into it.
-function mountainDescriptor(mountain: Mountain, origin: string | null): SocialDescriptor {
+function mountainDescriptor(
+	mountain: Mountain,
+	origin: string | null,
+	locale: Locale
+): SocialDescriptor {
 	const photograph = socialPhotographUrl(mountain.primaryImage);
 
 	return {
-		title: `${mountain.name} (${formatElevation(mountain.elevationMeters)})`,
-		description: mountainDescription(mountain),
+		title: `${mountain.name} (${formatElevation(mountain.elevationMeters, 'metric', locale)})`,
+		description: mountainDescription(mountain, locale),
 		canonicalUrl: mountainCanonicalUrl(mountain.slug, origin),
 		image: photograph
-			? { url: photograph, alt: photoAlt(mountain.name), wide: true }
-			: mountainCard(origin)
+			? { url: photograph, alt: photoAlt(mountain.name, locale), wide: true }
+			: mountainCard(origin, locale)
 	};
 }
 
 // The daily page names the site, not the day's mountain: a link preview is cached by social
 // platforms for far longer than the mountain stays featured.
-function homeDescriptor(origin: string | null): SocialDescriptor {
+function homeDescriptor(origin: string | null, locale: Locale): SocialDescriptor {
 	return {
 		title: SITE_NAME,
-		description: SITE_DESCRIPTION,
+		description: PAGE_COPY[locale].description,
 		canonicalUrl: absolute(origin, HOME_PATH),
-		image: brandImage(origin)
+		image: brandImage(origin, locale)
 	};
 }
 
 /** Previews and failed loads publish nothing: they are private or not pages at all. */
 export function socialDescriptorFor(
 	model: MountainPageModel,
-	origin: string | null
+	origin: string | null,
+	locale: Locale = DEFAULT_LOCALE
 ): SocialDescriptor | null {
 	switch (model.kind) {
 		case 'mountain':
-			return model.preview ? null : mountainDescriptor(model.mountain, origin);
+			return model.preview ? null : mountainDescriptor(model.mountain, origin, locale);
 		case 'daily':
-			return homeDescriptor(origin);
+			return homeDescriptor(origin, locale);
 		case 'error':
 			return null;
 	}

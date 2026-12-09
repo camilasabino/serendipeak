@@ -2,13 +2,14 @@ import Link from 'next/link';
 import { useId } from 'react';
 import { mountainHref } from '../explore/navigate';
 import { formatElevation } from '../formatElevation';
+import { useLocale } from '../i18n/LocaleContext';
+import type { Locale } from '../i18n/locales';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import type { UnitSystem } from '../units/unitSystem';
 import { describeDistance } from './formatDistance';
 import type { NearbyMountain } from './findNearbyMountains';
+import { NEARBY_COPY } from './nearbyCopy';
 import styles from './NearbyMountains.module.css';
-
-export const NEARBY_HEADING = 'Nearby mountains';
 
 interface NearbyMountainsProps {
 	mountains: readonly NearbyMountain[];
@@ -22,6 +23,7 @@ interface NearbyMountainsProps {
 export function NearbyMountains({ mountains }: NearbyMountainsProps) {
 	const headingId = useId();
 	const system = useUnitSystem();
+	const locale = useLocale();
 
 	if (mountains.length === 0) {
 		return null;
@@ -30,22 +32,22 @@ export function NearbyMountains({ mountains }: NearbyMountainsProps) {
 	return (
 		<section aria-labelledby={headingId} className={styles.nearby}>
 			<h2 id={headingId} className={styles.heading}>
-				{NEARBY_HEADING}
+				{NEARBY_COPY[locale].heading}
 			</h2>
 			<ul className={styles.list}>
 				{mountains.map((mountain) => {
-					const distance = describeDistance(mountain.distanceKm, system);
+					const distance = describeDistance(mountain.distanceKm, system, locale);
 
 					return (
 						<li key={mountain.slug}>
 							<Link href={mountainHref(mountain.slug)} prefetch={false} className={styles.link}>
 								<span className={styles.text}>
 									<span className={styles.name}>{mountain.name}</span>
-									<span className={styles.detail}>{detailOf(mountain, system)}</span>
+									<span className={styles.detail}>{detailOf(mountain, system, locale)}</span>
 								</span>
 								<span className={styles.distance}>
 									<span aria-hidden="true">{`≈ ${distance.value} ${distance.unit}`}</span>
-									<span className={styles.hidden}>{`${distance.spoken} away`}</span>
+									<span className={styles.hidden}>{distance.spoken}</span>
 								</span>
 							</Link>
 						</li>
@@ -56,6 +58,10 @@ export function NearbyMountains({ mountains }: NearbyMountainsProps) {
 	);
 }
 
-function detailOf({ place, elevationMeters }: NearbyMountain, system: UnitSystem): string {
-	return `${place} · ${formatElevation(elevationMeters, system)}`;
+function detailOf(
+	{ place, elevationMeters }: NearbyMountain,
+	system: UnitSystem,
+	locale: Locale
+): string {
+	return `${place} · ${formatElevation(elevationMeters, system, locale)}`;
 }

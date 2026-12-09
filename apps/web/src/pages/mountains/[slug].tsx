@@ -31,7 +31,7 @@ export const getServerSideProps = withLanguages<MountainPageProps>(
 		}
 
 		const { props } = applyPageLoad(res, load);
-		const nearby = await loadNearbyFor(api, props.model);
+		const nearby = await loadNearbyFor(api, props.model, localeOf(locale));
 
 		return { props: { ...props, nearby, siteOrigin: siteOriginProp() } };
 	}

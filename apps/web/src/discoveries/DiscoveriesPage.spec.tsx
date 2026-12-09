@@ -3,9 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { anchorsOf, countOf, hasEmptyElement, textsOf } from '../mountain-page/test-support/markup';
 import { DiscoveriesPage } from './DiscoveriesPage';
-import { DISCOVERIES_DESCRIPTION, DISCOVERIES_LEDE } from './discoveriesCopy';
+import { DISCOVERIES_COPY } from './discoveriesCopy';
 import type { ArchiveView } from './loadDiscoveriesPage';
 import { ACONCAGUA, archivePage, discovery, EVEREST } from './test-support';
+
+const { lede: DISCOVERIES_LEDE, description: DISCOVERIES_DESCRIPTION } = DISCOVERIES_COPY.en;
 
 vi.mock('next/head', () => ({
 	default: ({ children }: { children: ReactNode }) => <>{children}</>

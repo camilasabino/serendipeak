@@ -110,12 +110,27 @@ for (const [label, viewport] of VIEWPORTS) {
 			await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 		});
 
+		// Without a query the router counts as ready from the first render, unlike with one. The
+		// address itself is asserted, because a click would follow the current one either way.
+		test('writes the visited address into the selector of a missing page', async ({ page }) => {
+			const watched = await watch(page);
+			await page.goto('/es/no-such-page');
+			const english = languageLink(page, 'English');
+			if (!(await english.isVisible())) {
+				await banner(page).getByRole('button', { name: 'Menú' }).click();
+			}
+
+			await expect(english).toHaveAttribute('href', '/no-such-page');
+			await expect(languageLink(page, 'Español')).toHaveAttribute('href', '/es/no-such-page');
+			expect(watched.pageErrors).toEqual([]);
+		});
+
 		test('keeps Explore in Spanish', async ({ page }) => {
 			const watched = await watch(page);
 			await page.goto(`/es/mountains/${ACONCAGUA.slug}`);
 			await expect(heading(page)).toHaveText(ACONCAGUA.name);
 
-			await page.getByRole('button', { name: /^Explore another/ }).click();
+			await page.getByRole('button', { name: /^Explorar otra montaña/ }).click();
 
 			await expect(page).toHaveURL(new RegExp(`/es/mountains/${BARE_PEAK.slug}$`));
 			await expect(heading(page)).toHaveText(BARE_PEAK.name);

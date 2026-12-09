@@ -1,4 +1,6 @@
 import Head from 'next/head';
+import { useLocale } from '../i18n/LocaleContext';
+import type { Locale } from '../i18n/locales';
 import type { MountainPageProps } from './applyPageLoad';
 import { ErrorView } from './ErrorView';
 import { MountainView } from './MountainView';
@@ -7,19 +9,20 @@ import { describeFailure, pageTitle } from './pageCopy';
 import { socialDescriptorFor, socialTags } from './socialMetadata';
 
 export function MountainPageView({ model, siteOrigin, nearby }: MountainPageProps) {
-	const social = socialDescriptorFor(model, siteOrigin);
+	const locale = useLocale();
+	const social = socialDescriptorFor(model, siteOrigin, locale);
 
 	return (
 		<>
 			<Head>
-				<title>{pageTitle(model)}</title>
+				<title>{pageTitle(model, locale)}</title>
 				{model.kind === 'mountain' && model.preview && (
 					<meta key="robots" name="robots" content="noindex, nofollow" />
 				)}
 				{social && socialTags(social)}
 				{model.kind === 'daily' && websiteStructuredData(siteOrigin)}
 			</Head>
-			{renderBody(model, siteOrigin, nearby)}
+			{renderBody(model, siteOrigin, nearby, locale)}
 		</>
 	);
 }
@@ -27,7 +30,8 @@ export function MountainPageView({ model, siteOrigin, nearby }: MountainPageProp
 function renderBody(
 	model: MountainPageProps['model'],
 	siteOrigin: string | null,
-	nearby: MountainPageProps['nearby']
+	nearby: MountainPageProps['nearby'],
+	locale: Locale
 ) {
 	switch (model.kind) {
 		case 'mountain':
@@ -50,6 +54,6 @@ function renderBody(
 				/>
 			);
 		case 'error':
-			return <ErrorView content={describeFailure(model.reason)} />;
+			return <ErrorView content={describeFailure(model.reason, locale)} />;
 	}
 }

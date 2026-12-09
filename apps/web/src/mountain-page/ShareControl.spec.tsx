@@ -1,20 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import {
-	COPIED_MESSAGE,
-	COPY_FAILED_MESSAGE,
-	COPY_LINK_LABEL,
-	SHARED_MESSAGE,
-	SHARE_LABEL,
-	ShareButton,
-	ShareControl,
-	copyFallbackLabel,
-	feedbackFor,
-	shareButtonLabel,
-	type ShareFeedback
-} from './ShareControl';
+import { ShareButton, ShareControl, feedbackFor, type ShareFeedback } from './ShareControl';
+import { SHARE_COPY } from './shareCopy';
 import { anchorsOf, textsOf } from './test-support/markup';
 
+const copy = SHARE_COPY.en;
 const noop = () => {};
 const URL_TO_SHARE = 'https://serendipeak.example/mountains/k2';
 
@@ -45,7 +35,7 @@ describe('ShareButton', () => {
 
 		expect(html).not.toContain('<a ');
 		expect(anchorsOf(html)).toEqual([]);
-		expect(buttonsOf(html).map(({ label }) => label)).toEqual(['Share K2', COPY_LINK_LABEL]);
+		expect(buttonsOf(html).map(({ label }) => label)).toEqual(['Share K2', copy.copyLink]);
 		for (const { attributes } of buttonsOf(html)) {
 			expect(attributes).toContain('type="button"');
 		}
@@ -73,11 +63,11 @@ describe('ShareButton', () => {
 	});
 
 	it('groups the actions under one name', () => {
-		expect(render(true)).toContain(`role="group" aria-label="${SHARE_LABEL}"`);
+		expect(render(true)).toContain(`role="group" aria-label="${copy.share}"`);
 	});
 
 	it('offers only Copy link when the browser cannot share natively', () => {
-		expect(buttonsOf(render(false)).map(({ label }) => label)).toEqual([COPY_LINK_LABEL]);
+		expect(buttonsOf(render(false)).map(({ label }) => label)).toEqual([copy.copyLink]);
 	});
 
 	it('keeps an empty live region mounted so the first announcement is reliable', () => {
@@ -92,11 +82,11 @@ describe('ShareButton', () => {
 		const idle = render(false);
 		const copied = render(false, { status: 'copied' });
 
-		expect(textsOf(copied, 'span')).toContain(COPIED_MESSAGE);
+		expect(textsOf(copied, 'span')).toContain(copy.copied);
 		expect(copied).toMatch(/<span aria-live="polite"[^>]*>Link copied\.<\/span>/);
-		expect(buttonsOf(copied)[0]?.tip).toBe(COPIED_MESSAGE);
+		expect(buttonsOf(copied)[0]?.tip).toBe(copy.copied);
 		expect(buttonsOf(copied)[0]?.attributes).toContain('data-done');
-		expect(buttonsOf(copied)[0]?.label).toBe(COPY_LINK_LABEL);
+		expect(buttonsOf(copied)[0]?.label).toBe(copy.copyLink);
 		expect(buttonsOf(idle)[0]?.attributes).not.toContain('data-done');
 		expect(copied.match(/<svg[\s\S]*?<\/svg>/)?.[0]).not.toBe(
 			idle.match(/<svg[\s\S]*?<\/svg>/)?.[0]
@@ -107,7 +97,7 @@ describe('ShareButton', () => {
 		const shared = buttonsOf(render(true, { status: 'shared' }));
 
 		expect(shared[0]?.attributes).toContain('data-done');
-		expect(shared[0]?.tip).toBe(SHARED_MESSAGE);
+		expect(shared[0]?.tip).toBe(copy.shared);
 		expect(shared[1]?.attributes).not.toContain('data-done');
 		expect(render(true, { status: 'shared' })).toMatch(/aria-live="polite"[^>]*>Link shared\.</);
 	});
@@ -118,11 +108,11 @@ describe('ShareButton', () => {
 		expect(html).toMatch(/<div role="group" aria-labelledby="([^"]+)"/);
 		const id = /aria-labelledby="([^"]+)"/.exec(html)?.[1];
 		expect(html).toContain(`<p id="${id}"`);
-		expect(textsOf(html, 'p')).toEqual([COPY_FAILED_MESSAGE]);
+		expect(textsOf(html, 'p')).toEqual([copy.copyFailed]);
 		const input = /<input[^>]*>/.exec(html)?.[0] ?? '';
 		expect(input).toContain('readOnly');
 		expect(input).toContain(`value="${URL_TO_SHARE}"`);
-		expect(input).toContain(`aria-label="${copyFallbackLabel('K2')}"`);
+		expect(input).toContain(`aria-label="${copy.fallbackLabel('K2')}"`);
 		expect(input).toContain(`aria-describedby="${id}"`);
 	});
 
@@ -135,8 +125,8 @@ describe('ShareButton', () => {
 
 describe('labels', () => {
 	it('names the share action after the mountain and the field after its link', () => {
-		expect(shareButtonLabel('Aoraki / Mount Cook')).toBe('Share Aoraki / Mount Cook');
-		expect(copyFallbackLabel('K2')).toBe('Link to K2');
+		expect(copy.shareButton('Aoraki / Mount Cook')).toBe('Share Aoraki / Mount Cook');
+		expect(copy.fallbackLabel('K2')).toBe('Link to K2');
 	});
 });
 
@@ -158,6 +148,6 @@ describe('ShareControl on the server', () => {
 			<ShareControl title="K2" share={{ path: '/mountains/k2', canonicalUrl: null }} />
 		);
 
-		expect(buttonsOf(html).map(({ label }) => label)).toEqual([COPY_LINK_LABEL]);
+		expect(buttonsOf(html).map(({ label }) => label)).toEqual([copy.copyLink]);
 	});
 });

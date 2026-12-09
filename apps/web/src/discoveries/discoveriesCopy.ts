@@ -1,30 +1,69 @@
-import { documentTitle } from '../mountain-page/pageCopy';
+import type { Catalog } from '../i18n/catalog';
 
 export const DISCOVERIES_PATH = '/discoveries';
-export const DISCOVERIES_LINK_LABEL = 'Past discoveries';
 
-export const DISCOVERIES_HEADING = 'Past discoveries';
-export const DISCOVERIES_EYEBROW = 'Mountain of the day';
-export const DISCOVERIES_LEDE = 'Revisit the mountains featured on SerendiPeak, one day at a time.';
-export const DISCOVERIES_TITLE = documentTitle(DISCOVERIES_HEADING);
-export const DISCOVERIES_DESCRIPTION =
-	'Every mountain featured as the SerendiPeak mountain of the day, newest first: revisit past discoveries, one day at a time.';
+export interface DiscoveriesCopy {
+	linkLabel: string;
+	heading: string;
+	eyebrow: string;
+	lede: string;
+	description: string;
+	unlistedEntry: string;
+	unlistedDetail: string;
+	paginationLabel: string;
+	older: string;
+	newest: string;
+	emptyTitle: string;
+	emptyMessage: string;
+	todayAction: string;
+	noOlderTitle: string;
+	noOlderMessage: string;
+	loadFailedTitle: string;
+	loadFailedMessage: string;
+	retry: string;
+}
 
-export const UNLISTED_ENTRY = 'No longer listed';
-export const UNLISTED_DETAIL = 'This mountain is no longer part of the collection.';
-
-export const PAGINATION_LABEL = 'Archive pages';
-export const OLDER_LABEL = 'Older discoveries';
-export const NEWEST_LABEL = 'Latest discoveries';
-
-export const EMPTY_TITLE = 'No past discoveries yet';
-export const EMPTY_MESSAGE = "Each day's mountain joins the archive once its day is over.";
-export const TODAY_ACTION_LABEL = "See today's mountain";
-
-export const NO_OLDER_TITLE = 'No earlier discoveries';
-export const NO_OLDER_MESSAGE = 'The archive does not go back further than this.';
-
-export const LOAD_FAILED_TITLE = "We couldn't load past discoveries";
-export const LOAD_FAILED_MESSAGE =
-	"SerendiPeak couldn't load the archive right now. Please try again.";
-export const RETRY_LABEL = 'Try again';
+export const DISCOVERIES_COPY: Catalog<DiscoveriesCopy> = {
+	en: {
+		linkLabel: 'Past discoveries',
+		heading: 'Past discoveries',
+		eyebrow: 'Mountain of the day',
+		lede: 'Revisit the mountains featured on SerendiPeak, one day at a time.',
+		description:
+			'Every mountain featured as the SerendiPeak mountain of the day, newest first: revisit past discoveries, one day at a time.',
+		unlistedEntry: 'No longer listed',
+		unlistedDetail: 'This mountain is no longer part of the collection.',
+		paginationLabel: 'Archive pages',
+		older: 'Older discoveries',
+		newest: 'Latest discoveries',
+		emptyTitle: 'No past discoveries yet',
+		emptyMessage: "Each day's mountain joins the archive once its day is over.",
+		todayAction: "See today's mountain",
+		noOlderTitle: 'No earlier discoveries',
+		noOlderMessage: 'The archive does not go back further than this.',
+		loadFailedTitle: "We couldn't load past discoveries",
+		loadFailedMessage: "SerendiPeak couldn't load the archive right now. Please try again.",
+		retry: 'Try again'
+	},
+	es: {
+		linkLabel: 'Descubrimientos anteriores',
+		heading: 'Descubrimientos anteriores',
+		eyebrow: 'Montaña del día',
+		lede: 'Vuelve a recorrer las montañas destacadas en SerendiPeak, día por día.',
+		description:
+			'Todas las montañas del día de SerendiPeak, de la más reciente a la más antigua: vuelve a recorrer los descubrimientos anteriores, día por día.',
+		unlistedEntry: 'Ya no figura',
+		unlistedDetail: 'Esta montaña ya no forma parte de la colección.',
+		paginationLabel: 'Páginas del archivo',
+		older: 'Descubrimientos más antiguos',
+		newest: 'Últimos descubrimientos',
+		emptyTitle: 'Todavía no hay descubrimientos anteriores',
+		emptyMessage: 'La montaña de cada día pasa al archivo cuando termina su día.',
+		todayAction: 'Ver la montaña de hoy',
+		noOlderTitle: 'No hay descubrimientos más antiguos',
+		noOlderMessage: 'El archivo no llega más atrás.',
+		loadFailedTitle: 'No se pudieron cargar los descubrimientos anteriores',
+		loadFailedMessage: 'SerendiPeak no pudo cargar el archivo en este momento. Inténtalo de nuevo.',
+		retry: 'Reintentar'
+	}
+};

@@ -1,14 +1,17 @@
 import Head from 'next/head';
+import { useCopy } from '../i18n/catalog';
 import { ErrorView } from '../mountain-page/ErrorView';
-import { documentTitle, PAGE_NOT_FOUND } from '../mountain-page/pageCopy';
+import { documentTitle, PAGE_COPY } from '../mountain-page/pageCopy';
 
 export default function NotFoundPage() {
+	const { notFound } = useCopy(PAGE_COPY);
+
 	return (
 		<>
 			<Head>
-				<title>{documentTitle(PAGE_NOT_FOUND.title)}</title>
+				<title>{documentTitle(notFound.title)}</title>
 			</Head>
-			<ErrorView content={PAGE_NOT_FOUND} />
+			<ErrorView content={notFound} />
 		</>
 	);
 }

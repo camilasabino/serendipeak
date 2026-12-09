@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { DetailsToggle } from './DetailsToggle';
 import { DETAILS_PANEL_ID, type DetailsContext } from './detailsCopy';
 
+// One test calls the component as a plain function, where React has no context to read.
+vi.mock('../i18n/LocaleContext', () => ({ useLocale: () => 'en' }));
+
 const render = (collapsed: boolean, context: DetailsContext = 'mountain') =>
 	renderToStaticMarkup(
 		<DetailsToggle context={context} collapsed={collapsed} onToggle={() => {}} />

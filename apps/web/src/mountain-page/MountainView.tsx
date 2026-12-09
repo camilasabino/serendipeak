@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { useRef } from 'react';
 import type { Mountain } from '../api/contract';
 import { AtlasReturnLink } from '../atlas/AtlasReturnLink';
-import { DISCOVERIES_LINK_LABEL, DISCOVERIES_PATH } from '../discoveries/discoveriesCopy';
+import { DISCOVERIES_COPY, DISCOVERIES_PATH } from '../discoveries/discoveriesCopy';
 import { ExploreControl } from '../explore/ExploreControl';
+import { useLocale } from '../i18n/LocaleContext';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import { NearbyMountains } from '../nearby/NearbyMountains';
 import { ContourMotif } from '../shell/ContourMotif';
@@ -15,7 +16,7 @@ import { MountainPhoto } from './MountainPhoto';
 import { ShareControl } from './ShareControl';
 import { useSheetScrollReset } from './sheetScroll';
 import { mountainShare } from './socialMetadata';
-import { DAILY_CLOSING_NOTE, DAILY_CUE, PREVIEW_NOTICE } from './pageCopy';
+import { PAGE_COPY, PREVIEW_NOTICE } from './pageCopy';
 
 interface MountainViewProps {
 	mountain: Mountain;
@@ -35,6 +36,7 @@ export function MountainView({
 	const { primaryImage } = mountain;
 	const sheet = useRef<HTMLDivElement>(null);
 	useSheetScrollReset(sheet, mountain.slug);
+	const locale = useLocale();
 
 	const share = preview ? undefined : mountainShare(mountain.slug, siteOrigin);
 	const runningHead = !daily && !preview && <AtlasReturnLink />;
@@ -61,10 +63,10 @@ export function MountainView({
 			{daily && (
 				<div className={styles.closing}>
 					<ContourMotif pattern={CLOSING_CONTOURS} level="index" className={styles.closingMotif} />
-					<p className={styles.cue}>{DAILY_CUE}</p>
-					<p className={styles.closingNote}>{DAILY_CLOSING_NOTE}</p>
+					<p className={styles.cue}>{PAGE_COPY[locale].dailyCue}</p>
+					<p className={styles.closingNote}>{PAGE_COPY[locale].dailyClosingNote}</p>
 					<Link className={styles.closingLink} href={DISCOVERIES_PATH}>
-						{DISCOVERIES_LINK_LABEL}
+						{DISCOVERIES_COPY[locale].linkLabel}
 						<span aria-hidden="true"> →</span>
 					</Link>
 				</div>

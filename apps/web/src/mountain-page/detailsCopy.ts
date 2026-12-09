@@ -1,3 +1,5 @@
+import type { Catalog } from '../i18n/catalog';
+
 /** The sheet the edge control opens and closes; its `aria-controls` target. */
 export const DETAILS_PANEL_ID = 'stage-details';
 
@@ -7,7 +9,7 @@ export const DETAILS_TOGGLE_ID = 'stage-details-toggle';
 /** What the sheet beside the stage holds: a mountain's details, or the atlas's catalog. */
 export type DetailsContext = 'mountain' | 'atlas';
 
-interface DetailsCopy {
+export interface DetailsCopy {
 	/** The control's own name. It stays the same either way: `aria-expanded` carries the state. */
 	label: string;
 	/** What pressing the control does now, shown as its tooltip. */
@@ -15,11 +17,27 @@ interface DetailsCopy {
 	show: string;
 }
 
-export const DETAILS_COPY: Record<DetailsContext, DetailsCopy> = {
-	mountain: {
+const MOUNTAIN_DETAILS_COPY: Catalog<DetailsCopy> = {
+	en: {
 		label: 'Mountain details',
 		hide: 'Hide mountain details',
 		show: 'Show mountain details'
 	},
-	atlas: { label: 'Atlas panel', hide: 'Hide Atlas panel', show: 'Show Atlas panel' }
+	es: {
+		label: 'Detalles de la montaña',
+		hide: 'Ocultar detalles de la montaña',
+		show: 'Mostrar detalles de la montaña'
+	}
+};
+
+const ATLAS_DETAILS_COPY: DetailsCopy = {
+	label: 'Atlas panel',
+	hide: 'Hide Atlas panel',
+	show: 'Show Atlas panel'
+};
+
+export const DETAILS_COPY: Record<DetailsContext, Catalog<DetailsCopy>> = {
+	mountain: MOUNTAIN_DETAILS_COPY,
+	// The atlas is still written in English only.
+	atlas: { en: ATLAS_DETAILS_COPY, es: ATLAS_DETAILS_COPY }
 };

@@ -7,9 +7,11 @@ import {
 	type SyntheticEvent
 } from 'react';
 import type { MountainImage } from '../api/contract';
+import { useLocale } from '../i18n/LocaleContext';
 import { intrinsicRatio, pageRatio } from './aspect';
 import { watchImage } from './imageReadiness';
 import { PhotoCredit } from './PhotoCredit';
+import { PHOTO_COPY } from './photoCopy';
 import styles from './PhotoViewer.module.css';
 import { photoAlt } from './primaryPhoto';
 import { intrinsicDimensions, pageRendition, viewerTarget, type ViewerTarget } from './renditions';
@@ -54,7 +56,8 @@ export function PhotoViewer({ image, mountainName, initial, onClose }: PhotoView
 	const closeButton = useRef<HTMLButtonElement>(null);
 	const [upgraded, setUpgraded] = useState<ViewerTarget>();
 
-	const alt = photoAlt(mountainName);
+	const locale = useLocale();
+	const alt = photoAlt(mountainName, locale);
 	const start = initial?.src ?? pageRendition(image).src;
 	const observed =
 		initial && initial.width > 0 && initial.height > 0 ? initial.width / initial.height : undefined;
@@ -132,7 +135,7 @@ export function PhotoViewer({ image, mountainName, initial, onClose }: PhotoView
 			onClick={onBackdropClick}
 		>
 			<button type="button" className={styles.close} ref={closeButton} onClick={onClose}>
-				<span className={styles.label}>Close</span>
+				<span className={styles.label}>{PHOTO_COPY[locale].close}</span>
 				<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
 					<path
 						d="M3.2 3.2 L12.8 12.8 M12.8 3.2 L3.2 12.8"

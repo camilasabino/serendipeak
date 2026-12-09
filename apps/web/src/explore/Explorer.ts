@@ -3,10 +3,14 @@ import type { MountainApi } from '../api/MountainApi';
 import { prefetchPrimaryImage, type ImagePreloader } from '../media/preload';
 import type { Transition, TransitionCoordinator } from '../stage/TransitionCoordinator';
 import { mountainHref } from './navigate';
-import { API_ERROR_MESSAGE, NO_ELIGIBLE_MESSAGE, UNREACHABLE_MESSAGE } from './exploreCopy';
+import type { ExploreFailure } from './exploreCopy';
 
+// A failure is kept as its reason, not as text, so it is worded in whatever language the reader is
+// in when it is shown.
 export type ExploreState =
-	{ status: 'idle' } | { status: 'loading' } | { status: 'failed'; message: string; from: string };
+	| { status: 'idle' }
+	| { status: 'loading' }
+	| { status: 'failed'; reason: ExploreFailure; from: string };
 
 export interface ExplorerOptions {
 	api: Pick<MountainApi, 'getRandomMountain'>;
@@ -31,14 +35,13 @@ function reportUnexpectedError(error: unknown): void {
 	console.error('Explore failed unexpectedly', error);
 }
 
-function failureMessage(result: Exclude<RandomMountainResult, { kind: 'found' }>): string {
+function failureReason(result: Exclude<RandomMountainResult, { kind: 'found' }>): ExploreFailure {
 	switch (result.kind) {
 		case 'unreachable':
-			return UNREACHABLE_MESSAGE;
 		case 'no-eligible-mountains':
-			return NO_ELIGIBLE_MESSAGE;
+			return result.kind;
 		default:
-			return API_ERROR_MESSAGE;
+			return 'api-error';
 	}
 }
 
@@ -77,7 +80,7 @@ export class Explorer {
 			this.onError(error);
 			this.publishIfCurrent(run, {
 				status: 'failed',
-				message: API_ERROR_MESSAGE,
+				reason: 'api-error',
 				from: currentSlug
 			});
 		} finally {
@@ -111,7 +114,7 @@ export class Explorer {
 			return;
 		}
 		if (result.kind !== 'found') {
-			this.publish({ status: 'failed', message: failureMessage(result), from: currentSlug });
+			this.publish({ status: 'failed', reason: failureReason(result), from: currentSlug });
 			return;
 		}
 

@@ -3,21 +3,22 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { anchorsOf, countOf, hasEmptyElement, textsOf } from '../mountain-page/test-support/markup';
-import { SITE_TAGLINE } from '../mountain-page/pageCopy';
+import { PAGE_COPY } from '../mountain-page/pageCopy';
 import { AboutPage } from './AboutPage';
-import {
-	ABOUT_DESCRIPTION,
-	ABOUT_HEADING,
-	ABOUT_LEDE_PARAGRAPHS,
-	ABOUT_TITLE,
-	BEHIND_AUTHOR,
-	BEHIND_AUTHOR_URL,
-	BEHIND_HEADING,
-	BEHIND_PARAGRAPHS,
-	BEHIND_PHOTOS,
-	EXPERIENCE_BLOCKS,
-	LOVE_PARAGRAPHS
-} from './aboutCopy';
+import { ABOUT_COPY, BEHIND_AUTHOR, BEHIND_AUTHOR_URL } from './aboutCopy';
+
+const {
+	title: ABOUT_TITLE,
+	description: ABOUT_DESCRIPTION,
+	heading: ABOUT_HEADING,
+	lede: ABOUT_LEDE_PARAGRAPHS,
+	experience: EXPERIENCE_BLOCKS,
+	love: LOVE_PARAGRAPHS,
+	behindHeading: BEHIND_HEADING,
+	behind: BEHIND_PARAGRAPHS,
+	photos: BEHIND_PHOTOS
+} = ABOUT_COPY.en;
+const SITE_TAGLINE = PAGE_COPY.en.tagline;
 
 vi.mock('next/head', () => ({
 	default: ({ children }: { children: ReactNode }) => <>{children}</>

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { MountainImage } from '../api/contract';
+import { useLocale } from '../i18n/LocaleContext';
 import { plateFrame } from '../media/aspect';
 import { PhotoCredit } from '../media/PhotoCredit';
+import { PHOTO_COPY } from '../media/photoCopy';
 import { PhotoViewer, type ViewerStart } from '../media/PhotoViewer';
 import { photoAlt } from '../media/primaryPhoto';
 import { usePhotoReveal } from '../media/usePhotoReveal';
@@ -23,6 +25,8 @@ export function MountainPhoto({
 	const { rendition, imageRef, bind, hidden, ready, ratio } = usePhotoReveal(image);
 	const [viewing, setViewing] = useState<OpenViewer>();
 	const plate = plateFrame(ratio);
+	const locale = useLocale();
+	const copy = PHOTO_COPY[locale];
 
 	if (viewing && viewing.source !== rendition.src) {
 		setViewing(undefined);
@@ -58,12 +62,12 @@ export function MountainPhoto({
 					key={rendition.src}
 					ref={bind}
 					src={rendition.src}
-					alt={photoAlt(mountainName)}
+					alt={photoAlt(mountainName, locale)}
 					loading="eager"
 					decoding="async"
 				/>
 				<button type="button" className={styles.open} disabled={!ready} onClick={openViewer}>
-					<span className={styles.label}>View photo fullscreen</span>
+					<span className={styles.label}>{copy.viewFullscreen}</span>
 					<svg
 						className={styles.mark}
 						viewBox="0 0 16 16"
@@ -89,7 +93,7 @@ export function MountainPhoto({
 				/>
 			)}
 			<figcaption>
-				<Disclosure summary="About this photo">
+				<Disclosure summary={copy.about}>
 					<p>
 						<PhotoCredit image={image} />
 					</p>

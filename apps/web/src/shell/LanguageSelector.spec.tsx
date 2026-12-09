@@ -5,9 +5,9 @@ import type { Locale } from '../i18n/locales';
 import { TestRouter } from '../test/TestRouter';
 import { LanguageSelector } from './LanguageSelector';
 
-function render(locale: Locale, pathname = '/atlas', query = {}): string {
+function render(locale: Locale, pathname = '/atlas', query = {}, asPath?: string): string {
 	return renderToStaticMarkup(
-		<TestRouter pathname={pathname} query={query} locale={locale}>
+		<TestRouter pathname={pathname} query={query} locale={locale} asPath={asPath}>
 			<LocaleProvider value={locale}>
 				<LanguageSelector choices={['en', 'es']} />
 			</LocaleProvider>
@@ -55,5 +55,12 @@ describe('LanguageSelector', () => {
 
 		expect(english).toContain('href="/mountains/aconcagua"');
 		expect(spanish).toContain('href="/es/mountains/aconcagua"');
+	});
+
+	it('renders the not-found page with its own route, which the server and browser share', () => {
+		const [english, spanish] = linksOf(render('es', '/404', {}, '/no-such-page'));
+
+		expect(english).toContain('href="/404"');
+		expect(spanish).toContain('href="/es/404"');
 	});
 });

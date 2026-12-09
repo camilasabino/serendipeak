@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MountainIndexEntry } from '../api/contract';
+import { useHydrated } from '../useHydrated';
 import { DETAILS_PANEL_ID } from '../mountain-page/detailsCopy';
 import { useMountainIndex } from '../mountain-index/MountainIndexContext';
 import {
@@ -24,7 +25,6 @@ import {
 	type RangeNavigation
 } from './rangeNavigation';
 import { useAtlasChoice } from './useAtlasChoice';
-import { useHydrated } from './useHydrated';
 
 export const ATLAS_HEADING_ID = 'atlas-heading';
 

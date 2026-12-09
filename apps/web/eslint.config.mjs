@@ -110,6 +110,33 @@ export default defineConfig([
 			'no-restricted-syntax': ['error', ...FETCH_SELECTORS, CESIUM_DYNAMIC_IMPORT_SELECTOR]
 		}
 	},
+	// Text in the localized areas comes from their catalogs; a literal would stay in one language.
+	{
+		files: [
+			'src/{about,discoveries,explore,media,mountain-page,nearby,search,shell,units}/**/*.tsx',
+			'src/pages/**/*.tsx'
+		],
+		ignores: ['**/*.spec.tsx', 'src/pages/qa-loader.tsx'],
+		rules: {
+			'react/jsx-no-literals': [
+				'error',
+				{
+					allowedStrings: [
+						'SerendiPeak',
+						'Camila Sabino',
+						'©',
+						'·',
+						'←',
+						'→',
+						'↑',
+						'↓',
+						'Enter',
+						'Esc'
+					]
+				}
+			]
+		}
+	},
 	// The one place besides HttpMountainApi that reads from the network: it downloads a terrain tile
 	// from a third-party tile server, which is not the mountain API and has no place behind it. Both
 	// engines stay out of it, as everywhere else.

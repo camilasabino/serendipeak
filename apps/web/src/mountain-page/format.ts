@@ -1,8 +1,13 @@
 import type { Continent, Coordinates, Country, Region } from '../api/contract';
+import type { Catalog } from '../i18n/catalog';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 
 const COORDINATE_DECIMALS = 4;
 
-const countryList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
+const COUNTRY_LIST: Catalog<Intl.ListFormat> = {
+	en: new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }),
+	es: new Intl.ListFormat('es', { style: 'long', type: 'conjunction' })
+};
 
 function formatAxis(
 	value: number,
@@ -26,8 +31,8 @@ export function formatCoordinates({ latitude, longitude }: Coordinates): string 
 	return `${formattedLatitude}, ${formattedLongitude}`;
 }
 
-export function formatCountries(countries: string[]): string {
-	return countryList.format(countries);
+export function formatCountries(countries: string[], locale: Locale = DEFAULT_LOCALE): string {
+	return COUNTRY_LIST[locale].format(countries);
 }
 
 // The region and its nearest ancestor, for example "Cordillera Blanca, Andes". The contract keeps
@@ -60,10 +65,11 @@ export function distinctCountryNames(continent: Continent, countries: Country[])
 export function formatPlaceParts(
 	continent: Continent,
 	countries: Country[],
-	region: Region | null | undefined
+	region: Region | null | undefined,
+	locale: Locale = DEFAULT_LOCALE
 ): string[] {
 	const names = distinctCountryNames(continent, countries);
-	const where = names.length > 0 ? formatCountries(names) : continent.name;
+	const where = names.length > 0 ? formatCountries(names, locale) : continent.name;
 
 	return region ? [region.name, where] : [where];
 }

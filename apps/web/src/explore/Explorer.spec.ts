@@ -210,19 +210,19 @@ describe('Explorer repeated activation', () => {
 
 describe('Explorer failures', () => {
 	it.each([
-		[{ kind: 'unreachable' }, 'Mountain data is unavailable right now. Try again.'],
-		[{ kind: 'api-error' }, 'Another mountain could not be loaded. Try again.'],
-		[{ kind: 'no-eligible-mountains' }, 'No mountain is available right now.']
+		[{ kind: 'unreachable' }, 'unreachable'],
+		[{ kind: 'api-error' }, 'api-error'],
+		[{ kind: 'no-eligible-mountains' }, 'no-eligible-mountains']
 	] as [RandomMountainResult, string][])(
-		'reports %j with its own message, without navigating',
-		async (result, message) => {
+		'reports %j with its own reason, without navigating',
+		async (result, reason) => {
 			const { explorer, navigations, onError } = setup({
 				api: new FakeMountainApi({ random: result })
 			});
 
 			await explorer.explore('aconcagua');
 
-			expect(explorer.getSnapshot()).toEqual({ status: 'failed', message, from: 'aconcagua' });
+			expect(explorer.getSnapshot()).toEqual({ status: 'failed', reason, from: 'aconcagua' });
 			expect(navigations).toEqual([]);
 			expect(onError).not.toHaveBeenCalled();
 		}
@@ -272,7 +272,7 @@ describe('Explorer failures', () => {
 
 		expect(explorer.getSnapshot()).toEqual({
 			status: 'failed',
-			message: 'Another mountain could not be loaded. Try again.',
+			reason: 'api-error',
 			from: 'aconcagua'
 		});
 		expect(onError).toHaveBeenCalledExactlyOnceWith(boom);
@@ -286,7 +286,7 @@ describe('Explorer failures', () => {
 
 		expect(explorer.getSnapshot()).toMatchObject({
 			status: 'failed',
-			message: 'Another mountain could not be loaded. Try again.'
+			reason: 'api-error'
 		});
 		expect(onError).toHaveBeenCalledExactlyOnceWith(boom);
 	});

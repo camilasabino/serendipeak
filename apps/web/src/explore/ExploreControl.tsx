@@ -1,5 +1,6 @@
 import { useRef, useSyncExternalStore, type Ref } from 'react';
-import { EXPLORE_LABEL, EXPLORING_LABEL } from './exploreCopy';
+import { useCopy } from '../i18n/catalog';
+import { EXPLORE_COPY } from './exploreCopy';
 import styles from './ExploreControl.module.css';
 import type { ExploreState } from './Explorer';
 import { useExplorer } from './useExplorer';
@@ -14,6 +15,7 @@ interface ExploreButtonProps {
 // Stays focusable while busy: the explorer ignores repeated activations itself.
 export function ExploreButton({ slug, state, onExplore, buttonRef }: ExploreButtonProps) {
 	const busy = state.status === 'loading';
+	const copy = useCopy(EXPLORE_COPY);
 
 	return (
 		<>
@@ -25,7 +27,7 @@ export function ExploreButton({ slug, state, onExplore, buttonRef }: ExploreButt
 				aria-disabled={busy}
 				onClick={onExplore}
 			>
-				<span>{busy ? EXPLORING_LABEL : EXPLORE_LABEL}</span>
+				<span>{busy ? copy.busy : copy.label}</span>
 				<span className={styles.disc} aria-hidden="true">
 					<svg
 						className={styles.arrow}
@@ -56,7 +58,7 @@ export function ExploreButton({ slug, state, onExplore, buttonRef }: ExploreButt
 						<path d="M12 7.5v5.5" />
 						<circle cx="12" cy="16.3" r=".7" fill="currentColor" />
 					</svg>
-					<span>{state.message}</span>
+					<span>{copy.failures[state.reason]}</span>
 				</p>
 			)}
 		</>

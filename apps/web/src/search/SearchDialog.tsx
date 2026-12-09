@@ -9,27 +9,15 @@ import {
 	type Ref
 } from 'react';
 import type { MountainIndexEntry } from '../api/contract';
+import { useCopy } from '../i18n/catalog';
+import { useLocale } from '../i18n/LocaleContext';
 import { moveActiveOption } from './activeOption';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import { describeEntry } from '../mountain-index/describeEntry';
 import { findMountains, prepareIndex } from './findMountains';
 import { foldName } from './foldName';
 import type { MountainIndexState, MountainIndexStore } from '../mountain-index/MountainIndexStore';
-import {
-	CLOSE_LABEL,
-	failureMessage,
-	HINT_CLOSE,
-	HINT_MOVE,
-	HINT_OPEN,
-	LOADING_MESSAGE,
-	promptMessage,
-	resultsMessage,
-	RETRY_LABEL,
-	SEARCH_DIALOG_TITLE,
-	SEARCH_INPUT_LABEL,
-	SEARCH_INPUT_PLACEHOLDER,
-	SEARCH_RESULTS_LABEL
-} from './searchCopy';
+import { SEARCH_COPY, type SearchCopy } from './searchCopy';
 import styles from './SearchDialog.module.css';
 
 interface SearchDialogProps {
@@ -44,6 +32,7 @@ export function SearchDialog({ store, onClose, onSelect }: SearchDialogProps) {
 	const dialogRef = useRef<HTMLDialogElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+	const copy = useCopy(SEARCH_COPY);
 
 	// The modal opens from an effect because showModal() is imperative; the guard keeps a second
 	// Strict Mode mount from calling it on an open dialog, which throws.
@@ -77,7 +66,7 @@ export function SearchDialog({ store, onClose, onSelect }: SearchDialogProps) {
 			<div className={styles.panel}>
 				<div className={styles.top}>
 					<h2 id="mountain-search-title" className={styles.title}>
-						{SEARCH_DIALOG_TITLE}
+						{copy.dialogTitle}
 					</h2>
 					<button type="button" className={styles.close} onClick={close}>
 						<svg
@@ -88,7 +77,7 @@ export function SearchDialog({ store, onClose, onSelect }: SearchDialogProps) {
 						>
 							<path d="m5 5 10 10M15 5 5 15" />
 						</svg>
-						<span>{CLOSE_LABEL}</span>
+						<span>{copy.close}</span>
 					</button>
 				</div>
 				<SearchCombobox state={state} inputRef={inputRef} onSelect={onSelect} onRetry={retry} />
@@ -114,6 +103,8 @@ export function SearchCombobox({
 }: SearchComboboxProps) {
 	const id = useId();
 	const unitSystem = useUnitSystem();
+	const locale = useLocale();
+	const copy = SEARCH_COPY[locale];
 	const listId = `${id}-results`;
 	const [query, setQuery] = useState(initialQuery);
 	const [active, setActive] = useState(-1);
@@ -153,7 +144,7 @@ export function SearchCombobox({
 		<div className={styles.search}>
 			<div className={styles.field}>
 				<label className={styles.label} htmlFor={`${id}-input`}>
-					{SEARCH_INPUT_LABEL}
+					{copy.inputLabel}
 				</label>
 				<svg className={styles.fieldIcon} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
 					<circle cx="8.5" cy="8.5" r="5.5" />
@@ -173,7 +164,7 @@ export function SearchCombobox({
 					autoCapitalize="off"
 					spellCheck={false}
 					enterKeyHint="go"
-					placeholder={SEARCH_INPUT_PLACEHOLDER}
+					placeholder={copy.inputPlaceholder}
 					value={query}
 					onChange={(event) => {
 						setQuery(event.target.value);
@@ -196,16 +187,16 @@ export function SearchCombobox({
 					</svg>
 				)}
 				<p className={styles.status} role="status">
-					{statusMessage(state, query, results.length)}
+					{statusMessage(copy, state, query, results.length)}
 				</p>
 			</div>
 			{state.status === 'failed' && (
 				<button type="button" className={styles.retry} onClick={onRetry}>
-					{RETRY_LABEL}
+					{copy.retry}
 				</button>
 			)}
 			{expanded && (
-				<ul id={listId} className={styles.results} role="listbox" aria-label={SEARCH_RESULTS_LABEL}>
+				<ul id={listId} className={styles.results} role="listbox" aria-label={copy.resultsLabel}>
 					{results.map((entry) => (
 						<li
 							key={entry.slug}
@@ -216,7 +207,7 @@ export function SearchCombobox({
 							onClick={() => onSelect(entry.slug)}
 						>
 							<span className={styles.name}>{entry.name}</span>
-							<span className={styles.detail}>{describeEntry(entry, unitSystem)}</span>
+							<span className={styles.detail}>{describeEntry(entry, unitSystem, locale)}</span>
 						</li>
 					))}
 				</ul>
@@ -225,13 +216,13 @@ export function SearchCombobox({
 				<p className={styles.hints} aria-hidden="true">
 					<span>
 						<kbd>↑</kbd>
-						<kbd>↓</kbd> {HINT_MOVE}
+						<kbd>↓</kbd> {copy.hintMove}
 					</span>
 					<span>
-						<kbd>Enter</kbd> {HINT_OPEN}
+						<kbd>Enter</kbd> {copy.hintOpen}
 					</span>
 					<span>
-						<kbd>Esc</kbd> {HINT_CLOSE}
+						<kbd>Esc</kbd> {copy.hintClose}
 					</span>
 				</p>
 			)}
@@ -239,16 +230,21 @@ export function SearchCombobox({
 	);
 }
 
-function statusMessage(state: MountainIndexState, query: string, count: number): string {
+function statusMessage(
+	copy: SearchCopy,
+	state: MountainIndexState,
+	query: string,
+	count: number
+): string {
 	switch (state.status) {
 		case 'idle':
 		case 'loading':
-			return LOADING_MESSAGE;
+			return copy.loading;
 		case 'failed':
-			return failureMessage(state.reason);
+			return copy.failures[state.reason];
 		case 'ready':
 			return foldName(query) === ''
-				? promptMessage(state.mountains.length)
-				: resultsMessage(count, query);
+				? copy.prompt(state.mountains.length)
+				: copy.results(count, query);
 	}
 }

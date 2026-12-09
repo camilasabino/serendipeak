@@ -1,12 +1,13 @@
+import { INTEGER_FORMAT } from '../i18n/format';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import { type UnitSystem } from '../units/unitSystem';
+import { NEARBY_COPY } from './nearbyCopy';
 
 /** Exact by definition of the international mile. */
 export const KILOMETERS_PER_MILE = 1.609344;
 
 const FINE_ROUNDING_LIMIT = 100;
 const COARSE_STEP = 5;
-
-const integerFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 
 function distanceIn(kilometers: number, system: UnitSystem): number {
 	return system === 'imperial' ? kilometers / KILOMETERS_PER_MILE : kilometers;
@@ -27,25 +28,21 @@ export interface DistanceFigure {
 	value: string;
 	/** The unit's abbreviation, such as "km". */
 	unit: 'km' | 'mi';
-	/** The distance as it is said aloud, such as "about 120 kilometers". */
+	/** The distance as it is said aloud, such as "about 120 kilometers away". */
 	spoken: string;
 }
 
-export function describeDistance(kilometers: number, system: UnitSystem): DistanceFigure {
+export function describeDistance(
+	kilometers: number,
+	system: UnitSystem,
+	locale: Locale = DEFAULT_LOCALE
+): DistanceFigure {
 	const figure = approximate(distanceIn(kilometers, system));
-	const value = integerFormat.format(figure);
-	const word =
-		system === 'imperial'
-			? figure === 1
-				? 'mile'
-				: 'miles'
-			: figure === 1
-				? 'kilometer'
-				: 'kilometers';
+	const value = INTEGER_FORMAT[locale].format(figure);
 
 	return {
 		value,
 		unit: system === 'imperial' ? 'mi' : 'km',
-		spoken: `about ${value} ${word}`
+		spoken: NEARBY_COPY[locale].distanceAway(figure, value, system)
 	};
 }

@@ -1,29 +1,12 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { ATLAS_PATH } from '../atlas/atlasQuery';
+import { useCopy } from '../i18n/catalog';
 import { ExternalLink } from '../links/ExternalLink';
 import { ContourMotif } from '../shell/ContourMotif';
 import { ABOUT_CONTOURS } from '../shell/contourPatterns';
 import styles from './AboutPage.module.css';
-import {
-	ABOUT_DESCRIPTION,
-	ABOUT_EYEBROW,
-	ABOUT_HEADING,
-	ABOUT_LEDE_PARAGRAPHS,
-	ABOUT_TITLE,
-	ATLAS_ACTION_LABEL,
-	BEHIND_AUTHOR,
-	BEHIND_AUTHOR_URL,
-	BEHIND_EYEBROW,
-	BEHIND_HEADING,
-	BEHIND_PARAGRAPHS,
-	BEHIND_PHOTOS,
-	EXPERIENCE_BLOCKS,
-	EXPERIENCE_HEADING,
-	LOVE_HEADING,
-	LOVE_PARAGRAPHS,
-	TODAY_ACTION_LABEL
-} from './aboutCopy';
+import { ABOUT_COPY, BEHIND_AUTHOR, BEHIND_AUTHOR_URL } from './aboutCopy';
 
 function BehindParagraph({ text }: { text: string }) {
 	const [before, after] = text.split(BEHIND_AUTHOR);
@@ -49,40 +32,42 @@ export interface AboutPageProps {
 }
 
 export function AboutPage({ canonicalUrl }: AboutPageProps) {
+	const copy = useCopy(ABOUT_COPY);
+
 	return (
 		<>
 			<Head>
-				<title>{ABOUT_TITLE}</title>
-				<meta name="description" content={ABOUT_DESCRIPTION} />
+				<title>{copy.title}</title>
+				<meta name="description" content={copy.description} />
 				{canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
 			</Head>
 			<main className={styles.page}>
 				<ContourMotif pattern={ABOUT_CONTOURS} className={styles.motif} />
 				<div className={styles.column}>
 					<div className={styles.intro}>
-						<p className={styles.eyebrow}>{ABOUT_EYEBROW}</p>
-						<h1 className={styles.title}>{ABOUT_HEADING}</h1>
-						{ABOUT_LEDE_PARAGRAPHS.map((paragraph) => (
+						<p className={styles.eyebrow}>{copy.eyebrow}</p>
+						<h1 className={styles.title}>{copy.heading}</h1>
+						{copy.lede.map((paragraph) => (
 							<p key={paragraph} className={styles.lede}>
 								{paragraph}
 							</p>
 						))}
 						<div className={styles.actions}>
 							<Link className={styles.action} href="/">
-								{TODAY_ACTION_LABEL}
+								{copy.todayAction}
 							</Link>
 							<Link className={`${styles.action} ${styles.secondary}`} href={ATLAS_PATH}>
-								{ATLAS_ACTION_LABEL}
+								{copy.atlasAction}
 							</Link>
 						</div>
 					</div>
 
 					<section className={styles.section} aria-labelledby="about-experience">
 						<h2 id="about-experience" className={styles.heading}>
-							{EXPERIENCE_HEADING}
+							{copy.experienceHeading}
 						</h2>
 						<dl className={styles.features}>
-							{EXPERIENCE_BLOCKS.map(({ name, description }) => (
+							{copy.experience.map(({ name, description }) => (
 								<div key={name} className={styles.feature}>
 									<dt>{name}</dt>
 									<dd>{description}</dd>
@@ -93,10 +78,10 @@ export function AboutPage({ canonicalUrl }: AboutPageProps) {
 
 					<section className={styles.section} aria-labelledby="about-love">
 						<h2 id="about-love" className={styles.heading}>
-							{LOVE_HEADING}
+							{copy.loveHeading}
 						</h2>
 						<div className={styles.prose}>
-							{LOVE_PARAGRAPHS.map((paragraph) => (
+							{copy.love.map((paragraph) => (
 								<p key={paragraph}>{paragraph}</p>
 							))}
 						</div>
@@ -104,18 +89,18 @@ export function AboutPage({ canonicalUrl }: AboutPageProps) {
 
 					<section className={styles.behind} aria-labelledby="about-behind">
 						<div className={styles.story}>
-							<p className={styles.eyebrow}>{BEHIND_EYEBROW}</p>
+							<p className={styles.eyebrow}>{copy.behindEyebrow}</p>
 							<h2 id="about-behind" className={styles.behindHeading}>
-								{BEHIND_HEADING}
+								{copy.behindHeading}
 							</h2>
 						</div>
 						<div className={styles.behindProse}>
-							{BEHIND_PARAGRAPHS.map((paragraph) => (
+							{copy.behind.map((paragraph) => (
 								<BehindParagraph key={paragraph} text={paragraph} />
 							))}
 						</div>
 						<div className={styles.ascent}>
-							{BEHIND_PHOTOS.map((photo) => (
+							{copy.photos.map((photo) => (
 								<figure key={photo.src} className={styles.step}>
 									{/* eslint-disable-next-line @next/next/no-img-element -- static WebP derivatives with explicit srcset */}
 									<img

@@ -5,8 +5,12 @@ import { useCopy } from '../i18n/catalog';
 import { useLocale } from '../i18n/LocaleContext';
 import { rememberLocale } from '../i18n/localePreference';
 import { LANGUAGE_ABBREVIATIONS, LANGUAGE_NAMES, type Locale } from '../i18n/locales';
+import { useHydrated } from '../useHydrated';
 import { HEADER_COPY } from './headerCopy';
 import styles from './Segmented.module.css';
+
+// Prerendered once and served for every address that has no page.
+const NOT_FOUND_ROUTE = '/404';
 
 interface LanguageSelectorProps {
 	choices: readonly Locale[];
@@ -23,10 +27,13 @@ export function LanguageSelector({ choices }: LanguageSelectorProps) {
 	const { asPath, isReady, pathname } = useRouter();
 	const current = useLocale();
 	const copy = useCopy(HEADER_COPY);
-	// A static page, such as not-found, is rendered once for every address it answers, so until the
-	// router is ready its address is the page's own route on the server and in the first client
-	// render alike; the visited address follows in the next render.
-	const address = isReady ? asPath : pathname;
+	const hydrated = useHydrated();
+	// The server cannot know which address the prerendered not-found page will answer, yet without
+	// a query the router already reports it as ready while hydrating. React keeps the server's
+	// attributes on a mismatch, so the first client render names the route, as the server did, and
+	// the visited address follows in the next one.
+	const addressUnknown = !isReady || (pathname === NOT_FOUND_ROUTE && !hydrated);
+	const address = addressUnknown ? pathname : asPath;
 	const [href = address] = address.split('#');
 
 	const choose = (locale: Locale) => (event: MouseEvent<HTMLAnchorElement>) => {
