@@ -1,13 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useCopy } from '../i18n/catalog';
+import { INTEGER_FORMAT } from '../i18n/format';
+import { useLocale } from '../i18n/LocaleContext';
 import type { UnitSystem } from '../units/unitSystem';
-import {
-	CLEAR_ELEVATION_ACCESSIBLE_LABEL,
-	CLEAR_ELEVATION_LABEL,
-	ELEVATION_BANDS_GROUP_LABEL,
-	ELEVATION_FILTER_LABEL,
-	elevationBandLabel,
-	elevationSummary
-} from './atlasCopy';
+import { ATLAS_COPY, elevationBandLabel, elevationSummary } from './atlasCopy';
 import type { ElevationOption } from './atlasFilter';
 import controls from './AtlasControls.module.css';
 import { bandSelection, type BandSelection } from './elevationBands';
@@ -38,6 +34,8 @@ export function ElevationFilter(props: ElevationFilterProps) {
 	const summaryId = useId();
 	const popupId = useId();
 	const trigger = useRef<HTMLButtonElement>(null);
+	const copy = useCopy(ATLAS_COPY);
+	const locale = useLocale();
 	// The popup is not rendered while the filter is unavailable, so it is not expanded either.
 	const expanded = open && !unavailable;
 
@@ -52,7 +50,7 @@ export function ElevationFilter(props: ElevationFilterProps) {
 		<div className={controls.field}>
 			<div className={controls.fieldHead}>
 				<span className={controls.fieldLabel} id={labelId}>
-					{ELEVATION_FILTER_LABEL}
+					{copy.elevationFilter}
 				</span>
 				{unavailable && (
 					<span className={controls.fieldHint} id={hintId}>
@@ -82,7 +80,7 @@ export function ElevationFilter(props: ElevationFilterProps) {
 				}}
 			>
 				<span id={summaryId} className={controls.triggerValue}>
-					<span className={controls.triggerText}>{elevationSummary(selected)}</span>
+					<span className={controls.triggerText}>{elevationSummary(selected, locale)}</span>
 				</span>
 				<svg className={controls.chevron} viewBox="0 0 24 24" aria-hidden="true">
 					<path d="M6 9l6 6 6-6" />
@@ -94,7 +92,7 @@ export function ElevationFilter(props: ElevationFilterProps) {
 					anchor={trigger}
 					onDismiss={dismiss}
 					role="group"
-					label={ELEVATION_BANDS_GROUP_LABEL}
+					label={copy.elevationBandsGroup}
 				>
 					<BandList {...props} />
 				</FilterPopup>
@@ -104,10 +102,13 @@ export function ElevationFilter(props: ElevationFilterProps) {
 }
 
 function MountainCount({ count }: { count: number }) {
+	const copy = useCopy(ATLAS_COPY);
+	const locale = useLocale();
+
 	return (
 		<span className={styles.count}>
-			{count.toLocaleString('en')}
-			<span className={popup.hidden}> {count === 1 ? 'mountain' : 'mountains'}</span>
+			{INTEGER_FORMAT[locale].format(count)}
+			<span className={popup.hidden}> {copy.mountainNoun(count)}</span>
 		</span>
 	);
 }
@@ -116,6 +117,8 @@ function MountainCount({ count }: { count: number }) {
 function BandList({ options, selected, system, onChange }: ElevationFilterProps) {
 	const box = useRef<HTMLDivElement>(null);
 	const native = selected?.floors ?? [];
+	const copy = useCopy(ATLAS_COPY);
+	const locale = useLocale();
 
 	const toggle = (floor: number, checked: boolean) =>
 		onChange(
@@ -143,25 +146,25 @@ function BandList({ options, selected, system, onChange }: ElevationFilterProps)
 							onChange={(event) => toggle(floor, event.target.checked)}
 						/>
 						<span className={styles.label}>
-							<span>{elevationBandLabel(floor, system)}</span>
+							<span>{elevationBandLabel(floor, system, locale)}</span>
 							<MountainCount count={matching} />
 						</span>
 					</label>
 				))}
 			</div>
 			<div className={styles.footer}>
-				<span aria-hidden="true">{count === 0 ? 'None selected' : `${count} selected`}</span>
+				<span aria-hidden="true">{copy.selectedBandCount(count)}</span>
 				<button
 					type="button"
 					className={styles.clear}
 					disabled={count === 0}
-					aria-label={CLEAR_ELEVATION_ACCESSIBLE_LABEL}
+					aria-label={copy.clearElevationLabel}
 					onClick={() => {
 						onChange(null);
 						focusFirst();
 					}}
 				>
-					{CLEAR_ELEVATION_LABEL}
+					{copy.clearElevation}
 				</button>
 			</div>
 		</>

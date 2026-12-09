@@ -7,8 +7,11 @@ import {
 	type CSSProperties,
 	type KeyboardEvent
 } from 'react';
+import { useCopy } from '../i18n/catalog';
+import { INTEGER_FORMAT } from '../i18n/format';
+import { useLocale } from '../i18n/LocaleContext';
 import { moveActiveOption } from '../search/activeOption';
-import { choicesFound } from './atlasCopy';
+import { ATLAS_COPY } from './atlasCopy';
 import { searchChoices, type ChoiceOption } from './choiceSearch';
 import { FilterPopup } from './FilterPopup';
 import popup from './FilterPopup.module.css';
@@ -31,10 +34,6 @@ interface ChoiceFilterProps {
 
 /** The popup's first row; no real choice has an empty value. */
 const ANY = '';
-
-function mountainNoun(count: number): string {
-	return count === 1 ? 'mountain' : 'mountains';
-}
 
 /** Keeps an option inside the visible part of its scrolling list, without moving anything else. */
 function reveal(list: HTMLElement, option: HTMLElement, centered: boolean) {
@@ -169,6 +168,8 @@ function ChoiceList({
 	const input = useRef<HTMLInputElement>(null);
 	const list = useRef<HTMLUListElement>(null);
 	const [query, setQuery] = useState('');
+	const copy = useCopy(ATLAS_COPY);
+	const locale = useLocale();
 	const searching = query.trim() !== '';
 	const tree = options.some(({ depth }) => depth > 0);
 
@@ -294,15 +295,15 @@ function ChoiceList({
 								<span className={styles.optionName}>{row.label}</span>
 								{searching && row.trail.length > 0 && (
 									<span className={styles.optionTrail}>
-										<span className={popup.hidden}>, in </span>
+										<span className={popup.hidden}>{copy.withinTrail}</span>
 										{row.trail.join(' › ')}
 									</span>
 								)}
 							</span>
 							{!isAny && (
 								<span className={styles.optionCount}>
-									{row.count.toLocaleString('en')}
-									<span className={popup.hidden}> {mountainNoun(row.count)}</span>
+									{INTEGER_FORMAT[locale].format(row.count)}
+									<span className={popup.hidden}> {copy.mountainNoun(row.count)}</span>
 								</span>
 							)}
 						</li>
@@ -318,7 +319,7 @@ function ChoiceList({
 				{searching
 					? rows.length === 0
 						? noMatchesMessage(query.trim())
-						: choicesFound(rows.length)
+						: copy.choicesFound(rows.length)
 					: ''}
 			</span>
 		</>

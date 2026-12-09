@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { RANGE_MOUNTAINS_LABEL, SUBRANGES_LABEL } from './atlasCopy';
+import { useCopy } from '../i18n/catalog';
+import { ATLAS_COPY } from './atlasCopy';
 import type { RangeOption } from './atlasFilter';
 import { RangeChoices } from './RangeChoices';
 import styles from './RangeNavigation.module.css';
@@ -21,19 +22,21 @@ export function RangeView({
 	onChoose: (slug: string) => void;
 	children: ReactNode;
 }) {
+	const copy = useCopy(ATLAS_COPY);
+
 	return (
 		<div>
 			{subranges.length > 0 && (
 				<section aria-labelledby={SUBRANGES_HEADING_ID}>
 					<h3 id={SUBRANGES_HEADING_ID} className={styles.label}>
-						{SUBRANGES_LABEL}
+						{copy.subranges}
 					</h3>
 					<RangeChoices ranges={subranges} onChoose={onChoose} labelledBy={SUBRANGES_HEADING_ID} />
 				</section>
 			)}
 			{subranges.length > 0 && (
 				<h3 id={RANGE_MOUNTAINS_HEADING_ID} className={styles.label}>
-					{RANGE_MOUNTAINS_LABEL}
+					{copy.rangeMountains}
 				</h3>
 			)}
 			{children}

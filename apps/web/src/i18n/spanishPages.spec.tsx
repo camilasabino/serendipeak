@@ -3,6 +3,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { AboutPage } from '../about/AboutPage';
 import { ABOUT_COPY, BEHIND_AUTHOR, BEHIND_AUTHOR_URL } from '../about/aboutCopy';
+import { indexEntry } from '../api/test-support/indexEntries';
+import { AtlasPageView } from '../atlas/AtlasPageView';
+import { AtlasPanel } from '../atlas/AtlasPanel';
+import { AtlasViewProvider } from '../atlas/AtlasViewContext';
+import { AtlasViewStore } from '../atlas/AtlasViewStore';
+import { MarkerChooser } from '../atlas/MarkerChooser';
 import { groupByMonth, placeOfArchived } from '../discoveries/archiveMonths';
 import { DiscoveriesPage } from '../discoveries/DiscoveriesPage';
 import { ACONCAGUA, archivePage, discovery, EVEREST } from '../discoveries/test-support';
@@ -11,6 +17,8 @@ import { anchorsOf, textsOf } from '../mountain-page/test-support/markup';
 import { SearchButton } from '../search/SearchControl';
 import { SEARCH_COPY } from '../search/searchCopy';
 import { SiteFooter } from '../shell/SiteFooter';
+import { TestExperience } from '../test/TestExperience';
+import { TestRouter } from '../test/TestRouter';
 import { LocaleProvider } from './LocaleContext';
 
 vi.mock('next/head', () => ({
@@ -89,5 +97,66 @@ describe('Spanish pages', () => {
 
 		expect(textsOf(html, 'title')).toEqual(['Descubrimientos anteriores · SerendiPeak']);
 		expect(textsOf(html, 'h2')).toEqual(['diciembre de 2026']);
+	});
+});
+
+describe('the Spanish atlas', () => {
+	const mountains = [
+		indexEntry('aconcagua', 'Aconcagua', { elevationMeters: 6961 }),
+		indexEntry('everest', 'Mount Everest', { elevationMeters: 8849 })
+	];
+	const panel = (store = new AtlasViewStore()) =>
+		inSpanish(
+			<TestRouter pathname="/atlas">
+				<TestExperience>
+					<AtlasViewProvider value={store}>
+						<AtlasPanel mountains={mountains} />
+					</AtlasViewProvider>
+				</TestExperience>
+			</TestRouter>
+		);
+
+	it('writes the continents, their counts and each mountain’s figures', () => {
+		const html = panel();
+
+		expect(html).toContain('Explora 2 montañas');
+		expect(textsOf(html, 'h2')).toEqual(['Todos los continentes']);
+		expect(html).toContain('aria-label="Montañas del atlas"');
+		expect(html).toContain('2 montañas');
+		expect(html).toContain('6\u202F961 m');
+	});
+
+	it('heads the flat list a sort leaves with the order, keeping the sort itself', () => {
+		const store = new AtlasViewStore();
+		store.setSort('elevation-desc');
+
+		expect(textsOf(panel(store), 'h2')).toEqual(['Todas las montañas · Mayor altitud']);
+		expect(store.getSnapshot().sort).toBe('elevation-desc');
+	});
+
+	it('writes the marker chooser, its figures included', () => {
+		const html = inSpanish(
+			<TestRouter pathname="/atlas">
+				<MarkerChooser
+					choice={{ kind: 'choice', mountains: [...mountains], at: { x: 0, y: 0 } }}
+					onClose={() => {}}
+				/>
+			</TestRouter>
+		);
+
+		expect(html).toContain('¿Qué montaña?');
+		expect(html).toContain('aria-label="Cerrar la lista de montañas"');
+		expect(html).toContain('8\u202F849 m');
+	});
+
+	it('says in Spanish that the atlas could not be loaded', () => {
+		const html = inSpanish(
+			<TestRouter pathname="/atlas">
+				<AtlasPageView model={{ kind: 'error', reason: 'unreachable' }} canonicalUrl={null} />
+			</TestRouter>
+		);
+
+		expect(textsOf(html, 'h1')).toEqual(['No se pudo cargar el atlas']);
+		expect(textsOf(html, 'button')).toEqual(['Reintentar']);
 	});
 });

@@ -1,5 +1,6 @@
 import type { MountainIndexEntry } from '../api/contract';
-import { compareByName, compareByNameThenSlug } from './atlasSort';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
+import { byName, byNameThenSlug } from './atlasSort';
 
 export interface ContinentGroup {
 	code: string;
@@ -11,7 +12,10 @@ export interface ContinentGroup {
  * Continents in alphabetical order, each with its mountains alphabetically by name and then slug,
  * so the list reads the same however the index is ordered. O(n log n) for n mountains.
  */
-export function groupByContinent(mountains: readonly MountainIndexEntry[]): ContinentGroup[] {
+export function groupByContinent(
+	mountains: readonly MountainIndexEntry[],
+	locale: Locale = DEFAULT_LOCALE
+): ContinentGroup[] {
 	const groups = new Map<string, ContinentGroup>();
 	for (const mountain of mountains) {
 		const { code, name } = mountain.continent;
@@ -20,9 +24,9 @@ export function groupByContinent(mountains: readonly MountainIndexEntry[]): Cont
 		groups.set(code, group);
 	}
 
-	const sorted = [...groups.values()].sort(compareByName);
+	const sorted = [...groups.values()].sort(byName(locale));
 	for (const group of sorted) {
-		group.mountains.sort(compareByNameThenSlug);
+		group.mountains.sort(byNameThenSlug(locale));
 	}
 
 	return sorted;

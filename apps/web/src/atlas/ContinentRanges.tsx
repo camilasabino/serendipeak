@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { BROWSE_RANGES_LABEL, NO_CONTINENT_RANGES_HINT, browseRangesLabel } from './atlasCopy';
+import { useCopy } from '../i18n/catalog';
+import { ATLAS_COPY } from './atlasCopy';
 import type { RangeOption } from './atlasFilter';
 import { LIST_HEADING_ID } from './AtlasContext';
 import { RangeChoices } from './RangeChoices';
@@ -14,14 +15,16 @@ function ContinentRangesEntry({
 	continent: RangeContinent;
 	onBrowse: () => void;
 }) {
+	const copy = useCopy(ATLAS_COPY);
+
 	return (
 		<button
 			type="button"
 			className={styles.entry}
-			aria-label={browseRangesLabel(continent.name)}
+			aria-label={copy.browseRangesIn(continent.name)}
 			onClick={onBrowse}
 		>
-			<span className={styles.entryLabel}>{BROWSE_RANGES_LABEL}</span>
+			<span className={styles.entryLabel}>{copy.browseRanges}</span>
 			<svg className={styles.arrow} viewBox="0 0 24 24" aria-hidden="true">
 				<path d="M9 6l6 6-6 6" />
 			</svg>
@@ -63,9 +66,11 @@ export function ContinentRangesView({
 	ranges: readonly RangeOption[];
 	onChoose: (slug: string) => void;
 }) {
+	const copy = useCopy(ATLAS_COPY);
+
 	return ranges.length > 0 ? (
 		<RangeChoices ranges={ranges} onChoose={onChoose} labelledBy={LIST_HEADING_ID} />
 	) : (
-		<p className={styles.hint}>{NO_CONTINENT_RANGES_HINT}</p>
+		<p className={styles.hint}>{copy.noContinentRanges}</p>
 	);
 }

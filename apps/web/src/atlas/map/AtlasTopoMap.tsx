@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCopy } from '../../i18n/catalog';
 import { RESET_GLYPH, ZOOM_IN_GLYPH, ZOOM_OUT_GLYPH } from '../../stage/controls/controlGlyphs';
 import { FullscreenControl } from '../../stage/controls/FullscreenControl';
 import { MarkerVisibilityControl } from '../../stage/controls/MarkerVisibilityControl';
@@ -23,12 +24,7 @@ import type { TopoMapStatus } from '../../topo/TopoMapSession';
 import { useUnitSystem } from '../../units/UnitPreferenceContext';
 import { MarkerChooser } from '../MarkerChooser';
 import type { MarkerActivationState } from '../useMarkerActivation';
-import {
-	ATLAS_MAP_EXIT_LABEL,
-	ATLAS_MAP_FAILURE_HINT,
-	ATLAS_MAP_REGION_LABEL,
-	ATLAS_MAP_RESET_LABEL
-} from './atlasMapCopy';
+import { ATLAS_MAP_COPY } from './atlasMapCopy';
 import type { AtlasFraming, AtlasMapMemory } from './atlasMapPolicy';
 import type { CreateAtlasMapScene } from './AtlasMapScene';
 import { AtlasMapSession } from './AtlasMapSession';
@@ -78,6 +74,7 @@ export function AtlasTopoMap({
 	const containerRef = useRef<HTMLDivElement>(null);
 	const sessionRef = useRef<AtlasMapSession | undefined>(undefined);
 	const unitSystem = useUnitSystem();
+	const copy = useCopy(ATLAS_MAP_COPY);
 	const [status, setStatus] = useState<TopoMapStatus>('loading');
 	const [attempt, setAttempt] = useState(0);
 	const [helpOpen, setHelpOpen] = useState(false);
@@ -174,7 +171,7 @@ export function AtlasTopoMap({
 	};
 
 	return (
-		<div className={styles.map} role="region" aria-label={ATLAS_MAP_REGION_LABEL}>
+		<div className={styles.map} role="region" aria-label={copy.regionLabel}>
 			<div key={attempt} ref={containerRef} className={styles.canvas} />
 			{status === 'ready' && (
 				<>
@@ -205,7 +202,7 @@ export function AtlasTopoMap({
 						</div>
 						<div className={`${controlStyles.toolbar} ${styles.toolbar}`} data-stage-obstacle="">
 							<MapButton
-								label={ATLAS_MAP_RESET_LABEL}
+								label={copy.resetLabel}
 								side="start"
 								onPress={() => sessionRef.current?.reset()}
 							>
@@ -233,8 +230,8 @@ export function AtlasTopoMap({
 				<TopoFailure
 					onRetry={retry}
 					onExit={onExit}
-					hint={ATLAS_MAP_FAILURE_HINT}
-					exitLabel={ATLAS_MAP_EXIT_LABEL}
+					hint={copy.failureHint}
+					exitLabel={copy.exitLabel}
 				/>
 			)}
 		</div>

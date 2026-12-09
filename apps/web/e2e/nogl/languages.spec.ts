@@ -21,8 +21,15 @@ const VIEWPORTS = [
 const banner = (page: Page) => page.getByRole('banner');
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const topoButton = (page: Page) => page.getByRole('button', { name: 'Topo map' });
-const atlasMap = (page: Page) => page.getByRole('region', { name: 'Topographic atlas' });
-const atlasList = (page: Page) => page.getByRole('region', { name: 'Atlas mountains' });
+const ATLAS_NAMES = {
+	en: { map: 'Topographic atlas', list: 'Atlas mountains' },
+	es: { map: 'Atlas topográfico', list: 'Montañas del atlas' }
+};
+type Language = keyof typeof ATLAS_NAMES;
+const atlasMap = (page: Page, language: Language) =>
+	page.getByRole('region', { name: ATLAS_NAMES[language].map });
+const atlasList = (page: Page, language: Language) =>
+	page.getByRole('region', { name: ATLAS_NAMES[language].list });
 
 // The map's own rendering is not under test here, so it passes whether or not WebGL is available.
 async function watch(page: Page) {
@@ -69,18 +76,20 @@ for (const [label, viewport] of VIEWPORTS) {
 			const watched = await watch(page);
 			await page.goto('/es/atlas?ref=e2e');
 			await topoButton(page).click();
-			await expect(atlasMap(page)).toBeVisible();
-			await atlasList(page)
+			await expect(atlasMap(page, 'es')).toBeVisible();
+			await atlasList(page, 'es')
 				.getByRole('button', { name: /^Europe/ })
 				.click();
 			await inHeader(page, banner(page).getByRole('button', { name: 'Imperial, pies' }));
-			const mapHandle = await atlasMap(page).elementHandle();
+			const mapHandle = await atlasMap(page, 'es').elementHandle();
 
 			await inHeader(page, languageLink(page, 'English'));
 
 			await expect(page).toHaveURL(/\/atlas\?ref=e2e$/);
 			await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-			await expect(atlasList(page).getByRole('heading', { level: 2 })).toHaveText(/^Europe/);
+			await expect(atlasList(page, 'en').getByRole('heading', { level: 2 })).toHaveText(
+				'Europe mountains'
+			);
 			await expect(topoButton(page)).toHaveAttribute('aria-pressed', 'true');
 			await expect(banner(page).getByRole('button', { name: 'Imperial, feet' })).toHaveAttribute(
 				'aria-pressed',
@@ -93,6 +102,9 @@ for (const [label, viewport] of VIEWPORTS) {
 
 			await expect(page).toHaveURL(/\/es\/atlas\?ref=e2e$/);
 			await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+			await expect(atlasList(page, 'es').getByRole('heading', { level: 2 })).toHaveText(
+				'Montañas de Europe'
+			);
 			await expect(topoButton(page)).toHaveAttribute('aria-pressed', 'true');
 			expect(watched.documents).toHaveLength(1);
 			expect(watched.pageErrors).toEqual([]);

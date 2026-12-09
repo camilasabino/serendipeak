@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState, useSyncExternalStore } from 'react';
 import type { MountainIndexEntry } from '../api/contract';
+import { useLocale } from '../i18n/LocaleContext';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import {
 	facetedOptions,
@@ -52,6 +53,8 @@ export function useAtlasBrowse(
 ): AtlasBrowse {
 	const stored = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 	const system = useUnitSystem();
+	// Only the order of names follows the language; what matches, and so what the globe draws, does not.
+	const locale = useLocale();
 	const { filters: chosen, continent } = stored;
 	const filters = useMemo(
 		() => settleInScope(mountains, chosen, scopeOf({ filters: chosen, continent }), null).filters,
@@ -65,15 +68,18 @@ export function useAtlasBrowse(
 	// options never depend on what they produce. Only the options read the displayed unit.
 	const scope = useMemo(() => scopeOf({ filters, continent }), [filters, continent]);
 	const options = useMemo(
-		() => facetedOptions(mountains, filters, system, scope),
-		[mountains, filters, system, scope]
+		() => facetedOptions(mountains, filters, system, scope, locale),
+		[mountains, filters, system, scope, locale]
 	);
-	const ranges = useMemo(() => facetedRanges(mountains, filters), [mountains, filters]);
+	const ranges = useMemo(
+		() => facetedRanges(mountains, filters, locale),
+		[mountains, filters, locale]
+	);
 	// Keyed on the filters alone, so a new sort order never rebuilds what the globe draws.
 	const matches = useMemo(() => filterMountains(mountains, filters), [mountains, filters]);
 	const results = useMemo(
-		() => (isDefaultView(view) ? matches : sortMountains(matches, view.sort)),
-		[view, matches]
+		() => (isDefaultView(view) ? matches : sortMountains(matches, view.sort, locale)),
+		[view, matches, locale]
 	);
 
 	return useMemo(

@@ -1,6 +1,7 @@
 import type { MountainIndexEntry } from '../api/contract';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import type { UnitSystem } from '../units/unitSystem';
-import { compareByName } from './atlasSort';
+import { byName } from './atlasSort';
 import { bandFloorOf, bandSelection, inBands, type BandSelection } from './elevationBands';
 
 /**
@@ -87,13 +88,14 @@ function rangeTree(mountains: readonly MountainIndexEntry[]): RangeNode[] {
 function flattenRanges(
 	nodes: RangeNode[],
 	ancestors: string[],
-	parent: string | null
+	parent: string | null,
+	locale: Locale
 ): Omit<RangeOption, 'count'>[] {
 	return [...nodes]
-		.sort(compareByName)
+		.sort(byName(locale))
 		.flatMap((node) => [
 			{ slug: node.slug, name: node.name, parent, depth: ancestors.length, ancestors },
-			...flattenRanges(node.children, [...ancestors, node.name], node.slug)
+			...flattenRanges(node.children, [...ancestors, node.name], node.slug, locale)
 		]);
 }
 
@@ -108,7 +110,11 @@ function countMatching(
 	return mountains.filter((mountain) => matchesFilters(mountain, filters)).length;
 }
 
-export function countryOptions(mountains: readonly MountainIndexEntry[]): CountryOption[] {
+export function countryOptions(
+	mountains: readonly MountainIndexEntry[],
+	locale: Locale = DEFAULT_LOCALE
+): CountryOption[] {
+	const compare = byName(locale);
 	const names = new Map<string, string>();
 	for (const { countries } of mountains) {
 		for (const { code, name } of countries) {
@@ -120,7 +126,7 @@ export function countryOptions(mountains: readonly MountainIndexEntry[]): Countr
 
 	return [...names]
 		.map(([code, name]) => ({ code, name, count: countMatching(mountains, { country: code }) }))
-		.sort((a, b) => compareByName(a, b) || (a.code < b.code ? -1 : 1));
+		.sort((a, b) => compare(a, b) || (a.code < b.code ? -1 : 1));
 }
 
 export function elevationOptions(
@@ -139,8 +145,11 @@ export function elevationOptions(
 		}));
 }
 
-export function rangeOptions(mountains: readonly MountainIndexEntry[]): RangeOption[] {
-	return flattenRanges(rangeTree(mountains), [], null).map((range) => ({
+export function rangeOptions(
+	mountains: readonly MountainIndexEntry[],
+	locale: Locale = DEFAULT_LOCALE
+): RangeOption[] {
+	return flattenRanges(rangeTree(mountains), [], null, locale).map((range) => ({
 		...range,
 		count: countMatching(mountains, { range: range.slug })
 	}));
@@ -149,12 +158,13 @@ export function rangeOptions(mountains: readonly MountainIndexEntry[]): RangeOpt
 /** What each filter offers for these mountains alone; O(n log n + o·n) for n mountains, o options. */
 export function atlasOptions(
 	mountains: readonly MountainIndexEntry[],
-	system: UnitSystem
+	system: UnitSystem,
+	locale: Locale = DEFAULT_LOCALE
 ): AtlasOptions {
 	return {
-		countries: countryOptions(mountains),
+		countries: countryOptions(mountains, locale),
 		elevationBands: elevationOptions(mountains, system),
-		ranges: rangeOptions(mountains)
+		ranges: rangeOptions(mountains, locale)
 	};
 }
 
@@ -192,9 +202,10 @@ export function scopeMountains(
  */
 export function facetedRanges(
 	mountains: readonly MountainIndexEntry[],
-	filters: AtlasFilters
+	filters: AtlasFilters,
+	locale: Locale = DEFAULT_LOCALE
 ): RangeOption[] {
-	return rangeOptions(filterMountains(mountains, { ...filters, range: null }));
+	return rangeOptions(filterMountains(mountains, { ...filters, range: null }), locale);
 }
 
 /**
@@ -246,15 +257,16 @@ export function facetedOptions(
 	mountains: readonly MountainIndexEntry[],
 	filters: AtlasFilters,
 	system: UnitSystem,
-	scope: AtlasScope = WHOLE_ATLAS
+	scope: AtlasScope = WHOLE_ATLAS,
+	locale: Locale = DEFAULT_LOCALE
 ): AtlasOptions {
 	const scoped = scopeMountains(mountains, scope);
 	const without = (key: FilterKey) => filterMountains(scoped, { ...filters, [key]: null });
 
 	return {
-		countries: countryOptions(without('country')),
+		countries: countryOptions(without('country'), locale),
 		elevationBands: elevationOptions(without('elevationBands'), system),
-		ranges: rangesWithin(facetedRanges(mountains, filters), without('range'), scope)
+		ranges: rangesWithin(facetedRanges(mountains, filters, locale), without('range'), scope)
 	};
 }
 

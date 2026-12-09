@@ -1,4 +1,5 @@
-import { ATLAS_TRAIL_LABEL, backToLabel } from './atlasCopy';
+import { useCopy } from '../i18n/catalog';
+import { ATLAS_COPY } from './atlasCopy';
 import styles from './AtlasContext.module.css';
 
 /** The heading that says where the reader is; focus is moved to it when the level changes. */
@@ -30,10 +31,12 @@ export function AtlasContext({
 	steps: readonly TrailStep[];
 	initial?: boolean;
 }) {
+	const copy = useCopy(ATLAS_COPY);
+
 	return (
 		<div className={styles.context}>
 			{steps.length > 0 && (
-				<nav aria-label={ATLAS_TRAIL_LABEL}>
+				<nav aria-label={copy.trailLabel}>
 					<ol className={styles.trail}>
 						{steps.map((step, index) => (
 							<li key={step.label}>
@@ -47,7 +50,7 @@ export function AtlasContext({
 									className={styles.crumb}
 									aria-label={
 										index === steps.length - 1
-											? (step.accessibleLabel ?? backToLabel(step.label))
+											? (step.accessibleLabel ?? copy.backTo(step.label))
 											: undefined
 									}
 									onClick={step.onSelect}

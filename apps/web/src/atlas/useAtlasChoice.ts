@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { MountainIndexEntry } from '../api/contract';
-import { autoResetNotice } from './atlasCopy';
+import type { AtlasNotice } from './atlasCopy';
 import { settleInScope, type AtlasFilters } from './atlasFilter';
 import {
 	scopeOf,
@@ -14,9 +14,9 @@ import {
 export interface AtlasChoice {
 	/**
 	 * Said, with the count, in the live region, so a choice and what it undid are one announcement.
-	 * Empty when there is nothing to add.
+	 * Null when there is nothing to add.
 	 */
-	notice: string;
+	notice: AtlasNotice | null;
 	/** A choice is always kept; only the selections it leaves without mountains go back to "all". */
 	choose(change: Partial<AtlasFilters>): void;
 	/**
@@ -24,7 +24,7 @@ export interface AtlasChoice {
 	 * still has mountains there; the others go back to "all".
 	 */
 	browseContinent(next: ContinentBrowse | null): void;
-	say(notice: string): void;
+	say(notice: AtlasNotice | null): void;
 }
 
 /**
@@ -38,7 +38,7 @@ export function useAtlasChoice(
 	mountains: readonly MountainIndexEntry[],
 	view: AtlasView
 ): AtlasChoice {
-	const [notice, say] = useState('');
+	const [notice, say] = useState<AtlasNotice | null>(null);
 
 	const choose = useCallback(
 		(change: Partial<AtlasFilters>) => {
@@ -46,7 +46,7 @@ export function useAtlasChoice(
 			const next = withFilters(view, { ...view.filters, ...change });
 			const settled = settleInScope(mountains, next.filters, scopeOf(next), key!);
 			store.setFilters(settled.filters);
-			say(autoResetNotice(settled.reset, settled.removedBands));
+			say({ kind: 'auto-reset', reset: settled.reset, removedBands: settled.removedBands });
 		},
 		[store, mountains, view]
 	);
@@ -57,7 +57,7 @@ export function useAtlasChoice(
 			const scope = scopeOf({ ...view, filters, continent });
 			const settled = settleInScope(mountains, filters, scope, null);
 			store.browseContinent(continent, settled.filters);
-			say(autoResetNotice(settled.reset, settled.removedBands));
+			say({ kind: 'auto-reset', reset: settled.reset, removedBands: settled.removedBands });
 		},
 		[store, mountains, view]
 	);

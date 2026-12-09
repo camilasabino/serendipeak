@@ -1,4 +1,5 @@
-import { mountainCount } from './atlasCopy';
+import { useCopy } from '../i18n/catalog';
+import { ATLAS_COPY } from './atlasCopy';
 import type { RangeOption } from './atlasFilter';
 import styles from './RangeNavigation.module.css';
 
@@ -15,13 +16,15 @@ export function RangeChoices({
 	onChoose: (slug: string) => void;
 	labelledBy?: string;
 }) {
+	const copy = useCopy(ATLAS_COPY);
+
 	return (
 		<ul className={styles.choices} aria-labelledby={labelledBy}>
 			{ranges.map((range) => (
 				<li key={range.slug}>
 					<button type="button" className={styles.choice} onClick={() => onChoose(range.slug)}>
 						<span className={styles.choiceName}>{range.name}</span>
-						<span className={styles.count}>{mountainCount(range.count)}</span>
+						<span className={styles.count}>{copy.mountainCount(range.count)}</span>
 						<svg className={styles.arrow} viewBox="0 0 24 24" aria-hidden="true">
 							<path d="M9 6l6 6-6 6" />
 						</svg>

@@ -1,21 +1,12 @@
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { MountainIndexEntry } from '../api/contract';
+import { useCopy } from '../i18n/catalog';
+import { useLocale } from '../i18n/LocaleContext';
 import { mountainHref } from '../explore/navigate';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import { describeEntry } from '../mountain-index/describeEntry';
-import {
-	ALL_CONTINENTS_LABEL,
-	ATLAS_SECTION_LABEL,
-	BROWSE_BY_CONTINENT_LABEL,
-	NO_MATCHES_HINT,
-	NO_MATCHES_TITLE,
-	browseByContinentAccessibleLabel,
-	continentMountainsLabel,
-	continentRangesHeading,
-	flatHeading,
-	mountainCount
-} from './atlasCopy';
+import { ATLAS_COPY, flatHeading } from './atlasCopy';
 import { DEFAULT_ATLAS_SORT } from './atlasSort';
 import { AtlasContext, LIST_HEADING_ID, type TrailStep } from './AtlasContext';
 import styles from './AtlasList.module.css';
@@ -71,6 +62,8 @@ export function AtlasList({
 }) {
 	const open = useOpenContinents();
 	const { highlight } = useMarkerHighlight();
+	const copy = useCopy(ATLAS_COPY);
+	const locale = useLocale();
 
 	// Leaving the list, by navigation or by the atlas going away, ends any emphasis it asked for.
 	useEffect(() => () => highlight(undefined), [highlight]);
@@ -78,8 +71,8 @@ export function AtlasList({
 	const mountainList = (items: readonly MountainIndexEntry[], labelledBy: string) =>
 		items.length === 0 ? (
 			<div className={styles.empty}>
-				<p className={styles.emptyTitle}>{NO_MATCHES_TITLE}</p>
-				<p className={styles.emptyHint}>{NO_MATCHES_HINT}</p>
+				<p className={styles.emptyTitle}>{copy.noMatchesTitle}</p>
+				<p className={styles.emptyHint}>{copy.noMatchesHint}</p>
 			</div>
 		) : (
 			<ul className={styles.results} aria-labelledby={labelledBy}>
@@ -106,16 +99,16 @@ export function AtlasList({
 	if (ranges && place) {
 		const { trail, range, subranges } = place;
 		const { origin } = ranges;
-		const held = continentNames(results ?? []);
+		const held = continentNames(results ?? [], locale);
 		heading = range.name;
-		meta = [mountainCount(range.count), ...(held.length > 1 ? held : [])].join(' · ');
+		meta = [copy.mountainCount(range.count), ...(held.length > 1 ? held : [])].join(' · ');
 		// The way up begins at the level of the continent the reader came from, if they came from
 		// one, and else at the atlas; then each range above this one, to which it can climb directly.
 		const first: TrailStep = origin
 			? {
 					label: origin.ranges
-						? continentRangesHeading(origin.name)
-						: continentMountainsLabel(origin.name),
+						? copy.continentRanges(origin.name)
+						: copy.continentMountains(origin.name),
 					onSelect: () => ranges.browseContinent({ code: origin.code, ranges: origin.ranges })
 				}
 			: { label: ranges.atlasLabel, onSelect: () => ranges.choose(null) };
@@ -135,17 +128,17 @@ export function AtlasList({
 			</RangeView>
 		);
 	} else if (ranges && continent?.showRanges) {
-		heading = continentRangesHeading(continent.name);
+		heading = copy.continentRanges(continent.name);
 		steps = [
 			{
-				label: continentMountainsLabel(continent.name),
+				label: copy.continentMountains(continent.name),
 				onSelect: () => ranges.browseContinent({ code: continent.code, ranges: false })
 			}
 		];
 		body = <ContinentRangesView ranges={continent.ranges} onChoose={ranges.choose} />;
 	} else if (ranges && continent) {
-		heading = continentMountainsLabel(continent.name);
-		meta = mountainCount(continent.mountains.length);
+		heading = copy.continentMountains(continent.name);
+		meta = copy.mountainCount(continent.mountains.length);
 		steps = [{ label: ranges.atlasLabel, onSelect: () => ranges.browseContinent(null) }];
 		body = (
 			<ContinentMountainsView
@@ -159,12 +152,12 @@ export function AtlasList({
 	} else if (results !== undefined) {
 		const onReturn = flat?.onReturn;
 		const clearsFilters = flat?.clearsFilters ?? true;
-		heading = flat?.heading ?? flatHeading(false, DEFAULT_ATLAS_SORT);
+		heading = flat?.heading ?? flatHeading(false, DEFAULT_ATLAS_SORT, locale);
 		if (onReturn) {
 			steps = [
 				{
-					label: BROWSE_BY_CONTINENT_LABEL,
-					accessibleLabel: browseByContinentAccessibleLabel(clearsFilters),
+					label: copy.browseByContinent,
+					accessibleLabel: copy.browseByContinentClearing(clearsFilters),
 					onSelect: onReturn
 				}
 			];
@@ -172,7 +165,7 @@ export function AtlasList({
 		body = mountainList(results, LIST_HEADING_ID);
 	} else {
 		initial = true;
-		heading = ALL_CONTINENTS_LABEL;
+		heading = copy.allContinents;
 		body = ranges ? (
 			<ul className={styles.index} aria-labelledby={LIST_HEADING_ID}>
 				{groups.map(({ code, name, mountains }) => (
@@ -184,7 +177,7 @@ export function AtlasList({
 							onClick={() => ranges.browseContinent({ code, ranges: false })}
 						>
 							<span className={styles.continentName}>{name}</span>
-							<span className={styles.count}>{mountainCount(mountains.length)}</span>
+							<span className={styles.count}>{copy.mountainCount(mountains.length)}</span>
 							<svg className={styles.arrow} viewBox="0 0 24 24" aria-hidden="true">
 								<path d="M9 6l6 6-6 6" />
 							</svg>
@@ -202,7 +195,7 @@ export function AtlasList({
 	return (
 		<section
 			className={initial ? styles.list : `${styles.list} ${styles.listInContext}`}
-			aria-label={ATLAS_SECTION_LABEL}
+			aria-label={copy.sectionLabel}
 		>
 			<AtlasContext heading={heading} meta={meta} steps={steps} initial={initial} />
 			{toolbar}
@@ -222,6 +215,7 @@ function Continent({
 }) {
 	const { code, name, mountains } = group;
 	const [expanded, setExpanded] = useState(() => open.has(code));
+	const copy = useCopy(ATLAS_COPY);
 	const headingId = `atlas-continent-${code}`;
 
 	return (
@@ -245,7 +239,7 @@ function Continent({
 				<span id={headingId} className={styles.continentName}>
 					{name}
 				</span>
-				<span className={styles.count}>{mountainCount(mountains.length)}</span>
+				<span className={styles.count}>{copy.mountainCount(mountains.length)}</span>
 				<svg className={styles.chevron} viewBox="0 0 24 24" aria-hidden="true">
 					<path d="M6 9l6 6 6-6" />
 				</svg>
@@ -272,6 +266,7 @@ function MountainRow({
 	subrange?: string;
 }) {
 	const unitSystem = useUnitSystem();
+	const locale = useLocale();
 
 	return (
 		<Link
@@ -284,7 +279,7 @@ function MountainRow({
 			<span className={styles.name}>{mountain.name}</span>
 			<span className={styles.detail}>
 				{subrange && `${subrange} · `}
-				{describeEntry(mountain, unitSystem)}
+				{describeEntry(mountain, unitSystem, locale)}
 			</span>
 		</Link>
 	);

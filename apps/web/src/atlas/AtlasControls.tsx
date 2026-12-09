@@ -1,27 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { MountainIndexEntry } from '../api/contract';
+import { useCopy } from '../i18n/catalog';
+import { useLocale } from '../i18n/LocaleContext';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
-import {
-	ACTIVE_FILTERS_LABEL,
-	ANY_COUNTRY_LABEL,
-	ANY_RANGE_LABEL,
-	COUNTRY_FILTER_LABEL,
-	FILTER_LABEL,
-	NO_COUNTRIES_ALTERNATIVE,
-	NO_ELEVATION_ALTERNATIVE,
-	NO_RANGES_ALTERNATIVE,
-	RANGE_FILTER_LABEL,
-	RESET_ACCESSIBLE_LABEL,
-	RESET_LABEL,
-	ELEVATION_CLEARED_BY_UNITS_NOTICE,
-	SEARCH_COUNTRIES_LABEL,
-	SEARCH_RANGES_LABEL,
-	filterToggleLabel,
-	noCountriesMessage,
-	noRangesMessage,
-	removeFilterLabel,
-	resultCount
-} from './atlasCopy';
+import { ATLAS_COPY, noticeText } from './atlasCopy';
 import { activeFilterSummaries, filterAlternatives } from './activeFilters';
 import { activeFilterCount, type AtlasFilters } from './atlasFilter';
 import styles from './AtlasControls.module.css';
@@ -51,6 +33,8 @@ interface AtlasControlsProps {
  */
 export function AtlasControls({ browse, store, mountains, choice }: AtlasControlsProps) {
 	const { notice, choose, say } = choice;
+	const copy = useCopy(ATLAS_COPY);
+	const locale = useLocale();
 	const total = mountains.length;
 	const { options, view, isDefault, matches } = browse;
 	const { country, elevationBands, range } = view.filters;
@@ -60,7 +44,10 @@ export function AtlasControls({ browse, store, mountains, choice }: AtlasControl
 	const active = activeFilterCount(view.filters);
 	const [open, setOpen] = useState(false);
 	const panelId = useId();
-	const summaries = useMemo(() => activeFilterSummaries(view.filters, options), [view, options]);
+	const summaries = useMemo(
+		() => activeFilterSummaries(view.filters, options, locale),
+		[view, options, locale]
+	);
 	const alternatives = useMemo(
 		() => filterAlternatives(mountains, view.filters, scopeOf(view), options),
 		[mountains, view, options]
@@ -94,9 +81,12 @@ export function AtlasControls({ browse, store, mountains, choice }: AtlasControl
 	);
 
 	useEffect(
-		() => store.subscribeToUnitClears(() => say(ELEVATION_CLEARED_BY_UNITS_NOTICE)),
+		() => store.subscribeToUnitClears(() => say({ kind: 'elevation-cleared-by-units' })),
 		[store, say]
 	);
+
+	const shown = copy.resultCount(matches.length, total);
+	const said = noticeText(notice, locale);
 
 	return (
 		<div className={styles.controls}>
@@ -107,11 +97,11 @@ export function AtlasControls({ browse, store, mountains, choice }: AtlasControl
 					className={styles.toggle}
 					aria-expanded={open}
 					aria-controls={panelId}
-					aria-label={filterToggleLabel(active)}
+					aria-label={copy.filterToggle(active)}
 					data-active={active > 0 || undefined}
 					onClick={() => setOpen(!open)}
 				>
-					<span>{FILTER_LABEL}</span>
+					<span>{copy.filter}</span>
 					{active > 0 && (
 						<span className={styles.badge} aria-hidden="true">
 							{active}
@@ -125,13 +115,13 @@ export function AtlasControls({ browse, store, mountains, choice }: AtlasControl
 			</div>
 
 			{summaries.length > 0 && (
-				<ul className={styles.chips} aria-label={ACTIVE_FILTERS_LABEL}>
+				<ul className={styles.chips} aria-label={copy.activeFilters}>
 					{summaries.map(({ key, filter, value }) => (
 						<li key={key}>
 							<button
 								type="button"
 								className={styles.chip}
-								aria-label={removeFilterLabel(filter, value)}
+								aria-label={copy.removeFilter(filter, value)}
 								onClick={() => {
 									choose({ [key]: null } as Partial<AtlasFilters>);
 									// The chip leaves with the filter it removes; focus stays on the controls.
@@ -150,18 +140,14 @@ export function AtlasControls({ browse, store, mountains, choice }: AtlasControl
 
 			<div id={panelId} className={styles.panel} hidden={!open}>
 				<ChoiceFilter
-					label={COUNTRY_FILTER_LABEL}
-					searchLabel={SEARCH_COUNTRIES_LABEL}
-					anyLabel={ANY_COUNTRY_LABEL}
+					label={copy.countryFilter}
+					searchLabel={copy.searchCountries}
+					anyLabel={copy.anyCountry}
 					options={countries}
 					value={country}
 					onChange={(value) => choose({ country: value })}
-					noMatchesMessage={noCountriesMessage}
-					unavailable={unavailable(
-						alternatives.country,
-						country !== null,
-						NO_COUNTRIES_ALTERNATIVE
-					)}
+					noMatchesMessage={copy.noCountriesMatch}
+					unavailable={unavailable(alternatives.country, country !== null, copy.noOtherCountries)}
 				/>
 				<ElevationFilter
 					options={options.elevationBands}
@@ -171,18 +157,18 @@ export function AtlasControls({ browse, store, mountains, choice }: AtlasControl
 					unavailable={unavailable(
 						alternatives.elevationBands,
 						elevationBands !== null,
-						NO_ELEVATION_ALTERNATIVE
+						copy.noOtherElevationBands
 					)}
 				/>
 				<ChoiceFilter
-					label={RANGE_FILTER_LABEL}
-					searchLabel={SEARCH_RANGES_LABEL}
-					anyLabel={ANY_RANGE_LABEL}
+					label={copy.rangeFilter}
+					searchLabel={copy.searchRanges}
+					anyLabel={copy.anyRange}
 					options={ranges}
 					value={range}
 					onChange={(value) => choose({ range: value })}
-					noMatchesMessage={noRangesMessage}
-					unavailable={unavailable(alternatives.range, range !== null, NO_RANGES_ALTERNATIVE)}
+					noMatchesMessage={copy.noRangesMatch}
+					unavailable={unavailable(alternatives.range, range !== null, copy.noRangesHere)}
 				/>
 			</div>
 
@@ -192,23 +178,21 @@ export function AtlasControls({ browse, store, mountains, choice }: AtlasControl
 					aria-live="polite"
 					aria-atomic="true"
 				>
-					{notice
-						? `${resultCount(matches.length, total)}. ${notice}`
-						: resultCount(matches.length, total)}
+					{said ? `${shown}. ${said}` : shown}
 				</p>
 				{!isDefault && (
 					<button
 						type="button"
 						className={styles.reset}
-						aria-label={RESET_ACCESSIBLE_LABEL}
+						aria-label={copy.resetLabel}
 						onClick={() => {
 							store.reset();
-							say('');
+							say(null);
 							// The button leaves with the view it resets; focus stays on the controls.
 							toggle.current?.focus();
 						}}
 					>
-						{RESET_LABEL}
+						{copy.reset}
 					</button>
 				)}
 			</div>

@@ -30,14 +30,20 @@ const MOUNTAIN_DETAILS_COPY: Catalog<DetailsCopy> = {
 	}
 };
 
-const ATLAS_DETAILS_COPY: DetailsCopy = {
-	label: 'Atlas panel',
-	hide: 'Hide Atlas panel',
-	show: 'Show Atlas panel'
+const ATLAS_DETAILS_COPY: Catalog<DetailsCopy> = {
+	en: {
+		label: 'Atlas panel',
+		hide: 'Hide Atlas panel',
+		show: 'Show Atlas panel'
+	},
+	es: {
+		label: 'Panel del atlas',
+		hide: 'Ocultar el panel del atlas',
+		show: 'Mostrar el panel del atlas'
+	}
 };
 
 export const DETAILS_COPY: Record<DetailsContext, Catalog<DetailsCopy>> = {
 	mountain: MOUNTAIN_DETAILS_COPY,
-	// The atlas is still written in English only.
-	atlas: { en: ATLAS_DETAILS_COPY, es: ATLAS_DETAILS_COPY }
+	atlas: ATLAS_DETAILS_COPY
 };

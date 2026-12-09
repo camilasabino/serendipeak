@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MountainIndexEntry } from '../api/contract';
+import { useCopy } from '../i18n/catalog';
+import { useLocale } from '../i18n/LocaleContext';
 import { useHydrated } from '../useHydrated';
 import { DETAILS_PANEL_ID } from '../mountain-page/detailsCopy';
 import { useMountainIndex } from '../mountain-index/MountainIndexContext';
-import {
-	ALL_CONTINENTS_LABEL,
-	ATLAS_HEADING,
-	atlasLede,
-	continentsRestoredNotice,
-	flatHeading
-} from './atlasCopy';
+import { ATLAS_COPY, flatHeading } from './atlasCopy';
 import { activeFilterCount } from './atlasFilter';
 import { LIST_HEADING_ID } from './AtlasContext';
 import { AtlasControls } from './AtlasControls';
@@ -40,7 +36,9 @@ const NO_RANGES: RangeNavigation['byContinent'] = new Map();
  */
 export function AtlasPanel({ mountains }: { mountains: MountainIndexEntry[] }) {
 	const indexStore = useMountainIndex();
-	const groups = useMemo(() => groupByContinent(mountains), [mountains]);
+	const copy = useCopy(ATLAS_COPY);
+	const locale = useLocale();
+	const groups = useMemo(() => groupByContinent(mountains, locale), [mountains, locale]);
 	const viewStore = useAtlasViewStore();
 	const browse = useAtlasBrowse(viewStore, mountains);
 	const choice = useAtlasChoice(viewStore, mountains, browse.view);
@@ -85,11 +83,11 @@ export function AtlasPanel({ mountains }: { mountains: MountainIndexEntry[] }) {
 	const atlasLabel = useMemo(() => {
 		const rest = { ...filters, range: null };
 		if (isDefaultView({ filters: rest, sort, continent: null })) {
-			return ALL_CONTINENTS_LABEL;
+			return copy.allContinents;
 		}
 
-		return flatHeading(activeFilterCount(rest) > 0, sort);
-	}, [filters, sort]);
+		return flatHeading(activeFilterCount(rest) > 0, sort, locale);
+	}, [filters, sort, copy, locale]);
 	const continent = useMemo<RangeNavigation['continent']>(() => {
 		const group = groups.find(({ code }) => code === browsed?.code);
 		if (range !== null || browsed === null || group === undefined) {
@@ -144,7 +142,7 @@ export function AtlasPanel({ mountains }: { mountains: MountainIndexEntry[] }) {
 	const filtered = activeFilterCount(filters) > 0;
 	const returnToContinents = useCallback(() => {
 		viewStore.reset();
-		say(continentsRestoredNotice(filtered));
+		say({ kind: 'continents-restored', clearedFilters: filtered });
 		arrive(null);
 	}, [viewStore, say, filtered, arrive]);
 	const flat = useMemo<FlatList | undefined>(
@@ -152,11 +150,11 @@ export function AtlasPanel({ mountains }: { mountains: MountainIndexEntry[] }) {
 			browse.isDefault
 				? undefined
 				: {
-						heading: flatHeading(filtered, sort),
+						heading: flatHeading(filtered, sort, locale),
 						clearsFilters: filtered,
 						onReturn: interactive ? returnToContinents : undefined
 					},
-		[browse.isDefault, filtered, sort, interactive, returnToContinents]
+		[browse.isDefault, filtered, sort, interactive, returnToContinents, locale]
 	);
 
 	// The introduction is for a reader who has just arrived; once they navigate or narrow the list
@@ -170,9 +168,9 @@ export function AtlasPanel({ mountains }: { mountains: MountainIndexEntry[] }) {
 				tabIndex={-1}
 				className={initial ? styles.title : `${styles.title} ${styles.titleCompact}`}
 			>
-				{ATLAS_HEADING}
+				{copy.heading}
 			</h1>
-			{initial && <p className={styles.lede}>{atlasLede(mountains.length)}</p>}
+			{initial && <p className={styles.lede}>{copy.lede(mountains.length)}</p>}
 			{groups.length > 0 && (
 				<AtlasList
 					groups={groups}

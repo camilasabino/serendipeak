@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ABOUT_COPY } from '../about/aboutCopy';
+import { ATLAS_COPY } from '../atlas/atlasCopy';
+import { ATLAS_MAP_COPY } from '../atlas/map/atlasMapCopy';
 import { DISCOVERIES_COPY } from '../discoveries/discoveriesCopy';
 import { EXPLORE_COPY } from '../explore/exploreCopy';
 import { PHOTO_COPY } from '../media/photoCopy';
@@ -17,6 +19,9 @@ import type { Catalog } from './catalog';
 
 const CATALOGS: Record<string, Catalog<object>> = {
 	about: ABOUT_COPY,
+	atlas: ATLAS_COPY,
+	atlasDetails: DETAILS_COPY.atlas,
+	atlasMap: ATLAS_MAP_COPY,
 	details: DETAILS_COPY.mountain,
 	discoveries: DISCOVERIES_COPY,
 	explore: EXPLORE_COPY,

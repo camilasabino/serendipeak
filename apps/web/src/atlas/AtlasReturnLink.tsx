@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Router from 'next/router';
-import { BACK_TO_ATLAS_LABEL } from './atlasCopy';
+import { useCopy } from '../i18n/catalog';
+import { ATLAS_COPY } from './atlasCopy';
 import { ATLAS_PATH } from './atlasQuery';
 import { isPlainClick } from './AtlasReturn';
 import { useAtlasReturn, useOpenedFromAtlas } from './AtlasReturnContext';
@@ -16,6 +17,7 @@ import { useAtlasReturn, useOpenedFromAtlas } from './AtlasReturnContext';
 export function AtlasReturnLink() {
 	const atlasReturn = useAtlasReturn();
 	const openedFromAtlas = useOpenedFromAtlas();
+	const copy = useCopy(ATLAS_COPY);
 
 	if (!openedFromAtlas) {
 		return null;
@@ -32,7 +34,7 @@ export function AtlasReturnLink() {
 			}}
 		>
 			<span aria-hidden="true">←</span>
-			{BACK_TO_ATLAS_LABEL}
+			{copy.backToAtlas}
 		</Link>
 	);
 }

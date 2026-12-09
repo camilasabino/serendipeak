@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { indexEntry } from '../api/test-support/indexEntries';
-import { compareByNameThenSlug, sortMountains } from './atlasSort';
+import { byNameThenSlug, sortMountains } from './atlasSort';
 
 const EUROPE = { code: 'EU', name: 'Europe' };
 const ASIA = { code: 'AS', name: 'Asia' };
@@ -69,8 +69,22 @@ describe('sortMountains', () => {
 	});
 
 	it('compares names ignoring accents and case', () => {
-		expect(
-			compareByNameThenSlug({ name: 'Écrins', slug: 'b' }, { name: 'ecrins', slug: 'a' })
-		).toBe(1);
+		expect(byNameThenSlug('en')({ name: 'Écrins', slug: 'b' }, { name: 'ecrins', slug: 'a' })).toBe(
+			1
+		);
+	});
+});
+
+describe('names in each language', () => {
+	const named = ['O', 'Ña', 'Nz'].map((name) => indexEntry(name, name));
+	const names = (list: readonly { name: string }[]) => list.map(({ name }) => name);
+
+	it('files ñ after n in Spanish, and as an accented n in English', () => {
+		expect(names(sortMountains(named, 'name', 'es'))).toEqual(['Nz', 'Ña', 'O']);
+		expect(names(sortMountains(named, 'name', 'en'))).toEqual(['Ña', 'Nz', 'O']);
+	});
+
+	it('breaks ties of height by name in the same order', () => {
+		expect(names(sortMountains(named, 'elevation-desc', 'es'))).toEqual(['Nz', 'Ña', 'O']);
 	});
 });

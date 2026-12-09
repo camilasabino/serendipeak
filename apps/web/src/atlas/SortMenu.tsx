@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useCopy } from '../i18n/catalog';
 import { moveActiveOption } from '../search/activeOption';
-import { SORT_LABEL, SORT_OPTION_LABELS } from './atlasCopy';
+import { ATLAS_COPY } from './atlasCopy';
 import { ATLAS_SORTS, type AtlasSort } from './atlasSort';
 import controls from './AtlasControls.module.css';
 import choices from './ChoiceFilter.module.css';
@@ -22,6 +23,7 @@ export function SortMenu({ value, onChange }: SortMenuProps) {
 	const valueId = useId();
 	const popupId = useId();
 	const trigger = useRef<HTMLButtonElement>(null);
+	const copy = useCopy(ATLAS_COPY);
 
 	const dismiss = (restoreFocus: boolean) => {
 		setOpen(false);
@@ -33,7 +35,7 @@ export function SortMenu({ value, onChange }: SortMenuProps) {
 	return (
 		<div className={controls.sort}>
 			<span className={controls.fieldLabel} id={labelId}>
-				{SORT_LABEL}
+				{copy.sort}
 			</span>
 			<button
 				ref={trigger}
@@ -52,7 +54,7 @@ export function SortMenu({ value, onChange }: SortMenuProps) {
 				}}
 			>
 				<span id={valueId} className={controls.triggerValue}>
-					<span className={controls.triggerText}>{SORT_OPTION_LABELS[value]}</span>
+					<span className={controls.triggerText}>{copy.sortOptions[value]}</span>
 				</span>
 				<svg className={controls.chevron} viewBox="0 0 24 24" aria-hidden="true">
 					<path d="M6 9l6 6 6-6" />
@@ -78,6 +80,7 @@ function SortList({ value, onPick }: { value: AtlasSort; onPick: (sort: AtlasSor
 	const id = useId();
 	const list = useRef<HTMLUListElement>(null);
 	const [active, setActive] = useState(Math.max(0, ATLAS_SORTS.indexOf(value)));
+	const copy = useCopy(ATLAS_COPY);
 
 	useEffect(() => {
 		list.current?.focus({ preventScroll: true });
@@ -102,7 +105,7 @@ function SortList({ value, onPick }: { value: AtlasSort; onPick: (sort: AtlasSor
 			ref={list}
 			className={choices.list}
 			role="listbox"
-			aria-label={SORT_LABEL}
+			aria-label={copy.sort}
 			aria-activedescendant={`${id}-${active}`}
 			tabIndex={0}
 			onKeyDown={onKeyDown}
@@ -124,7 +127,7 @@ function SortList({ value, onPick }: { value: AtlasSort; onPick: (sort: AtlasSor
 						<path d="m4.5 10.5 3.5 3.5 7.5-8" />
 					</svg>
 					<span className={choices.optionText}>
-						<span className={choices.optionName}>{SORT_OPTION_LABELS[sort]}</span>
+						<span className={choices.optionName}>{copy.sortOptions[sort]}</span>
 					</span>
 				</li>
 			))}

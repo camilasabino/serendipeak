@@ -30,6 +30,13 @@ export function numberFormat(locale: Locale, options: Intl.NumberFormatOptions):
 	return FORMATTERS[locale](options);
 }
 
+// Base sensitivity ignores case and files "Écrins" beside "Ecrins", the order a reader scanning
+// for a name expects. Spanish still counts "ñ" as a letter of its own, after "n".
+export const NAME_COLLATOR: Catalog<Intl.Collator> = {
+	en: new Intl.Collator('en', { sensitivity: 'base' }),
+	es: new Intl.Collator('es', { sensitivity: 'base' })
+};
+
 export const INTEGER_FORMAT: Catalog<NumberFormatter> = {
 	en: numberFormat('en', { maximumFractionDigits: 0 }),
 	es: numberFormat('es', { maximumFractionDigits: 0 })

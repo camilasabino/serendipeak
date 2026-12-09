@@ -84,6 +84,7 @@ test.describe('Spanish while hidden', () => {
 	for (const [url, texts] of [
 		['/es', ['Descubrir y explorar montañas', 'Mañana, otra montaña.']],
 		[`/es/mountains/${ACONCAGUA.slug}`, ['Explorar otra montaña', 'Coordenadas']],
+		['/es/atlas', ['Atlas de montañas', 'Todos los continentes']],
 		['/es/about', ['Donde se encuentran dos pasiones.', 'Explorar el atlas']],
 		['/es/discoveries', ['Descubrimientos anteriores', 'Montaña del día']]
 	] as const) {

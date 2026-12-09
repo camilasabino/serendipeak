@@ -1,10 +1,6 @@
 import type { MountainIndexEntry } from '../api/contract';
-import {
-	COUNTRY_FILTER_LABEL,
-	ELEVATION_FILTER_LABEL,
-	RANGE_FILTER_LABEL,
-	elevationSummary
-} from './atlasCopy';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
+import { ATLAS_COPY, elevationSummary } from './atlasCopy';
 import {
 	filterMountains,
 	scopeMountains,
@@ -29,24 +25,26 @@ export interface ActiveFilter {
  */
 export function activeFilterSummaries(
 	filters: AtlasFilters,
-	options: AtlasOptions
+	options: AtlasOptions,
+	locale: Locale = DEFAULT_LOCALE
 ): ActiveFilter[] {
+	const copy = ATLAS_COPY[locale];
 	const summaries: ActiveFilter[] = [];
 
 	const country = options.countries.find(({ code }) => code === filters.country);
 	if (country) {
-		summaries.push({ key: 'country', filter: COUNTRY_FILTER_LABEL, value: country.name });
+		summaries.push({ key: 'country', filter: copy.countryFilter, value: country.name });
 	}
 	if (filters.elevationBands !== null) {
 		summaries.push({
 			key: 'elevationBands',
-			filter: ELEVATION_FILTER_LABEL,
-			value: elevationSummary(filters.elevationBands)
+			filter: copy.elevationFilter,
+			value: elevationSummary(filters.elevationBands, locale)
 		});
 	}
 	const range = options.ranges.find(({ slug }) => slug === filters.range);
 	if (range) {
-		summaries.push({ key: 'range', filter: RANGE_FILTER_LABEL, value: range.name });
+		summaries.push({ key: 'range', filter: copy.rangeFilter, value: range.name });
 	}
 
 	return summaries;

@@ -1,6 +1,7 @@
 import type { MountainIndexEntry } from '../api/contract';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import type { RangeOption } from './atlasFilter';
-import { compareByName } from './atlasSort';
+import { byName } from './atlasSort';
 import type { ContinentBrowse } from './AtlasViewStore';
 
 export interface RangeCrumb {
@@ -91,12 +92,15 @@ export function subrangeOf(mountain: MountainIndexEntry, selected: string): stri
 }
 
 /** The names of the continents the mountains lie on, alphabetically. */
-export function continentNames(mountains: readonly MountainIndexEntry[]): string[] {
+export function continentNames(
+	mountains: readonly MountainIndexEntry[],
+	locale: Locale = DEFAULT_LOCALE
+): string[] {
 	const names = new Set(mountains.map(({ continent }) => continent.name));
 
 	return [...names]
 		.map((name) => ({ name }))
-		.sort(compareByName)
+		.sort(byName(locale))
 		.map(({ name }) => name);
 }
 

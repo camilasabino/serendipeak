@@ -11,9 +11,11 @@ import {
 } from 'react';
 import { mountainHref } from '../explore/navigate';
 import { formatElevation } from '../formatElevation';
+import { useCopy } from '../i18n/catalog';
+import { useLocale } from '../i18n/LocaleContext';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import { scaleSpecForStage } from '../stage/globe/scaleBar';
-import { CLOSE_MARKER_CHOOSER_LABEL, MARKER_CHOOSER_TITLE } from './atlasCopy';
+import { ATLAS_COPY } from './atlasCopy';
 import { isIntentionalClick } from './chooserClick';
 import { inChooserOrder } from './chooserOrder';
 import { placeChooser, type ChooserPlacement } from './chooserPlacement';
@@ -34,12 +36,17 @@ interface MarkerChooserProps {
  */
 export function MarkerChooser({ choice, onClose }: MarkerChooserProps) {
 	const unitSystem = useUnitSystem();
+	const copy = useCopy(ATLAS_COPY);
+	const locale = useLocale();
 	const rootRef = useRef<HTMLDivElement>(null);
 	const optionsRef = useRef<HTMLUListElement>(null);
 	const titleId = useId();
 	const pressBeganInside = useRef(false);
 	const [position, setPosition] = useState<ChooserPlacement | undefined>(undefined);
-	const mountains = useMemo(() => inChooserOrder(choice.mountains), [choice.mountains]);
+	const mountains = useMemo(
+		() => inChooserOrder(choice.mountains, locale),
+		[choice.mountains, locale]
+	);
 
 	// Dismissed from inside, focus goes back to the stage it was opened on rather than the page:
 	// to the fullscreen element while that is showing, since the page's stage lies outside it.
@@ -144,12 +151,12 @@ export function MarkerChooser({ choice, onClose }: MarkerChooserProps) {
 		>
 			<div className={styles.header}>
 				<p id={titleId} className={styles.title}>
-					{MARKER_CHOOSER_TITLE}
+					{copy.markerChooserTitle}
 				</p>
 				<button
 					type="button"
 					className={styles.close}
-					aria-label={CLOSE_MARKER_CHOOSER_LABEL}
+					aria-label={copy.closeMarkerChooser}
 					onClick={() => close(true)}
 				>
 					<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -176,7 +183,7 @@ export function MarkerChooser({ choice, onClose }: MarkerChooserProps) {
 							{/* A flex container drops the space from the layout but not from the link's
 							    accessible name, which would otherwise run the two together. */}{' '}
 							<span className={styles.elevation}>
-								{formatElevation(mountain.elevationMeters, unitSystem)}
+								{formatElevation(mountain.elevationMeters, unitSystem, locale)}
 							</span>
 						</Link>
 					</li>

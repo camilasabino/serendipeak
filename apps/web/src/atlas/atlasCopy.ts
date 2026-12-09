@@ -1,215 +1,385 @@
+import type { Catalog } from '../i18n/catalog';
+import { INTEGER_FORMAT } from '../i18n/format';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import { documentTitle, type ErrorContent } from '../mountain-page/pageCopy';
 import { elevationUnit, type UnitSystem } from '../units/unitSystem';
+import type { FilterKey } from './atlasFilter';
 import { DEFAULT_ATLAS_SORT, type AtlasSort } from './atlasSort';
 import { ELEVATION_BAND_SIZE, type BandSelection } from './elevationBands';
 
-export const ATLAS_TITLE = documentTitle('Mountain Atlas — 3D Globe & Topo Map');
-export const ATLAS_DESCRIPTION =
-	'Every mountain on SerendiPeak on a 3D globe or a topographic map: see where each one rises, how high it is, and open its page.';
-
-export const ATLAS_HEADING = 'Atlas';
-export const ATLAS_EMPTY = 'There are no mountains on the atlas yet.';
-
-export function atlasLede(count: number): string {
-	if (count === 0) {
-		return ATLAS_EMPTY;
-	}
-
-	return count === 1
-		? 'The one mountain on SerendiPeak. Click or tap its point, or choose it below, to open its page.'
-		: `Explore ${count.toLocaleString('en')} mountains on the globe or the topo map: browse by continent, or filter and sort them.`;
+export interface AtlasCopy {
+	title: string;
+	description: string;
+	heading: string;
+	lede: (count: number) => string;
+	/** Names the region that holds the navigation, filters and list; its headings say where the reader is. */
+	sectionLabel: string;
+	filteredHeading: string;
+	allMountainsHeading: string;
+	mountainCount: (count: number) => string;
+	/** The noun alone, spoken after a figure that is set apart on screen. */
+	mountainNoun: (count: number) => string;
+	browseRanges: string;
+	browseRangesIn: (continent: string) => string;
+	continentMountains: (continent: string) => string;
+	continentRanges: (continent: string) => string;
+	allContinents: string;
+	/** The way out of the flat list, which has no level above it but the continents themselves. */
+	browseByContinent: string;
+	browseByContinentClearing: (clearsFilters: boolean) => string;
+	continentsRestored: (clearedFilters: boolean) => string;
+	/** Spoken for the step of the trail that goes up one level, named by where it leads. */
+	backTo: (destination: string) => string;
+	noContinentRanges: string;
+	subranges: string;
+	rangeMountains: string;
+	/** Names the way up from the continent, range or list the reader is in. */
+	trailLabel: string;
+	backToAtlas: string;
+	markerChooserTitle: string;
+	closeMarkerChooser: string;
+	loadFailed: ErrorContent;
+	filter: string;
+	filterToggle: (active: number) => string;
+	activeFilters: string;
+	removeFilter: (filter: string, value: string) => string;
+	/** Said beside a filter none of whose choices would show fewer mountains than the list does now. */
+	noOtherCountries: string;
+	noRangesHere: string;
+	noOtherElevationBands: string;
+	sort: string;
+	sortOptions: Readonly<Record<AtlasSort, string>>;
+	reset: string;
+	resetLabel: string;
+	countryFilter: string;
+	anyCountry: string;
+	elevationFilter: string;
+	anyElevation: string;
+	rangeFilter: string;
+	anyRange: string;
+	elevationBandsGroup: string;
+	elevationBandCount: (count: number) => string;
+	selectedBandCount: (count: number) => string;
+	clearElevation: string;
+	clearElevationLabel: string;
+	elevationClearedByUnits: string;
+	searchCountries: string;
+	searchRanges: string;
+	/** Spoken between a range found by searching and the ranges above it. */
+	withinTrail: string;
+	noCountriesMatch: (query: string) => string;
+	noRangesMatch: (query: string) => string;
+	/** Said, unseen, as a search narrows the list. */
+	choicesFound: (count: number) => string;
+	filtersReset: (count: number, filters: string) => string;
+	elevationBandsRemoved: (count: number, bands: string) => string;
+	resultCount: (shown: number, total: number) => string;
+	noMatchesTitle: string;
+	noMatchesHint: string;
 }
 
-/** Names the region that holds the navigation, filters and list; its headings say where the reader is. */
-export const ATLAS_SECTION_LABEL = 'Atlas mountains';
+const number = (locale: Locale, value: number) => INTEGER_FORMAT[locale].format(value);
+
+export const ATLAS_COPY: Catalog<AtlasCopy> = {
+	en: {
+		title: documentTitle('Mountain Atlas — 3D Globe & Topo Map'),
+		description:
+			'Every mountain on SerendiPeak on a 3D globe or a topographic map: see where each one rises, how high it is, and open its page.',
+		heading: 'Atlas',
+		lede: (count) => {
+			if (count === 0) {
+				return 'There are no mountains on the atlas yet.';
+			}
+
+			return count === 1
+				? 'The one mountain on SerendiPeak. Click or tap its point, or choose it below, to open its page.'
+				: `Explore ${number('en', count)} mountains on the globe or the topo map: browse by continent, or filter and sort them.`;
+		},
+		sectionLabel: 'Atlas mountains',
+		filteredHeading: 'Filtered mountains',
+		allMountainsHeading: 'All mountains',
+		mountainCount: (count) => (count === 1 ? '1 mountain' : `${number('en', count)} mountains`),
+		mountainNoun: (count) => (count === 1 ? 'mountain' : 'mountains'),
+		browseRanges: 'Browse mountain ranges',
+		browseRangesIn: (continent) => `Browse mountain ranges in ${continent}`,
+		continentMountains: (continent) => `${continent} mountains`,
+		continentRanges: (continent) => `${continent} mountain ranges`,
+		allContinents: 'All continents',
+		browseByContinent: 'Browse by continent',
+		browseByContinentClearing: (clearsFilters) =>
+			`Browse by continent, clearing ${clearsFilters ? 'filters and sort' : 'sort'}`,
+		continentsRestored: (clearedFilters) =>
+			clearedFilters ? 'Filters and sort cleared.' : 'Sort cleared.',
+		backTo: (destination) => `Back to ${destination}`,
+		noContinentRanges: 'No mountain ranges here match the current filters.',
+		subranges: 'Subranges',
+		rangeMountains: 'Mountains',
+		trailLabel: 'Atlas trail',
+		backToAtlas: 'Back to atlas',
+		markerChooserTitle: 'Which mountain?',
+		closeMarkerChooser: 'Close the list of mountains',
+		loadFailed: {
+			title: "We couldn't load the atlas",
+			message: "SerendiPeak couldn't load the atlas right now. Please try again.",
+			retryable: true
+		},
+		filter: 'Filter',
+		filterToggle: (active) => (active === 0 ? 'Filter' : `Filter, ${active} active`),
+		activeFilters: 'Active filters',
+		removeFilter: (filter, value) => `Remove ${filter}: ${value}`,
+		noOtherCountries: 'No other countries here',
+		noRangesHere: 'No ranges here',
+		noOtherElevationBands: 'No other elevation bands here',
+		sort: 'Sort',
+		sortOptions: {
+			name: 'Name A–Z',
+			'elevation-desc': 'Highest first',
+			'elevation-asc': 'Lowest first'
+		},
+		reset: 'Reset',
+		resetLabel: 'Reset filters and sort',
+		countryFilter: 'Country',
+		anyCountry: 'All countries',
+		elevationFilter: 'Elevation',
+		anyElevation: 'Any elevation',
+		rangeFilter: 'Mountain range',
+		anyRange: 'All ranges',
+		elevationBandsGroup: 'Elevation bands',
+		elevationBandCount: (count) => `${count} elevation bands`,
+		selectedBandCount: (count) => (count === 0 ? 'None selected' : `${count} selected`),
+		clearElevation: 'Clear',
+		clearElevationLabel: 'Clear elevation bands',
+		elevationClearedByUnits: 'Elevation filter cleared after changing units.',
+		searchCountries: 'Search countries',
+		searchRanges: 'Search mountain ranges',
+		withinTrail: ', in ',
+		noCountriesMatch: (query) => `No countries match “${query}”.`,
+		noRangesMatch: (query) => `No mountain ranges match “${query}”.`,
+		choicesFound: (count) => (count === 1 ? '1 result' : `${number('en', count)} results`),
+		filtersReset: (_count, filters) => `${filters} reset: no mountains matched with your choice.`,
+		elevationBandsRemoved: (count, bands) =>
+			`Elevation ${count === 1 ? 'band' : 'bands'} ${bands} removed: no mountains matched with your choice.`,
+		resultCount: (shown, total) => {
+			if (total === 1) {
+				return shown === 1 ? 'Showing the 1 mountain' : 'Showing 0 of 1 mountain';
+			}
+
+			return shown === total
+				? `Showing all ${number('en', total)} mountains`
+				: `Showing ${number('en', shown)} of ${number('en', total)} mountains`;
+		},
+		noMatchesTitle: 'No mountains match these filters.',
+		noMatchesHint: 'Try a different combination, or reset to see them all.'
+	},
+	es: {
+		title: documentTitle('Atlas de montañas — Globo 3D y mapa topográfico'),
+		description:
+			'Todas las montañas de SerendiPeak en un globo 3D o en un mapa topográfico: dónde se eleva cada una, qué altitud tiene y cómo abrir su página.',
+		heading: 'Atlas',
+		lede: (count) => {
+			if (count === 0) {
+				return 'Todavía no hay montañas en el atlas.';
+			}
+
+			return count === 1
+				? 'La única montaña de SerendiPeak. Para abrir su página, haz clic o toca su punto, o elígela en la lista.'
+				: `Explora ${number('es', count)} montañas en el globo o en el mapa topográfico: recórrelas por continente, o fíltralas y ordénalas.`;
+		},
+		sectionLabel: 'Montañas del atlas',
+		filteredHeading: 'Montañas filtradas',
+		allMountainsHeading: 'Todas las montañas',
+		mountainCount: (count) => (count === 1 ? '1 montaña' : `${number('es', count)} montañas`),
+		mountainNoun: (count) => (count === 1 ? 'montaña' : 'montañas'),
+		browseRanges: 'Explorar cordilleras',
+		browseRangesIn: (continent) => `Explorar cordilleras de ${continent}`,
+		continentMountains: (continent) => `Montañas de ${continent}`,
+		continentRanges: (continent) => `Cordilleras de ${continent}`,
+		allContinents: 'Todos los continentes',
+		browseByContinent: 'Explorar por continente',
+		browseByContinentClearing: (clearsFilters) =>
+			`Explorar por continente y ${clearsFilters ? 'quitar los filtros y el orden' : 'restablecer el orden'}`,
+		continentsRestored: (clearedFilters) =>
+			clearedFilters
+				? 'Se quitaron los filtros y se restableció el orden.'
+				: 'Se restableció el orden.',
+		// A colon, because the destination may be a name that would need an article after "a".
+		backTo: (destination) => `Volver a: ${destination}`,
+		noContinentRanges: 'Aquí ninguna cordillera coincide con los filtros actuales.',
+		subranges: 'Subcordilleras',
+		rangeMountains: 'Montañas',
+		trailLabel: 'Ruta de navegación del atlas',
+		backToAtlas: 'Volver al atlas',
+		markerChooserTitle: '¿Qué montaña?',
+		closeMarkerChooser: 'Cerrar la lista de montañas',
+		loadFailed: {
+			title: 'No se pudo cargar el atlas',
+			message: 'SerendiPeak no pudo cargar el atlas en este momento. Inténtalo de nuevo.',
+			retryable: true
+		},
+		filter: 'Filtrar',
+		filterToggle: (active) => {
+			if (active === 0) {
+				return 'Filtrar';
+			}
+
+			return `Filtrar, ${active} ${active === 1 ? 'activo' : 'activos'}`;
+		},
+		activeFilters: 'Filtros activos',
+		removeFilter: (filter, value) => `Quitar filtro ${filter}: ${value}`,
+		noOtherCountries: 'No hay otros países aquí',
+		noRangesHere: 'No hay cordilleras aquí',
+		noOtherElevationBands: 'No hay otros rangos aquí',
+		sort: 'Ordenar',
+		sortOptions: {
+			name: 'Nombre A–Z',
+			'elevation-desc': 'Mayor altitud',
+			'elevation-asc': 'Menor altitud'
+		},
+		reset: 'Restablecer',
+		resetLabel: 'Restablecer filtros y orden',
+		countryFilter: 'País',
+		anyCountry: 'Todos los países',
+		elevationFilter: 'Altitud',
+		anyElevation: 'Cualquier altitud',
+		rangeFilter: 'Cordillera',
+		anyRange: 'Todas las cordilleras',
+		elevationBandsGroup: 'Rangos de altitud',
+		elevationBandCount: (count) => `${count} rangos de altitud`,
+		selectedBandCount: (count) => {
+			if (count === 0) {
+				return 'Ninguno seleccionado';
+			}
+
+			return `${count} ${count === 1 ? 'seleccionado' : 'seleccionados'}`;
+		},
+		clearElevation: 'Limpiar',
+		clearElevationLabel: 'Limpiar rangos de altitud',
+		elevationClearedByUnits: 'Se quitó el filtro de altitud al cambiar de unidades.',
+		searchCountries: 'Buscar países',
+		searchRanges: 'Buscar cordilleras',
+		withinTrail: ', en ',
+		noCountriesMatch: (query) => `Ningún país coincide con “${query}”.`,
+		noRangesMatch: (query) => `Ninguna cordillera coincide con “${query}”.`,
+		choicesFound: (count) => (count === 1 ? '1 resultado' : `${number('es', count)} resultados`),
+		filtersReset: (count, filters) =>
+			`${count === 1 ? 'Se restableció' : 'Se restablecieron'} ${filters}: ninguna montaña coincidía con la selección.`,
+		elevationBandsRemoved: (count, bands) =>
+			`${count === 1 ? 'Se quitó el rango' : 'Se quitaron los rangos'} de altitud ${bands}: ninguna montaña coincidía con la selección.`,
+		resultCount: (shown, total) => {
+			if (total === 1) {
+				return shown === 1 ? 'Se muestra la única montaña' : 'Se muestran 0 de 1 montaña';
+			}
+			if (shown === total) {
+				return `Se muestran las ${number('es', total)} montañas`;
+			}
+
+			const verb = shown === 1 ? 'Se muestra' : 'Se muestran';
+			return `${verb} ${number('es', shown)} de ${number('es', total)} montañas`;
+		},
+		noMatchesTitle: 'Ninguna montaña coincide con estos filtros.',
+		noMatchesHint: 'Prueba otra combinación o restablece los filtros para verlas todas.'
+	}
+};
+
+/** The stage's loader, which like the rest of the stage is written in English only. */
+export const ATLAS_STAGE_LABEL = 'Preparing the atlas...';
 
 /**
  * The flat list of every match, which a filter or a non-default sort turns the continents into:
  * it says whether the list is narrowed and, when the order is not the default one, which order.
  */
-export function flatHeading(filtered: boolean, sort: AtlasSort): string {
-	const base = filtered ? 'Filtered mountains' : 'All mountains';
+export function flatHeading(
+	filtered: boolean,
+	sort: AtlasSort,
+	locale: Locale = DEFAULT_LOCALE
+): string {
+	const copy = ATLAS_COPY[locale];
+	const base = filtered ? copy.filteredHeading : copy.allMountainsHeading;
 
-	return sort === DEFAULT_ATLAS_SORT ? base : `${base} · ${SORT_OPTION_LABELS[sort]}`;
+	return sort === DEFAULT_ATLAS_SORT ? base : `${base} · ${copy.sortOptions[sort]}`;
 }
-
-export function mountainCount(count: number): string {
-	return count === 1 ? '1 mountain' : `${count.toLocaleString('en')} mountains`;
-}
-
-export const BROWSE_RANGES_LABEL = 'Browse mountain ranges';
-
-export function browseRangesLabel(continent: string): string {
-	return `${BROWSE_RANGES_LABEL} in ${continent}`;
-}
-
-/** Takes the reader from a continent's ranges back to its mountains. */
-export function continentMountainsLabel(continent: string): string {
-	return `${continent} mountains`;
-}
-
-export const ALL_CONTINENTS_LABEL = 'All continents';
-
-/** The way out of the flat list, which has no level above it but the continents themselves. */
-export const BROWSE_BY_CONTINENT_LABEL = 'Browse by continent';
-
-export function browseByContinentAccessibleLabel(clearsFilters: boolean): string {
-	return `${BROWSE_BY_CONTINENT_LABEL}, clearing ${clearsFilters ? 'filters and sort' : 'sort'}`;
-}
-
-export function continentsRestoredNotice(clearedFilters: boolean): string {
-	return clearedFilters ? 'Filters and sort cleared.' : 'Sort cleared.';
-}
-
-export function continentRangesHeading(continent: string): string {
-	return `${continent} mountain ranges`;
-}
-
-/** Spoken for the step of the trail that goes up one level, named by where it leads. */
-export function backToLabel(destination: string): string {
-	return `Back to ${destination}`;
-}
-
-export const NO_CONTINENT_RANGES_HINT = 'No mountain ranges here match the current filters.';
-export const SUBRANGES_LABEL = 'Subranges';
-export const RANGE_MOUNTAINS_LABEL = 'Mountains';
-/** Names the way up from the continent, range or list the reader is in. */
-export const ATLAS_TRAIL_LABEL = 'Atlas trail';
-
-export const BACK_TO_ATLAS_LABEL = 'Back to atlas';
-
-export const MARKER_CHOOSER_TITLE = 'Which mountain?';
-export const CLOSE_MARKER_CHOOSER_LABEL = 'Close the list of mountains';
-
-export const ATLAS_STAGE_LABEL = 'Preparing the atlas...';
-
-export const ATLAS_LOAD_FAILED: ErrorContent = {
-	title: "We couldn't load the atlas",
-	message: "SerendiPeak couldn't load the atlas right now. Please try again.",
-	retryable: true
-};
-
-export const FILTER_LABEL = 'Filter';
-export const ACTIVE_FILTERS_LABEL = 'Active filters';
-
-export function removeFilterLabel(filter: string, value: string): string {
-	return `Remove ${filter}: ${value}`;
-}
-
-/** Said beside a filter none of whose choices would show fewer mountains than the list does now. */
-export const NO_COUNTRIES_ALTERNATIVE = 'No other countries here';
-export const NO_RANGES_ALTERNATIVE = 'No ranges here';
-export const NO_ELEVATION_ALTERNATIVE = 'No other elevation bands here';
-export const SORT_LABEL = 'Sort';
-export const RESET_LABEL = 'Reset';
-export const RESET_ACCESSIBLE_LABEL = 'Reset filters and sort';
-
-export const COUNTRY_FILTER_LABEL = 'Country';
-export const ANY_COUNTRY_LABEL = 'All countries';
-export const ELEVATION_FILTER_LABEL = 'Elevation';
-export const ANY_ELEVATION_LABEL = 'Any elevation';
-export const RANGE_FILTER_LABEL = 'Mountain range';
-export const ANY_RANGE_LABEL = 'All ranges';
-
-export function filterToggleLabel(active: number): string {
-	return active === 0 ? FILTER_LABEL : `${FILTER_LABEL}, ${active} active`;
-}
-
-export const SORT_OPTION_LABELS = {
-	name: 'Name A–Z',
-	'elevation-desc': 'Highest first',
-	'elevation-asc': 'Lowest first'
-} as const;
 
 /** A band as whole numbers with both ends included, though it holds every value up to the next. */
-export function elevationBandLabel(floor: number, system: UnitSystem): string {
-	const format = (value: number) => value.toLocaleString('en');
+export function elevationBandLabel(
+	floor: number,
+	system: UnitSystem,
+	locale: Locale = DEFAULT_LOCALE
+): string {
+	const top = floor + ELEVATION_BAND_SIZE - 1;
 
-	return `${format(floor)}–${format(floor + ELEVATION_BAND_SIZE - 1)} ${elevationUnit(system)}`;
+	return `${number(locale, floor)}–${number(locale, top)} ${elevationUnit(system)}`;
 }
 
-export const CLEAR_ELEVATION_LABEL = 'Clear';
-export const CLEAR_ELEVATION_ACCESSIBLE_LABEL = 'Clear elevation bands';
-export const ELEVATION_BANDS_GROUP_LABEL = 'Elevation bands';
-
 /** What the closed Elevation control shows: nothing chosen, the one band, or how many. */
-export function elevationSummary(selection: BandSelection | null): string {
+export function elevationSummary(
+	selection: BandSelection | null,
+	locale: Locale = DEFAULT_LOCALE
+): string {
 	if (selection === null) {
-		return ANY_ELEVATION_LABEL;
+		return ATLAS_COPY[locale].anyElevation;
 	}
 
 	const { system, floors } = selection;
 
 	return floors.length === 1
-		? elevationBandLabel(floors[0]!, system)
-		: `${floors.length} elevation bands`;
+		? elevationBandLabel(floors[0]!, system, locale)
+		: ATLAS_COPY[locale].elevationBandCount(floors.length);
 }
 
-/** Said when changing the unit system cleared an active Elevation selection. */
-export const ELEVATION_CLEARED_BY_UNITS_NOTICE = 'Elevation filter cleared after changing units.';
-
-export const SEARCH_COUNTRIES_LABEL = 'Search countries';
-export const SEARCH_RANGES_LABEL = 'Search mountain ranges';
-
-export function noCountriesMessage(query: string): string {
-	return `No countries match \u201c${query}\u201d.`;
-}
-
-export function noRangesMessage(query: string): string {
-	return `No mountain ranges match \u201c${query}\u201d.`;
-}
-
-/** Said, unseen, as a search narrows the list. */
-export function choicesFound(count: number): string {
-	return count === 1 ? '1 result' : `${count.toLocaleString('en')} results`;
-}
-
-const FILTER_NAMES = {
-	country: COUNTRY_FILTER_LABEL,
-	elevationBands: ELEVATION_FILTER_LABEL,
-	range: RANGE_FILTER_LABEL
-} as const;
-
-const FILTER_RESET_VALUES = {
-	country: ANY_COUNTRY_LABEL,
-	elevationBands: ANY_ELEVATION_LABEL,
-	range: ANY_RANGE_LABEL
-} as const;
+// English keeps its list without a comma before "and", which `Intl.ListFormat('en')` would add.
+const FILTER_LIST: Catalog<(items: string[]) => string> = {
+	en: (items) =>
+		items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items.join(''),
+	es: (items) => new Intl.ListFormat('es', { type: 'conjunction' }).format(items)
+};
 
 /** Said after a choice that left another selection with no mountains. */
 export function autoResetNotice(
-	reset: readonly (keyof typeof FILTER_NAMES)[],
-	removedBands: BandSelection | null = null
+	reset: readonly FilterKey[],
+	removedBands: BandSelection | null = null,
+	locale: Locale = DEFAULT_LOCALE
 ): string {
+	const copy = ATLAS_COPY[locale];
+	const named: Record<FilterKey, string> = {
+		country: `${copy.countryFilter} (${copy.anyCountry})`,
+		elevationBands: `${copy.elevationFilter} (${copy.anyElevation})`,
+		range: `${copy.rangeFilter} (${copy.anyRange})`
+	};
 	const sentences: string[] = [];
+
 	if (reset.length > 0) {
-		const names = reset.map((key) => `${FILTER_NAMES[key]} (${FILTER_RESET_VALUES[key]})`);
-		const list =
-			names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-		sentences.push(`${list} reset: no mountains matched with your choice.`);
+		const list = FILTER_LIST[locale](reset.map((key) => named[key]));
+		sentences.push(copy.filtersReset(reset.length, list));
 	}
 	if (removedBands !== null) {
 		const bands = removedBands.floors.map((floor) =>
-			elevationBandLabel(floor, removedBands.system)
+			elevationBandLabel(floor, removedBands.system, locale)
 		);
-		const noun = bands.length === 1 ? 'band' : 'bands';
-		sentences.push(
-			`Elevation ${noun} ${bands.join(', ')} removed: no mountains matched with your choice.`
-		);
+		sentences.push(copy.elevationBandsRemoved(bands.length, bands.join(', ')));
 	}
 
 	return sentences.join(' ');
 }
 
-export function resultCount(shown: number, total: number): string {
-	if (total === 1) {
-		return shown === 1 ? 'Showing the 1 mountain' : 'Showing 0 of 1 mountain';
+/**
+ * What the atlas has to announce, kept as what happened and not as a sentence, so that it is
+ * worded in the language on screen even after the reader changes it.
+ */
+export type AtlasNotice =
+	| { kind: 'auto-reset'; reset: readonly FilterKey[]; removedBands: BandSelection | null }
+	| { kind: 'continents-restored'; clearedFilters: boolean }
+	| { kind: 'elevation-cleared-by-units' };
+
+/** Empty when there is nothing to say. */
+export function noticeText(notice: AtlasNotice | null, locale: Locale = DEFAULT_LOCALE): string {
+	switch (notice?.kind) {
+		case undefined:
+			return '';
+		case 'auto-reset':
+			return autoResetNotice(notice.reset, notice.removedBands, locale);
+		case 'continents-restored':
+			return ATLAS_COPY[locale].continentsRestored(notice.clearedFilters);
+		case 'elevation-cleared-by-units':
+			return ATLAS_COPY[locale].elevationClearedByUnits;
 	}
-
-	return shown === total
-		? `Showing all ${total.toLocaleString('en')} mountains`
-		: `Showing ${shown.toLocaleString('en')} of ${total.toLocaleString('en')} mountains`;
 }
-
-export const NO_MATCHES_TITLE = 'No mountains match these filters.';
-export const NO_MATCHES_HINT = 'Try a different combination, or reset to see them all.';
