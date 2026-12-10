@@ -328,7 +328,9 @@ function OptionText({ label, within, trail }: { label: string; within?: string; 
 	if (within === undefined) {
 		return (
 			<span className={styles.optionText}>
-				<span className={styles.optionName}>{label}</span>
+				<span className={styles.optionName} data-option-name>
+					{label}
+				</span>
 			</span>
 		);
 	}
@@ -338,7 +340,7 @@ function OptionText({ label, within, trail }: { label: string; within?: string; 
 	return (
 		<span className={styles.optionText}>
 			<span className={popup.hidden}>{`${label}${within}${trail}`}</span>
-			<span className={styles.optionName} aria-hidden="true">
+			<span className={styles.optionName} aria-hidden="true" data-option-name>
 				{label}
 			</span>
 			<span className={styles.optionTrail} aria-hidden="true">

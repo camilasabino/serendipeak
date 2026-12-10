@@ -348,7 +348,9 @@ test.describe('@nogl Atlas ranges: what the filters offer at each level', () => 
 		await list(page).getByRole('button', { name: filter }).click();
 		const names = await popup(page)
 			.getByRole('option')
-			.evaluateAll((options) => options.map((o) => o.querySelector('span > span')?.textContent));
+			.evaluateAll((options) =>
+				options.map((o) => o.querySelector('[data-option-name]')?.textContent)
+			);
 		await page.keyboard.press('Escape');
 		await expect(popup(page)).toHaveCount(0);
 

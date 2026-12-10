@@ -212,7 +212,7 @@ async function choiceLabels(page: Page, which: Facet): Promise<string[]> {
 		.getByRole('option')
 		.evaluateAll((options) =>
 			options.map((option) => {
-				const name = option.querySelector('span > span')?.textContent ?? '';
+				const name = option.querySelector('[data-option-name]')?.textContent ?? '';
 				const count = option.lastElementChild?.firstChild?.textContent;
 				const indent = '  '.repeat(Number((option as HTMLElement).dataset.depth));
 
@@ -838,7 +838,9 @@ test.describe('@nogl Atlas filters: searchable country and range', () => {
 	const optionNames = (page: Page) =>
 		popup(page)
 			.getByRole('option')
-			.evaluateAll((options) => options.map((o) => o.querySelector('span > span')?.textContent));
+			.evaluateAll((options) =>
+				options.map((o) => o.querySelector('[data-option-name]')?.textContent)
+			);
 
 	test('searches countries ignoring case and accents, and the best match is what Enter takes', async ({
 		page
@@ -902,7 +904,7 @@ test.describe('@nogl Atlas filters: searchable country and range', () => {
 		const row = popup(page).getByRole('option', { name: /^Chile/ });
 		await expect(row).toHaveAccessibleName('Chile 3 mountains');
 		const [name, count] = await row.evaluate((el) => [
-			el.querySelector('span > span')!.getBoundingClientRect().left,
+			el.querySelector('[data-option-name]')!.getBoundingClientRect().left,
 			el.lastElementChild!.getBoundingClientRect().right
 		]);
 		const box = (await row.boundingBox())!;
@@ -926,7 +928,7 @@ test.describe('@nogl Atlas filters: searchable country and range', () => {
 			.getByRole('option')
 			.evaluateAll((options) =>
 				options.map((o) => [
-					o.querySelector('span > span')?.textContent,
+					o.querySelector('[data-option-name]')?.textContent,
 					(o as HTMLElement).dataset.depth
 				])
 			);
@@ -944,7 +946,7 @@ test.describe('@nogl Atlas filters: searchable country and range', () => {
 		const weights = await popup(page)
 			.getByRole('option')
 			.evaluateAll((options) =>
-				options.map((o) => getComputedStyle(o.querySelector('span > span')!).fontWeight)
+				options.map((o) => getComputedStyle(o.querySelector('[data-option-name]')!).fontWeight)
 			);
 		// Roots carry more weight than what hangs from them.
 		expect(Number(weights[1])).toBeGreaterThan(Number(weights[2]));
@@ -952,7 +954,7 @@ test.describe('@nogl Atlas filters: searchable country and range', () => {
 		await searchField(page).fill('patagonian');
 		const found = popup(page).getByRole('option');
 		await expect(found).toHaveCount(1);
-		await expect(found).toHaveAccessibleName(/^Patagonian Andes.*Andes.*1 mountain$/);
+		await expect(found).toHaveAccessibleName('Patagonian Andes, in Andes 1 mountain');
 		await expect(found).toContainText('Andes');
 		await expect(found).toHaveAttribute('data-depth', '0');
 
@@ -970,6 +972,9 @@ test.describe('@nogl Atlas filters: searchable country and range', () => {
 
 		await searchField(page).fill('andes');
 		expect(await optionNames(page)).toEqual(['Andes', 'Patagonian Andes']);
+		const matches = popup(page).getByRole('option');
+		await expect(matches.nth(0)).toHaveAccessibleName('Andes 2 mountains');
+		await expect(matches.nth(1)).toHaveAccessibleName('Patagonian Andes, in Andes 1 mountain');
 		await popup(page)
 			.getByRole('option', { name: /^Andes\s+\d/ })
 			.click();
