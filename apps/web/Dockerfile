@@ -52,6 +52,7 @@ COPY --from=build --chown=node:node /app/next.config.ts ./next.config.ts
 # `next start` transpiles next.config.ts at boot and resolves its relative imports from disk, so
 # every module it imports must exist here at the same relative path.
 COPY --from=build --chown=node:node /app/src/config/securityHeaders.ts ./src/config/securityHeaders.ts
+COPY --from=build --chown=node:node /app/src/i18n/locales.ts ./src/i18n/locales.ts
 
 USER node
 
