@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { METERS_PER_FOOT } from '../../units/unitSystem';
-import { formatDistance, niceDistanceMeters, scaleBarFor, scaleSpecForStage } from './scaleBar';
+import {
+	formatDistance,
+	niceDistanceMeters,
+	scaleBarFor,
+	scaleSpecForStage,
+	type ScaleReading
+} from './scaleBar';
 
 const METERS_PER_MILE = 5280 * METERS_PER_FOOT;
 const feet = (value: number) => value * METERS_PER_FOOT;
@@ -36,6 +42,9 @@ describe('niceDistanceMeters', () => {
 		expect(niceDistanceMeters(1000 - 1e-12)).toBe(1000);
 	});
 });
+
+const worded = (reading: ScaleReading | undefined) =>
+	reading && formatDistance(reading.meters, reading.system);
 
 describe('formatDistance', () => {
 	it('uses meters below one kilometer', () => {
@@ -112,6 +121,16 @@ describe('niceDistanceMeters in imperial units', () => {
 	});
 });
 
+describe('formatDistance in Spanish', () => {
+	it.each([
+		[500, 'metric', '500 m'],
+		[2_000_000, 'metric', '2\u202f000 km'],
+		[1000, 'imperial', '3\u202f281 ft']
+	] as const)('words %f m in %s units as %s', (meters, system, label) => {
+		expect(formatDistance(meters, system, 'es')).toBe(label);
+	});
+});
+
 describe('formatDistance in imperial units', () => {
 	it.each([
 		[feet(1), '1 ft'],
@@ -138,7 +157,7 @@ describe('scaleBarFor', () => {
 		const reading = scaleBarFor(1_000, 120, 120);
 
 		expect(reading?.meters).toBe(1000);
-		expect(reading?.label).toBe('1 km');
+		expect(worded(reading)).toBe('1 km');
 		expect(reading?.widthPx).toBeCloseTo(120, 6);
 	});
 
@@ -146,7 +165,7 @@ describe('scaleBarFor', () => {
 		const reading = scaleBarFor(750, 120, 120);
 
 		expect(reading?.meters).toBe(500);
-		expect(reading?.label).toBe('500 m');
+		expect(worded(reading)).toBe('500 m');
 		expect(reading?.widthPx).toBeCloseTo(80, 6);
 	});
 
@@ -155,7 +174,7 @@ describe('scaleBarFor', () => {
 
 		expect(reading?.meters).toBe(2000);
 		expect(reading?.widthPx).toBeCloseTo(100, 6);
-		expect(reading?.label).toBe('2 km');
+		expect(worded(reading)).toBe('2 km');
 	});
 
 	it('keeps the bar between 40% and 100% of the maximum width', () => {
@@ -186,7 +205,7 @@ describe('scaleBarFor in imperial units', () => {
 	it('words a short span in feet with a bar as wide as the ground it stands for', () => {
 		const reading = scaleBarFor(feet(750), 120, 120, 'imperial');
 
-		expect(reading?.label).toBe('500 ft');
+		expect(worded(reading)).toBe('500 ft');
 		expect(reading?.meters).toBeCloseTo(feet(500), 9);
 		expect(reading?.widthPx).toBeCloseTo(80, 6);
 	});
@@ -194,7 +213,7 @@ describe('scaleBarFor in imperial units', () => {
 	it('words a long span in miles', () => {
 		const reading = scaleBarFor(miles(2.5), 120, 120, 'imperial');
 
-		expect(reading?.label).toBe('2 mi');
+		expect(worded(reading)).toBe('2 mi');
 		expect(reading?.meters).toBeCloseTo(miles(2), 6);
 		expect(reading?.widthPx).toBeCloseTo(96, 6);
 	});
@@ -210,7 +229,7 @@ describe('scaleBarFor in imperial units', () => {
 	it('scales the bar by the measured pixels, not the maximum width', () => {
 		const reading = scaleBarFor(miles(1), 100, 120, 'imperial');
 
-		expect(reading?.label).toBe('1 mi');
+		expect(worded(reading)).toBe('1 mi');
 		expect(reading?.widthPx).toBeCloseTo(100, 6);
 	});
 
@@ -225,7 +244,7 @@ describe('scaleBarFor in imperial units', () => {
 
 	it('never words an awkward figure: every label is a whole 1, 2 or 5 times a power of ten', () => {
 		for (let ground = 40; ground < 1_900_000; ground *= 1.13) {
-			const label = scaleBarFor(ground, 120, 120, 'imperial')!.label;
+			const label = worded(scaleBarFor(ground, 120, 120, 'imperial'))!;
 
 			expect(label).toMatch(/^[\d,]+ (ft|mi)$/);
 			expect(label.replace(/[ ,a-z]/g, '').replace(/0+$/, '')).toMatch(/^[125]$/);
@@ -238,8 +257,8 @@ describe('scaleBarFor in imperial units', () => {
 		const again = scaleBarFor(750, 120, 120, 'metric');
 
 		expect(first).toEqual(again);
-		expect(imperial?.label).toBe('2,000 ft');
-		expect(first?.label).toBe('500 m');
+		expect(worded(imperial)).toBe('2,000 ft');
+		expect(worded(first)).toBe('500 m');
 	});
 
 	it('hides the scale for invalid measurements and outside the shared range', () => {
@@ -276,7 +295,7 @@ describe('scale continuity across systems', () => {
 		for (const [maxKm, label] of expected) {
 			const reading = barFor(maxKm * 1000, 'imperial');
 			expect(reading, `${maxKm} km`).toBeDefined();
-			expect(reading!.label).toBe(label);
+			expect(worded(reading)).toBe(label);
 			expect(reading!.widthPx).toBeCloseTo(reading!.meters / (maxKm * 10), 6);
 		}
 	});

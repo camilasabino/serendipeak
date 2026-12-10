@@ -2,7 +2,7 @@ export type UnitSystem = 'metric' | 'imperial';
 
 export const DEFAULT_UNIT_SYSTEM: UnitSystem = 'metric';
 
-export const UNIT_SYSTEMS: readonly UnitSystem[] = ['metric', 'imperial'];
+export const UNIT_SYSTEMS: readonly [UnitSystem, ...UnitSystem[]] = ['metric', 'imperial'];
 
 /** Exact by definition of the international foot. */
 export const METERS_PER_FOOT = 0.3048;

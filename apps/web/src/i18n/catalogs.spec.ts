@@ -4,6 +4,7 @@ import { ATLAS_COPY } from '../atlas/atlasCopy';
 import { ATLAS_MAP_COPY } from '../atlas/map/atlasMapCopy';
 import { DISCOVERIES_COPY } from '../discoveries/discoveriesCopy';
 import { EXPLORE_COPY } from '../explore/exploreCopy';
+import { INSPECTION_COPY } from '../inspection/inspectionCopy';
 import { PHOTO_COPY } from '../media/photoCopy';
 import { DETAILS_COPY } from '../mountain-page/detailsCopy';
 import { INFO_COPY } from '../mountain-page/infoCopy';
@@ -14,6 +15,9 @@ import { NEARBY_COPY } from '../nearby/nearbyCopy';
 import { SEARCH_COPY } from '../search/searchCopy';
 import { FOOTER_COPY } from '../shell/footerCopy';
 import { HEADER_COPY } from '../shell/headerCopy';
+import { GUIDE_COPY } from '../stage/navigationGuide';
+import { STAGE_COPY } from '../stage/stageCopy';
+import { TOPO_COPY } from '../topo/topoCopy';
 import { UNIT_COPY } from '../units/unitCopy';
 import type { Catalog } from './catalog';
 
@@ -26,19 +30,23 @@ const CATALOGS: Record<string, Catalog<object>> = {
 	discoveries: DISCOVERIES_COPY,
 	explore: EXPLORE_COPY,
 	footer: FOOTER_COPY,
+	guide: GUIDE_COPY,
 	header: HEADER_COPY,
 	info: INFO_COPY,
+	inspection: INSPECTION_COPY,
 	metadata: METADATA_COPY,
 	nearby: NEARBY_COPY,
 	page: PAGE_COPY,
 	photo: PHOTO_COPY,
 	search: SEARCH_COPY,
 	share: SHARE_COPY,
+	stage: STAGE_COPY,
+	topo: TOPO_COPY,
 	units: UNIT_COPY
 };
 
 // Words Spanish writes the same way, and paths, which are not words.
-const SHARED = [/^Atlas$/, /^\/about\//];
+const SHARED = [/^(Atlas|3D|Topo|Zoom|Mouse|N|NE|E|SE|S|WGS 84)$/, /^\/about\//];
 
 // Message builders are called with a count of two and a stand-in text, which every one accepts.
 function textsOf(value: unknown, path: string): [string, string][] {

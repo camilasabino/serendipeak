@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { CopyNotice } from '../../inspection/CopyNotice';
 import type { InspectionState } from '../../inspection/inspection';
-import { INSPECT_NO_TERRAIN, inspectionAnnouncement } from '../../inspection/inspectionCopy';
+import { useCopy } from '../../i18n/catalog';
+import { useLocale } from '../../i18n/LocaleContext';
+import { INSPECTION_COPY, inspectionAnnouncement } from '../../inspection/inspectionCopy';
 import { InspectionPanel } from '../../inspection/InspectionPanel';
 import { MapCenterCrosshair } from '../../inspection/MapCenterCrosshair';
 import { MapContextMenu } from '../../inspection/MapContextMenu';
@@ -34,6 +36,8 @@ export function GroundInspectionLayer({
 	tooltipsSuppressed = false
 }: GroundInspectionLayerProps) {
 	const system = useUnitSystem();
+	const copy = useCopy(INSPECTION_COPY);
+	const locale = useLocale();
 	const layerRef = useRef<HTMLDivElement>(null);
 	const markCenterRef = useRef<HTMLButtonElement>(null);
 	const inspection = useGroundSnapshot(tool.inspection);
@@ -77,7 +81,7 @@ export function GroundInspectionLayer({
 				<InspectionPanel
 					state={inspection}
 					elevation={elevation}
-					notice={missed === inspection ? INSPECT_NO_TERRAIN : ''}
+					notice={missed === inspection ? copy.noTerrain : ''}
 					markCenterRef={markCenterRef}
 					onMarkCenter={() => setMissed(tool.inspectCenter() ? undefined : inspection)}
 					onDone={() => {
@@ -98,7 +102,7 @@ export function GroundInspectionLayer({
 			<CopyNotice text={notice} />
 			{/* Kept mounted: a live region inserted already filled is not reliably read. */}
 			<div role="status" className={buttonStyles.spoken}>
-				{inspectionAnnouncement(inspection, elevation, system)}
+				{inspectionAnnouncement(inspection, elevation, system, locale)}
 			</div>
 		</div>
 	);

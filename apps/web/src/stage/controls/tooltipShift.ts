@@ -46,3 +46,15 @@ export function tooltipShift(
 		y: axisShift(tooltip.top, tooltip.bottom, bounds.top + margin, bounds.bottom - margin)
 	};
 }
+
+/** Moves a shown tooltip back inside the stage and the window it would otherwise leave. */
+export function placeTooltip(tooltip: HTMLElement, anchor: Element | null): void {
+	tooltip.style.setProperty('--tooltip-shift-x', '0px');
+	tooltip.style.setProperty('--tooltip-shift-y', '0px');
+	const stage = anchor?.closest('[data-stage]');
+	const viewport = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+	const bounds = stage ? intersectBoxes(stage.getBoundingClientRect(), viewport) : viewport;
+	const shift = tooltipShift(tooltip.getBoundingClientRect(), bounds);
+	tooltip.style.setProperty('--tooltip-shift-x', `${shift.x}px`);
+	tooltip.style.setProperty('--tooltip-shift-y', `${shift.y}px`);
+}

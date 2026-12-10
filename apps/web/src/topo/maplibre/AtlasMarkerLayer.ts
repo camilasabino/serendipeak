@@ -1,6 +1,7 @@
 import { Marker, type Map as MapLibreMap } from 'maplibre-gl';
 import { clusteringZoom, clusterMarkers, type AtlasCluster } from '../../atlas/map/atlasClusters';
 import { formatElevation } from '../../formatElevation';
+import type { Locale } from '../../i18n/locales';
 import { clamp, contains, overlaps } from '../../nearby/screenBoxes';
 import {
 	ATLAS_MARKER_STYLE,
@@ -85,10 +86,15 @@ function drawDot(): SVGSVGElement {
 }
 
 // Built with textContent only: a mountain's name never reaches the DOM as markup.
-function fillPill(pill: HTMLElement, mountain: AtlasMarker, system: UnitSystem): void {
+function fillPill(
+	pill: HTMLElement,
+	mountain: AtlasMarker,
+	system: UnitSystem,
+	locale: Locale
+): void {
 	pill.replaceChildren(
 		element(styles.name!, mountain.name),
-		element(styles.elevation!, formatElevation(mountain.elevationMeters, system))
+		element(styles.elevation!, formatElevation(mountain.elevationMeters, system, locale))
 	);
 }
 
@@ -110,6 +116,7 @@ export class AtlasMarkerLayer {
 	constructor(
 		private readonly map: MapLibreMap,
 		private unitSystem: UnitSystem,
+		private locale: Locale,
 		/** What is drawn over the map where a mark's name must not go, in map pixels. */
 		private readonly reserved: () => readonly ScreenBox[]
 	) {
@@ -129,8 +136,17 @@ export class AtlasMarkerLayer {
 
 	setUnitSystem(system: UnitSystem): void {
 		this.unitSystem = system;
+		this.relabel();
+	}
+
+	setLocale(locale: Locale): void {
+		this.locale = locale;
+		this.relabel();
+	}
+
+	private relabel(): void {
 		for (const { cluster, label } of this.marks.values()) {
-			if (label) fillPill(label, cluster.members[0]!, system);
+			if (label) fillPill(label, cluster.members[0]!, this.unitSystem, this.locale);
 		}
 		this.arrange();
 	}
@@ -249,7 +265,9 @@ export class AtlasMarkerLayer {
 			if (existing) {
 				existing.cluster = cluster;
 				existing.marker.setLngLat([cluster.longitude, cluster.latitude]);
-				if (existing.label) fillPill(existing.label, cluster.members[0]!, this.unitSystem);
+				if (existing.label) {
+					fillPill(existing.label, cluster.members[0]!, this.unitSystem, this.locale);
+				}
 			} else {
 				this.marks.set(cluster.key, this.draw(cluster));
 			}
@@ -265,7 +283,7 @@ export class AtlasMarkerLayer {
 		if (cluster.members.length === 1) {
 			label = element(styles.label!);
 			label.setAttribute('data-atlas-label', '');
-			fillPill(label, cluster.members[0]!, this.unitSystem);
+			fillPill(label, cluster.members[0]!, this.unitSystem, this.locale);
 			root.append(drawDot(), label);
 		} else {
 			const count = element(styles.cluster!, String(cluster.members.length));
@@ -325,9 +343,10 @@ export class AtlasMarkerLayer {
 			return undefined;
 		}
 
-		if (this.preview.dataset.atlasPreview !== `${mountain.slug} ${this.unitSystem}`) {
-			this.preview.dataset.atlasPreview = `${mountain.slug} ${this.unitSystem}`;
-			fillPill(this.preview, mountain, this.unitSystem);
+		const wording = `${mountain.slug} ${this.unitSystem} ${this.locale}`;
+		if (this.preview.dataset.atlasPreview !== wording) {
+			this.preview.dataset.atlasPreview = wording;
+			fillPill(this.preview, mountain, this.unitSystem, this.locale);
 		}
 		this.preview.hidden = false;
 		const { box } = placePreview(

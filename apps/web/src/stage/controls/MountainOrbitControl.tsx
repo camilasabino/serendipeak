@@ -1,13 +1,6 @@
 import type { MountainOrbitState } from '../SceneStore';
-import {
-	PAUSE_MOUNTAIN_ORBIT_LABEL,
-	PAUSE_MOUNTAIN_ORBIT_TOOLTIP,
-	RESUME_MOUNTAIN_ORBIT_LABEL,
-	RESUME_MOUNTAIN_ORBIT_TOOLTIP,
-	START_MOUNTAIN_ORBIT_LABEL,
-	START_MOUNTAIN_ORBIT_TOOLTIP,
-	TOOLTIP_UNAVAILABLE
-} from '../stageCopy';
+import { useCopy } from '../../i18n/catalog';
+import { STAGE_COPY, type StageCopy } from '../stageCopy';
 import { ORBIT_GLYPH, PAUSE_GLYPH } from './controlGlyphs';
 import styles from './StageButton.module.css';
 import { Tooltip } from './Tooltip';
@@ -17,19 +10,18 @@ interface MountainOrbitControlProps {
 	onToggle: () => void;
 }
 
-const LABELS: Record<MountainOrbitControlProps['state'], string> = {
-	unavailable: START_MOUNTAIN_ORBIT_LABEL,
-	idle: START_MOUNTAIN_ORBIT_LABEL,
-	orbiting: PAUSE_MOUNTAIN_ORBIT_LABEL,
-	paused: RESUME_MOUNTAIN_ORBIT_LABEL
+type OrbitName = 'startOrbit' | 'pauseOrbit' | 'resumeOrbit';
+
+const NAMES: Record<MountainOrbitControlProps['state'], OrbitName> = {
+	unavailable: 'startOrbit',
+	idle: 'startOrbit',
+	orbiting: 'pauseOrbit',
+	paused: 'resumeOrbit'
 };
 
-const TOOLTIPS: Record<MountainOrbitControlProps['state'], string> = {
-	unavailable: TOOLTIP_UNAVAILABLE,
-	idle: START_MOUNTAIN_ORBIT_TOOLTIP,
-	orbiting: PAUSE_MOUNTAIN_ORBIT_TOOLTIP,
-	paused: RESUME_MOUNTAIN_ORBIT_TOOLTIP
-};
+function tooltipFor(state: MountainOrbitControlProps['state'], copy: StageCopy): string {
+	return state === 'unavailable' ? copy.tooltips.unavailable : copy.tooltips[NAMES[state]];
+}
 
 // The ring passes behind the summit, so the glyph reads as a path around one mountain rather than
 // the atlas's turning arrow or Reset's crosshair. Like the other toggles, the label names the
@@ -37,9 +29,10 @@ const TOOLTIPS: Record<MountainOrbitControlProps['state'], string> = {
 // never share a toolbar, and a ring around pause bars reads as a power switch.
 export function MountainOrbitControl({ state, onToggle }: MountainOrbitControlProps) {
 	const orbiting = state === 'orbiting';
+	const copy = useCopy(STAGE_COPY);
 
 	return (
-		<Tooltip text={TOOLTIPS[state]} side="start">
+		<Tooltip text={tooltipFor(state, copy)} side="start">
 			<button
 				type="button"
 				className={styles.button}
@@ -49,7 +42,7 @@ export function MountainOrbitControl({ state, onToggle }: MountainOrbitControlPr
 				<svg viewBox="0 0 24 24" aria-hidden="true">
 					{orbiting ? PAUSE_GLYPH : ORBIT_GLYPH}
 				</svg>
-				<span className={styles.spoken}>{LABELS[state]}</span>
+				<span className={styles.spoken}>{copy[NAMES[state]]}</span>
 			</button>
 		</Tooltip>
 	);

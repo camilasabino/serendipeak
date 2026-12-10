@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n/locales';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Coordinates } from '../api/contract';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
@@ -26,6 +27,7 @@ class FakeScene implements TopoMapScene {
 	readonly summits: TopoSummit[] = [];
 	readonly shown: boolean[] = [];
 	readonly units: UnitSystem[] = [];
+	readonly locales: Locale[] = [];
 	readonly zooms: TopoZoomDirection[] = [];
 	readonly neighbours: (readonly NearbyMountain[])[] = [];
 	surroundable = false;
@@ -43,6 +45,10 @@ class FakeScene implements TopoMapScene {
 
 	setUnitSystem(system: UnitSystem): void {
 		this.units.push(system);
+	}
+
+	setLocale(locale: Locale): void {
+		this.locales.push(locale);
 	}
 
 	project(latitude: number, longitude: number): MapPoint {
@@ -165,6 +171,7 @@ function start(
 		container,
 		summit,
 		unitSystem,
+		locale: 'en',
 		createScene: factory.create,
 		elevationSource,
 		onStatus: (status) => statuses.push(status)
@@ -1395,5 +1402,34 @@ describe('TopoMapSession context menu', () => {
 		session.dispose();
 
 		expect(session.contextMenu.snapshot()).toBeUndefined();
+	});
+});
+
+describe('TopoMapSession language', () => {
+	it('rewords the scene already drawn, keeping it and the measurement on it', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		await factory.resolve();
+		session.measurement.start();
+		session.measurement.place({ latitude: -32.65, longitude: -70.01 });
+		const measured = session.measurement.snapshot();
+
+		session.setLocale('en');
+		session.setLocale('es');
+
+		expect(factory.requests).toHaveLength(1);
+		expect(factory.scenes[0]!.locales).toEqual(['es']);
+		expect(factory.scenes[0]!.destroyed).toBe(0);
+		expect(session.measurement.snapshot()).toBe(measured);
+	});
+
+	it('catches up a scene that arrives after the language changed', async () => {
+		const factory = new FakeFactory();
+		const { session } = start(factory);
+		session.setLocale('es');
+		await factory.resolve();
+
+		expect(factory.requests[0]!.locale).toBe('en');
+		expect(factory.scenes[0]!.locales).toEqual(['es']);
 	});
 });

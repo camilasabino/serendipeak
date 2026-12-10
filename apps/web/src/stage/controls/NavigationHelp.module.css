@@ -190,3 +190,11 @@
 		padding-top: var(--sp-space-1, 0.25rem);
 	}
 }
+
+/* The Spanish tab names keep to one row on the narrowest stages by giving up some tracking. */
+@container (max-width: 22rem) {
+	.tab:lang(es) {
+		padding-inline: var(--sp-space-1, 0.25rem);
+		letter-spacing: 0.06em;
+	}
+}

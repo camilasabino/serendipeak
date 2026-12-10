@@ -55,3 +55,15 @@ describe('describeMeasuredDistance across units', () => {
 		expect(metric(km)).toEqual(metric(km));
 	});
 });
+
+describe('describeMeasuredDistance in Spanish', () => {
+	it.each([
+		[0.001, 'metric', '1', 'm', '1 metro'],
+		[12.345, 'metric', '12,3', 'km', '12,3 kilómetros'],
+		[1234.5, 'metric', '1\u202f235', 'km', '1\u202f235 kilómetros'],
+		[5, 'imperial', '3,11', 'mi', '3,11 millas'],
+		[0.1, 'imperial', '330', 'ft', '330 pies']
+	] as const)('words %f km in %s units as %s %s', (km, system, value, unit, spoken) => {
+		expect(describeMeasuredDistance(km, system, 'es')).toEqual({ value, unit, spoken });
+	});
+});

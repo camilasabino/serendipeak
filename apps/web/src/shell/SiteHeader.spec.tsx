@@ -124,8 +124,8 @@ describe('SiteHeader languages', () => {
 			'ES'
 		]);
 		expect(html).toMatch(/<span>Menú<\/span><\/button>/);
-		expect(html).toContain('role="group" aria-label="Unidades"');
-		expect(html).toContain('aria-label="Métrico, metros"');
+		expect(html).not.toContain('aria-label="Unidades"');
+		expect(html).not.toContain('data-units');
 		expect(html).toContain('role="group" aria-label="Idioma"');
 	});
 });

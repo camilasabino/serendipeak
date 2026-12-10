@@ -1,3 +1,4 @@
+import type { Locale } from '../../i18n/locales';
 import type { AtlasMarker } from '../../stage/globe/atlasMarkers';
 import type { MarkerActivation } from '../../stage/globe/markerActivation';
 import type { MapViewport } from '../../topo/summitView';
@@ -18,6 +19,8 @@ export interface AtlasMapScene {
 	 */
 	highlight(slug: string | undefined): void;
 	setUnitSystem(system: UnitSystem): void;
+	/** Rewords what the scene wrote itself, in place; the map, its camera and marks stay. */
+	setLocale(locale: Locale): void;
 	/** A no-op wherever one finger moves the map already. */
 	setOneFingerPan(enabled: boolean): void;
 	/** `ease` is cut to a jump by the renderer when the reader prefers reduced motion. */
@@ -48,6 +51,7 @@ export interface AtlasSceneRequest {
 	container: HTMLElement;
 	camera: AtlasCamera;
 	unitSystem: UnitSystem;
+	locale: Locale;
 	events: AtlasSceneEvents;
 	/** Aborted when the map is no longer wanted; a scene created after that is never handed back. */
 	signal: AbortSignal;

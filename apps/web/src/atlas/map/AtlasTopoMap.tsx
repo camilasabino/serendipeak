@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useCopy } from '../../i18n/catalog';
+import { useLocale } from '../../i18n/LocaleContext';
 import { RESET_GLYPH, ZOOM_IN_GLYPH, ZOOM_OUT_GLYPH } from '../../stage/controls/controlGlyphs';
 import { FullscreenControl } from '../../stage/controls/FullscreenControl';
 import { MarkerVisibilityControl } from '../../stage/controls/MarkerVisibilityControl';
@@ -9,15 +10,11 @@ import type { MarkerToggle } from '../../stage/controls/StageControls';
 import controlStyles from '../../stage/controls/StageControls.module.css';
 import { Tooltip, TooltipSuppressionProvider } from '../../stage/controls/Tooltip';
 import type { AtlasMarker } from '../../stage/globe/atlasMarkers';
-import type { NavigationHelpContext } from '../../stage/stageCopy';
+import type { NavigationHelpContext } from '../../stage/navigationGuide';
 import type { StageFullscreen } from '../../stage/useStageFullscreen';
 import { OneFingerControl } from '../../topo/OneFingerControl';
 import { useTouchScrollsPage } from '../../topo/pageScroll';
-import {
-	TOPO_ZOOM_GROUP_LABEL,
-	TOPO_ZOOM_IN_LABEL,
-	TOPO_ZOOM_OUT_LABEL
-} from '../../topo/topoCopy';
+import { TOPO_COPY } from '../../topo/topoCopy';
 import { TopoFailure } from '../../topo/TopoFailure';
 import styles from '../../topo/TopoMap.module.css';
 import type { TopoMapStatus } from '../../topo/TopoMapSession';
@@ -75,13 +72,15 @@ export function AtlasTopoMap({
 	const sessionRef = useRef<AtlasMapSession | undefined>(undefined);
 	const unitSystem = useUnitSystem();
 	const copy = useCopy(ATLAS_MAP_COPY);
+	const topoCopy = useCopy(TOPO_COPY);
+	const locale = useLocale();
 	const [status, setStatus] = useState<TopoMapStatus>('loading');
 	const [attempt, setAttempt] = useState(0);
 	const [helpOpen, setHelpOpen] = useState(false);
 	const [oneFinger, setOneFinger] = useState(false);
 	const { choice, activate, dismiss } = activation;
 	// Read when a session starts and when the scene reports, so neither rebuilds the map.
-	const latest = useRef({ markers, framing, unitSystem, activate, dismiss });
+	const latest = useRef({ markers, framing, unitSystem, locale, activate, dismiss });
 	const offersOneFinger = useTouchScrollsPage() && !fullscreen.active;
 	if (oneFinger && !offersOneFinger) {
 		setOneFinger(false);
@@ -103,8 +102,8 @@ export function AtlasTopoMap({
 	}, [status, onLoadingChange]);
 
 	useEffect(() => {
-		latest.current = { markers, framing, unitSystem, activate, dismiss };
-	}, [markers, framing, unitSystem, activate, dismiss]);
+		latest.current = { markers, framing, unitSystem, locale, activate, dismiss };
+	}, [markers, framing, unitSystem, locale, activate, dismiss]);
 
 	useEffect(() => {
 		const container = containerRef.current;
@@ -118,6 +117,7 @@ export function AtlasTopoMap({
 			framing: latest.current.framing,
 			markers: latest.current.markers,
 			unitSystem: latest.current.unitSystem,
+			locale: latest.current.locale,
 			onStatus: setStatus,
 			onActivate: (pressed) => latest.current.activate(pressed),
 			onViewChange: () => latest.current.dismiss()
@@ -143,6 +143,10 @@ export function AtlasTopoMap({
 	useEffect(() => {
 		sessionRef.current?.setUnitSystem(unitSystem);
 	}, [unitSystem]);
+
+	useEffect(() => {
+		sessionRef.current?.setLocale(locale);
+	}, [locale]);
 
 	// A map left behind by scrolling would keep every finger that lands on it, so the page's own
 	// scrolling returns once it is out of sight.
@@ -179,19 +183,19 @@ export function AtlasTopoMap({
 						<div className={controlStyles.navigation}>
 							<div
 								role="group"
-								aria-label={TOPO_ZOOM_GROUP_LABEL}
+								aria-label={topoCopy.zoomGroup}
 								className={buttonStyles.group}
 								data-stage-obstacle=""
 							>
 								<MapButton
-									label={TOPO_ZOOM_IN_LABEL}
+									label={topoCopy.zoomIn}
 									side="end"
 									onPress={() => sessionRef.current?.zoom('in')}
 								>
 									{ZOOM_IN_GLYPH}
 								</MapButton>
 								<MapButton
-									label={TOPO_ZOOM_OUT_LABEL}
+									label={topoCopy.zoomOut}
 									side="end"
 									onPress={() => sessionRef.current?.zoom('out')}
 								>

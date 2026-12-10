@@ -1,5 +1,6 @@
 import type { Continent, Coordinates, Country, Region } from '../api/contract';
 import type { Catalog } from '../i18n/catalog';
+import { HEMISPHERE_LETTERS } from '../i18n/hemispheres';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 
 const COORDINATE_DECIMALS = 4;
@@ -24,9 +25,13 @@ function formatAxis(
 	return `${magnitude}° ${value < 0 ? negativeLabel : positiveLabel}`;
 }
 
-export function formatCoordinates({ latitude, longitude }: Coordinates): string {
-	const formattedLatitude = formatAxis(latitude, 'N', 'S', [0]);
-	const formattedLongitude = formatAxis(longitude, 'E', 'W', [0, 180]);
+export function formatCoordinates(
+	{ latitude, longitude }: Coordinates,
+	locale: Locale = DEFAULT_LOCALE
+): string {
+	const { north, south, east, west } = HEMISPHERE_LETTERS[locale];
+	const formattedLatitude = formatAxis(latitude, north, south, [0]);
+	const formattedLongitude = formatAxis(longitude, east, west, [0, 180]);
 
 	return `${formattedLatitude}, ${formattedLongitude}`;
 }

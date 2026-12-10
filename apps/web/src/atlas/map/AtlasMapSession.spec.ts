@@ -31,6 +31,7 @@ function fakeScene(request: AtlasSceneRequest) {
 		setMarkers: vi.fn(),
 		highlight: vi.fn(),
 		setUnitSystem: vi.fn(),
+		setLocale: vi.fn(),
 		setOneFingerPan: vi.fn(),
 		moveCamera: vi.fn((next: AtlasCamera) => {
 			camera = next;
@@ -76,6 +77,7 @@ function open({
 		framing,
 		markers,
 		unitSystem: 'metric',
+		locale: 'en',
 		onStatus,
 		onActivate: vi.fn(),
 		onViewChange: vi.fn()

@@ -8,8 +8,8 @@ const render = (reading: Parameters<typeof ScaleBar>[0]['reading']) =>
 	renderToStaticMarkup(<ScaleBar reading={reading} />);
 
 describe('ScaleBar', () => {
-	it('renders the existing reading label and a bar as wide as the reading', () => {
-		const html = render({ label: '2 km', meters: 2000, widthPx: 96.4 });
+	it('words the reading and draws a bar as wide as it', () => {
+		const html = render({ meters: 2000, system: 'metric', widthPx: 96.4 });
 
 		expect(html).toContain('2 km');
 		expect(html).toContain('width="96"');
@@ -17,14 +17,14 @@ describe('ScaleBar', () => {
 	});
 
 	it('names the label for assistive technology and hides the drawing', () => {
-		const html = render({ label: '500 m', meters: 500, widthPx: 80 });
+		const html = render({ meters: 500, system: 'metric', widthPx: 80 });
 
 		expect(html).toMatch(/Scale:<\/span> 500 m/);
 		expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
 	});
 
 	it('keeps a drawable bar for a very short reading', () => {
-		expect(render({ label: '1 m', meters: 1, widthPx: 0.2 })).toContain('width="2"');
+		expect(render({ meters: 1, system: 'metric', widthPx: 0.2 })).toContain('width="2"');
 	});
 
 	it('renders nothing, and no placeholder, while the scale is unavailable', () => {
@@ -34,7 +34,7 @@ describe('ScaleBar', () => {
 	it('is drawn where the view is sampled', () => {
 		const wide = scaleSpecForStage(WRAPPED_CREDITS_STAGE_PX);
 		const narrow = scaleSpecForStage(WRAPPED_CREDITS_STAGE_PX - 1);
-		const html = render({ label: '2 km', meters: 2000, widthPx: 96 });
+		const html = render({ meters: 2000, system: 'metric', widthPx: 96 });
 
 		expect(html).toContain(`--scale-inset:${wide.insetPx}px`);
 		expect(html).toContain(`--scale-bottom:${wide.bottomPx}px`);

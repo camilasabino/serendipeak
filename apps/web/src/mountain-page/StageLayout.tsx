@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { MountainIndexEntry } from '../api/contract';
-import { ATLAS_STAGE_LABEL } from '../atlas/atlasCopy';
+import { useLocale } from '../i18n/LocaleContext';
+import { ATLAS_COPY } from '../atlas/atlasCopy';
 import { AtlasViewProvider, useAtlasBrowse } from '../atlas/AtlasViewContext';
 import { AtlasViewStore } from '../atlas/AtlasViewStore';
 import { AtlasMapMemory, type AtlasFraming } from '../atlas/map/atlasMapPolicy';
@@ -73,6 +74,7 @@ export function StageLayout({
 	children
 }: StageLayoutProps) {
 	const coordinator = useTransitionCoordinator();
+	const locale = useLocale();
 	const [store] = useState(() => new SceneStore());
 	const [openContinents] = useState(() => new Set<string>());
 	const [atlasView] = useState(() => new AtlasViewStore());
@@ -161,7 +163,11 @@ export function StageLayout({
 						<StageShell
 							ref={stageRef}
 							store={store}
-							label={onAtlas ? ATLAS_STAGE_LABEL : revealLabel(model.kind === 'daily')}
+							label={
+								onAtlas
+									? ATLAS_COPY[locale].stageLabel
+									: revealLabel(model.kind === 'daily', locale)
+							}
 							className={styles.stage}
 							terrainHidden={onTopo}
 							// Fullscreen has no sheet beside it to open or close.

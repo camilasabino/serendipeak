@@ -1,3 +1,5 @@
+import { INTEGER_FORMAT } from '../../i18n/format';
+import { DEFAULT_LOCALE, type Locale } from '../../i18n/locales';
 import { DEFAULT_UNIT_SYSTEM, METERS_PER_FOOT, type UnitSystem } from '../../units/unitSystem';
 
 export interface ScaleSpec {
@@ -8,8 +10,9 @@ export interface ScaleSpec {
 
 export interface ScaleReading {
 	widthPx: number;
+	/** The round distance the bar spans, and the unit system it is round in; worded where it is shown. */
 	meters: number;
-	label: string;
+	system: UnitSystem;
 }
 
 const NARROW_STAGE_PX = 560;
@@ -24,8 +27,6 @@ const NICE_STEPS = [1, 2, 5] as const;
 const FEET_PER_MILE = 5280;
 const METERS_PER_MILE = FEET_PER_MILE * METERS_PER_FOOT;
 const ROUNDING_TOLERANCE = 1e-9;
-
-const integerFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 
 export function scaleSpecForStage(stageWidth: number): ScaleSpec {
 	const measured = stageWidth > 0;
@@ -78,7 +79,12 @@ export function niceDistanceMeters(
 	return feet === undefined ? undefined : feet * METERS_PER_FOOT;
 }
 
-export function formatDistance(meters: number, system: UnitSystem = DEFAULT_UNIT_SYSTEM): string {
+export function formatDistance(
+	meters: number,
+	system: UnitSystem = DEFAULT_UNIT_SYSTEM,
+	locale: Locale = DEFAULT_LOCALE
+): string {
+	const integerFormat = INTEGER_FORMAT[locale];
 	if (system === 'imperial') {
 		const feet = meters / METERS_PER_FOOT;
 		if (feet >= FEET_PER_MILE * (1 - ROUNDING_TOLERANCE)) {
@@ -114,5 +120,5 @@ export function scaleBarFor(
 	if (!Number.isFinite(widthPx) || widthPx <= 0) {
 		return undefined;
 	}
-	return { widthPx, meters, label: formatDistance(meters, system) };
+	return { widthPx, meters, system };
 }

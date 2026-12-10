@@ -1,19 +1,11 @@
+import { DEFAULT_LOCALE, type Locale } from '../../i18n/locales';
+import { STAGE_COPY } from '../stageCopy';
+
 const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 const VERTICAL_LOOK_EPSILON = 0.001;
 const HORIZONTAL_EPSILON_METERS = 1e-6;
 
 export type CardinalLabel = (typeof CARDINALS)[number];
-
-const SPOKEN: Record<CardinalLabel, string> = {
-	N: 'north',
-	NE: 'northeast',
-	E: 'east',
-	SE: 'southeast',
-	S: 'south',
-	SW: 'southwest',
-	W: 'west',
-	NW: 'northwest'
-};
 
 export interface ViewOrientation {
 	viewHeadingDegrees: number;
@@ -49,22 +41,31 @@ export function cardinalLabel(degrees: number): CardinalLabel | undefined {
 	return CARDINALS[Math.floor(((normalized + 22.5) % 360) / 45)];
 }
 
-export function formatBearing(degrees: number): string | undefined {
+// `CardinalLabel` identifies a direction; the letters shown for it are the reader's language's.
+export function formatBearing(
+	degrees: number,
+	locale: Locale = DEFAULT_LOCALE
+): string | undefined {
 	const shown = displayHeadingDegrees(degrees);
 	const cardinal = cardinalLabel(degrees);
 	if (!Number.isFinite(shown) || !cardinal) {
 		return undefined;
 	}
-	return `${shown}° · ${cardinal}`;
+	return `${shown}° · ${STAGE_COPY[locale].compass.letters[cardinal]}`;
 }
 
-export function compassSpokenLabel(degrees: number): string | undefined {
+export function compassSpokenLabel(
+	degrees: number,
+	locale: Locale = DEFAULT_LOCALE
+): string | undefined {
 	const shown = displayHeadingDegrees(degrees);
 	const cardinal = cardinalLabel(degrees);
 	if (!Number.isFinite(shown) || !cardinal) {
 		return undefined;
 	}
-	return `Compass. Looking ${shown} degrees ${SPOKEN[cardinal]}.`;
+	const { spoken, directions } = STAGE_COPY[locale].compass;
+
+	return spoken(shown, directions[cardinal]);
 }
 
 export function compassRoseRotationDegrees(headingDegrees: number): number {

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ScaleReading } from './scaleBar';
 import { ScaleTracker } from './scaleTracker';
 
-const KM: ScaleReading = { widthPx: 100, meters: 1000, label: '1 km' };
+const KM: ScaleReading = { widthPx: 100, meters: 1000, system: 'metric' };
 
 function harness(initial: ScaleReading | undefined) {
 	let reading: ScaleReading | undefined = initial;
@@ -96,7 +96,7 @@ describe('scale tracker', () => {
 		const scene = harness(KM);
 		scene.runNext();
 		scene.advance(500);
-		const next: ScaleReading = { widthPx: 90, meters: 500, label: '500 m' };
+		const next: ScaleReading = { widthPx: 90, meters: 500, system: 'metric' };
 		scene.set(next);
 
 		scene.trigger();
@@ -105,11 +105,11 @@ describe('scale tracker', () => {
 		expect(scene.published).toEqual([KM, next]);
 	});
 
-	it('republishes a reading whose only change is its wording, as a change of unit makes', () => {
+	it('republishes a reading whose only change is its unit system', () => {
 		const scene = harness(KM);
 		scene.runNext();
 		scene.advance(500);
-		const reworded: ScaleReading = { ...KM, label: '3,281 ft' };
+		const reworded: ScaleReading = { ...KM, system: 'imperial' };
 		scene.set(reworded);
 
 		scene.tracker.refresh();
@@ -118,21 +118,21 @@ describe('scale tracker', () => {
 		expect(scene.published).toEqual([KM, reworded]);
 	});
 
-	it('words the last change once when refreshed in a burst', () => {
+	it('measures the last change once when refreshed in a burst', () => {
 		const scene = harness(KM);
 		scene.runNext();
 		scene.advance(500);
 
-		scene.set({ ...KM, label: '3,281 ft' });
+		scene.set({ ...KM, system: 'imperial' });
 		scene.tracker.refresh();
 		scene.set(KM);
 		scene.tracker.refresh();
-		scene.set({ ...KM, label: '3,281 ft' });
+		scene.set({ ...KM, system: 'imperial' });
 		scene.tracker.refresh();
 
 		expect(scene.queue).toHaveLength(1);
 		scene.runNext();
-		expect(scene.published.map((reading) => reading?.label)).toEqual(['1 km', '3,281 ft']);
+		expect(scene.published.map((reading) => reading?.system)).toEqual(['metric', 'imperial']);
 	});
 
 	it('hides the scale as soon as a measurement is invalid', () => {
@@ -151,7 +151,7 @@ describe('scale tracker', () => {
 		const scene = harness(KM);
 		scene.runNext();
 		scene.advance(500);
-		scene.set({ widthPx: 64, meters: 500, label: '500 m' });
+		scene.set({ widthPx: 64, meters: 500, system: 'metric' });
 
 		scene.tracker.refresh();
 		scene.runNext();

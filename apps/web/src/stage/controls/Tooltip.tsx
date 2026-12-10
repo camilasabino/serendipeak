@@ -9,7 +9,7 @@ import {
 	type PointerEvent,
 	type ReactNode
 } from 'react';
-import { intersectBoxes, tooltipShift } from './tooltipShift';
+import { placeTooltip } from './tooltipShift';
 import styles from './Tooltip.module.css';
 
 /** While true no tooltip shows, so none can lie over a panel the reader has opened. */
@@ -60,14 +60,7 @@ export function Tooltip({ text, side, children }: TooltipProps) {
 		if (!visible || !tooltip) {
 			return;
 		}
-		tooltip.style.setProperty('--tooltip-shift-x', '0px');
-		tooltip.style.setProperty('--tooltip-shift-y', '0px');
-		const stage = anchorRef.current?.closest<HTMLElement>('[data-stage]');
-		const viewport = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
-		const bounds = stage ? intersectBoxes(stage.getBoundingClientRect(), viewport) : viewport;
-		const shift = tooltipShift(tooltip.getBoundingClientRect(), bounds);
-		tooltip.style.setProperty('--tooltip-shift-x', `${shift.x}px`);
-		tooltip.style.setProperty('--tooltip-shift-y', `${shift.y}px`);
+		placeTooltip(tooltip, anchorRef.current);
 	}, [visible, text]);
 
 	const onPointerEnter = (event: PointerEvent) => {

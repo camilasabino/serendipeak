@@ -10,6 +10,7 @@ import type {
 	Viewer
 } from 'cesium';
 import { formatElevation } from '../../../formatElevation';
+import { DEFAULT_LOCALE, type Locale } from '../../../i18n/locales';
 import { DEFAULT_UNIT_SYSTEM, type UnitSystem } from '../../../units/unitSystem';
 import {
 	ATLAS_MARKER_STYLE,
@@ -140,6 +141,7 @@ export class AtlasMarkers {
 	private emphasized: string | undefined;
 	private preview: Preview | undefined;
 	private units: UnitSystem = DEFAULT_UNIT_SYSTEM;
+	private locale: Locale = DEFAULT_LOCALE;
 	private refreshing = false;
 	private shown = false;
 	private released = false;
@@ -280,7 +282,19 @@ export class AtlasMarkers {
 			return;
 		}
 		this.units = system;
+		this.redrawPreview();
+	}
 
+	/** The language of that elevation, redrawn on the same terms. */
+	setLocale(locale: Locale): void {
+		if (this.released || locale === this.locale) {
+			return;
+		}
+		this.locale = locale;
+		this.redrawPreview();
+	}
+
+	private redrawPreview(): void {
 		const preview = this.preview;
 		const entry = this.emphasized === undefined ? undefined : this.entries.get(this.emphasized);
 		if (!preview || !entry || this.viewer.isDestroyed()) {
@@ -439,7 +453,7 @@ export class AtlasMarkers {
 		this.options.sprites
 			.pill(
 				entry.marker.name,
-				formatElevation(entry.marker.elevationMeters, this.units),
+				formatElevation(entry.marker.elevationMeters, this.units, this.locale),
 				ratio,
 				maxContentWidth
 			)

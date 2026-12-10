@@ -45,7 +45,11 @@ function sameScale(a: ScaleReading | undefined, b: ScaleReading | undefined): bo
 	if (a === undefined || b === undefined) {
 		return a === b;
 	}
-	return a.label === b.label && Math.round(a.widthPx) === Math.round(b.widthPx);
+	return (
+		a.meters === b.meters &&
+		a.system === b.system &&
+		Math.round(a.widthPx) === Math.round(b.widthPx)
+	);
 }
 
 export class SceneStore {

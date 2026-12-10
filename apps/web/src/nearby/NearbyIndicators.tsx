@@ -2,16 +2,17 @@ import Link from 'next/link';
 import { useLayoutEffect, useRef } from 'react';
 import { mountainHref } from '../explore/navigate';
 import { formatElevation } from '../formatElevation';
+import { useCopy } from '../i18n/catalog';
+import { useLocale } from '../i18n/LocaleContext';
 import type { ScreenBox } from '../stage/globe/atlasMarkers';
 import { rootFontPixels } from '../stage/globe/marker';
 import type { SightedSummit } from '../stage/globe/summitSighting';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import type { NearbyMountain } from './findNearbyMountains';
 import { IndicatorLayout, type IndicatorSurface } from './IndicatorLayout';
+import { NEARBY_COPY } from './nearbyCopy';
 import styles from './NearbyIndicators.module.css';
 import type { SightingFeed } from './SightingFeed';
-
-export const NEARBY_INDICATORS_LABEL = 'Nearby mountains on the stage';
 
 /** Stage elements a mark must keep clear of carry this attribute. */
 const OBSTACLE_SELECTOR = '[data-stage-obstacle]';
@@ -54,8 +55,21 @@ export function sightedSummitsOf(mountains: readonly NearbyMountain[]): SightedS
  */
 export function NearbyIndicators({ mountains, sightings, reserved }: NearbyIndicatorsProps) {
 	const system = useUnitSystem();
+	const locale = useLocale();
+	const { onStageLabel } = useCopy(NEARBY_COPY);
 	const layerRef = useRef<HTMLDivElement>(null);
+	const labelRef = useRef(onStageLabel);
 	const slugs = mountains.map((mountain) => mountain.slug).join('\n');
+
+	// The layout names the group as marks come and go; a change of language renames it where it
+	// stands, without laying the marks out again.
+	useLayoutEffect(() => {
+		labelRef.current = onStageLabel;
+		const layer = layerRef.current;
+		if (layer?.hasAttribute('aria-label')) {
+			layer.setAttribute('aria-label', onStageLabel);
+		}
+	}, [onStageLabel]);
 
 	// A layout effect, so a list that changed never paints with the previous list's places.
 	useLayoutEffect(() => {
@@ -64,7 +78,7 @@ export function NearbyIndicators({ mountains, sightings, reserved }: NearbyIndic
 			return;
 		}
 
-		const surface = domSurface(layer, reserved);
+		const surface = domSurface(layer, () => labelRef.current, reserved);
 		const layout = new IndicatorLayout(slugs.split('\n'), surface);
 		const unsubscribe = sightings.subscribe((reading) => layout.update(reading));
 		// Labels change size with the unit, the fonts and the reader's text size.
@@ -91,7 +105,7 @@ export function NearbyIndicators({ mountains, sightings, reserved }: NearbyIndic
 	return (
 		<div ref={layerRef} className={styles.layer}>
 			{mountains.map((mountain) => {
-				const elevation = formatElevation(mountain.elevationMeters, system);
+				const elevation = formatElevation(mountain.elevationMeters, system, locale);
 
 				return (
 					<Link
@@ -133,6 +147,7 @@ interface Parts {
 
 function domSurface(
 	layer: HTMLElement,
+	label: () => string,
 	reserved: (() => readonly ScreenBox[]) | undefined
 ): IndicatorSurface & { parts: HTMLElement[] } {
 	const marks = new Map<string, Parts>();
@@ -241,7 +256,7 @@ function domSurface(
 			// An empty group would be announced as a landmark with nothing in it.
 			if (count > 0) {
 				layer.setAttribute('role', 'group');
-				layer.setAttribute('aria-label', NEARBY_INDICATORS_LABEL);
+				layer.setAttribute('aria-label', label());
 			} else {
 				layer.removeAttribute('role');
 				layer.removeAttribute('aria-label');

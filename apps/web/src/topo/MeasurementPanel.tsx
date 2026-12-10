@@ -1,26 +1,12 @@
 import { useId, useRef, type KeyboardEvent, type Ref } from 'react';
+import { useCopy } from '../i18n/catalog';
+import { useLocale } from '../i18n/LocaleContext';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import { pathOf, type MeasurementState } from './measurement';
 import { describeSegments, measurementPrompt } from './measurementCopy';
 import { describeMeasuredDistance } from './measurementFormat';
 import styles from '../inspection/ToolPanel.module.css';
-import {
-	TOPO_MEASURE_CENTER_LABEL,
-	TOPO_MEASURE_CLEAR_LABEL,
-	TOPO_MEASURE_DONE_LABEL,
-	TOPO_MEASURE_FINISH_LABEL,
-	TOPO_MEASURE_FINISH_NAME,
-	TOPO_MEASURE_GROUP_LABEL,
-	TOPO_MEASURE_LABEL,
-	TOPO_MEASURE_NEW_LABEL,
-	TOPO_MEASURE_RESULT_LABEL,
-	TOPO_MEASURE_UNDO_LABEL,
-	TOPO_MEASURE_UNDO_NAME
-} from './topoCopy';
-
-// The cells a finished measurement no longer uses. In one row they stay, invisible and out of reach,
-// so the card keeps its width and its place and Done stays where it was; upright they take no room.
-const VACANT = [TOPO_MEASURE_UNDO_LABEL, TOPO_MEASURE_FINISH_LABEL, TOPO_MEASURE_CLEAR_LABEL];
+import { TOPO_COPY } from './topoCopy';
 
 interface MeasurementPanelProps {
 	state: MeasurementState;
@@ -56,6 +42,8 @@ export function MeasurementPanel({
 	markCenterRef
 }: MeasurementPanelProps) {
 	const system = useUnitSystem();
+	const copy = useCopy(TOPO_COPY).measure;
+	const locale = useLocale();
 	const promptId = useId();
 	const panelRef = useRef<HTMLDivElement>(null);
 	if (state.phase === 'inactive') {
@@ -63,9 +51,14 @@ export function MeasurementPanel({
 	}
 	const path = pathOf(state);
 	const legs = path?.legsKm.length ?? 0;
-	const prompt = measurementPrompt(state);
-	const distance = path && legs > 0 ? describeMeasuredDistance(path.distanceKm, system) : undefined;
+	const prompt = measurementPrompt(state, locale);
+	const distance =
+		path && legs > 0 ? describeMeasuredDistance(path.distanceKm, system, locale) : undefined;
 	const finished = state.phase === 'finished';
+	// The cells a finished measurement no longer uses. In one row they stay, invisible and out of
+	// reach, so the card keeps its width and its place and Done stays where it was; upright they take
+	// no room.
+	const vacant = [copy.undo, copy.finish, copy.clear];
 
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		if (event.key === 'Escape') {
@@ -82,23 +75,23 @@ export function MeasurementPanel({
 		<div
 			ref={panelRef}
 			role="group"
-			aria-label={TOPO_MEASURE_GROUP_LABEL}
+			aria-label={copy.group}
 			tabIndex={-1}
 			className={styles.panel}
 			data-stage-obstacle=""
 			data-measurement-panel=""
 			onKeyDown={onKeyDown}
 		>
-			<p className={styles.heading}>{TOPO_MEASURE_LABEL}</p>
+			<p className={styles.heading}>{copy.label}</p>
 			{distance ? (
 				<div id={promptId}>
-					<p className={styles.caption}>{TOPO_MEASURE_RESULT_LABEL}</p>
+					<p className={styles.caption}>{copy.total}</p>
 					<div className={styles.total}>
 						<p className={styles.figure} data-measurement-figure="">
 							<span className={styles.value}>{distance.value}</span>{' '}
 							<span className={styles.unit}>{distance.unit}</span>
 						</p>
-						<p className={styles.detail}>{describeSegments(legs)}</p>
+						<p className={styles.detail}>{describeSegments(legs, locale)}</p>
 					</div>
 				</div>
 			) : (
@@ -110,15 +103,15 @@ export function MeasurementPanel({
 				{finished ? (
 					<>
 						<button type="button" className={`${styles.action} ${styles.wide}`} onClick={onNew}>
-							{TOPO_MEASURE_NEW_LABEL}
+							{copy.newMeasurement}
 						</button>
-						{VACANT.map((label) => (
+						{vacant.map((label) => (
 							<span key={label} className={`${styles.action} ${styles.vacant}`} aria-hidden="true">
 								{label}
 							</span>
 						))}
 						<button type="button" className={styles.action} onClick={onDone}>
-							{TOPO_MEASURE_DONE_LABEL}
+							{copy.done}
 						</button>
 					</>
 				) : (
@@ -130,25 +123,25 @@ export function MeasurementPanel({
 							aria-describedby={promptId}
 							onClick={onMarkCenter}
 						>
-							{TOPO_MEASURE_CENTER_LABEL}
+							{copy.center}
 						</button>
 						<button
 							type="button"
 							className={`${styles.action} ${styles.quiet}`}
-							aria-label={TOPO_MEASURE_UNDO_NAME}
+							aria-label={copy.undoName}
 							aria-disabled={path === undefined}
 							onClick={path === undefined ? undefined : onUndo}
 						>
-							{TOPO_MEASURE_UNDO_LABEL}
+							{copy.undo}
 						</button>
 						<button
 							type="button"
 							className={`${styles.action} ${styles.primary}`}
-							aria-label={TOPO_MEASURE_FINISH_NAME}
+							aria-label={copy.finishName}
 							aria-disabled={legs === 0}
 							onClick={legs === 0 ? undefined : finish}
 						>
-							{TOPO_MEASURE_FINISH_LABEL}
+							{copy.finish}
 						</button>
 						<button
 							type="button"
@@ -156,10 +149,10 @@ export function MeasurementPanel({
 							aria-disabled={state.phase === 'first'}
 							onClick={state.phase === 'first' ? undefined : onClear}
 						>
-							{TOPO_MEASURE_CLEAR_LABEL}
+							{copy.clear}
 						</button>
 						<button type="button" className={styles.action} onClick={onDone}>
-							{TOPO_MEASURE_DONE_LABEL}
+							{copy.done}
 						</button>
 					</>
 				)}

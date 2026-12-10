@@ -1,12 +1,6 @@
 import type { ZoomDirection } from '../globe/zoomStep';
-import {
-	TOOLTIP_UNAVAILABLE,
-	ZOOM_GROUP_LABEL,
-	ZOOM_IN_LABEL,
-	ZOOM_IN_TOOLTIP,
-	ZOOM_OUT_LABEL,
-	ZOOM_OUT_TOOLTIP
-} from '../stageCopy';
+import { useCopy } from '../../i18n/catalog';
+import { STAGE_COPY } from '../stageCopy';
 import { ZOOM_IN_GLYPH, ZOOM_OUT_GLYPH } from './controlGlyphs';
 import styles from './StageButton.module.css';
 import { Tooltip } from './Tooltip';
@@ -17,9 +11,12 @@ interface ZoomControlsProps {
 }
 
 export function ZoomControls({ enabled, onZoom }: ZoomControlsProps) {
+	const copy = useCopy(STAGE_COPY);
+	const { tooltips } = copy;
+
 	return (
-		<div role="group" aria-label={ZOOM_GROUP_LABEL} className={styles.group} data-stage-obstacle="">
-			<Tooltip text={enabled ? ZOOM_IN_TOOLTIP : TOOLTIP_UNAVAILABLE} side="end">
+		<div role="group" aria-label={copy.zoomGroup} className={styles.group} data-stage-obstacle="">
+			<Tooltip text={enabled ? tooltips.zoomIn : tooltips.unavailable} side="end">
 				<button
 					type="button"
 					className={styles.button}
@@ -29,10 +26,10 @@ export function ZoomControls({ enabled, onZoom }: ZoomControlsProps) {
 					<svg viewBox="0 0 24 24" aria-hidden="true">
 						{ZOOM_IN_GLYPH}
 					</svg>
-					<span className={styles.spoken}>{ZOOM_IN_LABEL}</span>
+					<span className={styles.spoken}>{copy.zoomIn}</span>
 				</button>
 			</Tooltip>
-			<Tooltip text={enabled ? ZOOM_OUT_TOOLTIP : TOOLTIP_UNAVAILABLE} side="end">
+			<Tooltip text={enabled ? tooltips.zoomOut : tooltips.unavailable} side="end">
 				<button
 					type="button"
 					className={styles.button}
@@ -42,7 +39,7 @@ export function ZoomControls({ enabled, onZoom }: ZoomControlsProps) {
 					<svg viewBox="0 0 24 24" aria-hidden="true">
 						{ZOOM_OUT_GLYPH}
 					</svg>
-					<span className={styles.spoken}>{ZOOM_OUT_LABEL}</span>
+					<span className={styles.spoken}>{copy.zoomOut}</span>
 				</button>
 			</Tooltip>
 		</div>

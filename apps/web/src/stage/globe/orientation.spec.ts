@@ -209,3 +209,19 @@ describe('framing changes view heading and leaves viewpoint', () => {
 		expect(shiftedHeading).not.toBeCloseTo(canonical.headingDegrees, 0);
 	});
 });
+
+describe('compass wording in Spanish', () => {
+	it.each([
+		[225, '225° · SO', 'suroeste'],
+		[270, '270° · O', 'oeste'],
+		[315, '315° · NO', 'noroeste'],
+		[45, '45° · NE', 'noreste']
+	])('reads a heading of %i° as %s', (heading, readout, direction) => {
+		expect(formatBearing(heading, 'es')).toBe(readout);
+		expect(compassSpokenLabel(heading, 'es')).toContain(direction);
+	});
+
+	it('leaves the direction identifiers as they are', () => {
+		expect(cardinalLabel(270)).toBe('W');
+	});
+});

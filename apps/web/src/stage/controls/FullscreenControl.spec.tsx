@@ -1,6 +1,19 @@
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { FullscreenControl } from './FullscreenControl';
+
+// The control reads the language, so it is called inside a render rather than on its own.
+function elementOf(control: () => ReactNode): ReactNode {
+	let element: ReactNode;
+	function Probe() {
+		element = control();
+		return null;
+	}
+	renderToStaticMarkup(<Probe />);
+
+	return element;
+}
 
 describe('FullscreenControl', () => {
 	it('is a native button named for the action it performs', () => {
@@ -36,7 +49,7 @@ describe('FullscreenControl', () => {
 
 	it('runs the toggle command once per activation', () => {
 		const onToggle = vi.fn();
-		const element = FullscreenControl({ active: false, onToggle });
+		const element = elementOf(() => FullscreenControl({ active: false, onToggle }));
 		const { onClick } = (
 			element as unknown as { props: { children: { props: { onClick: () => void } } } }
 		).props.children.props;

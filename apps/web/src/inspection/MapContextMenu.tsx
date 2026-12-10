@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useCopy } from '../i18n/catalog';
 import { clampMenuPosition } from './contextMenuPlacement';
 import styles from './MapContextMenu.module.css';
 import type { ContextMenuState } from './PlaceContextMenu';
-import { CONTEXT_COPY_LABEL, CONTEXT_INSPECT_LABEL, CONTEXT_MENU_LABEL } from './inspectionCopy';
+import { INSPECTION_COPY } from './inspectionCopy';
 
 /** Keeps the menu off the stage's edges, as the other overlays keep off them. */
 const EDGE_MARGIN_PX = 8;
@@ -31,6 +32,7 @@ export function MapContextMenu({
 	onCopy,
 	onClose
 }: MapContextMenuProps) {
+	const copy = useCopy(INSPECTION_COPY);
 	const rootRef = useRef<HTMLDivElement>(null);
 
 	// Measured before paint, so the menu never shows at the pointer first and then jumps.
@@ -110,7 +112,7 @@ export function MapContextMenu({
 		<div
 			ref={rootRef}
 			role="group"
-			aria-label={CONTEXT_MENU_LABEL}
+			aria-label={copy.contextMenu}
 			className={styles.menu}
 			data-map-context-menu=""
 			onKeyDown={onMenuKeyDown}
@@ -123,10 +125,10 @@ export function MapContextMenu({
 			}}
 		>
 			<button type="button" className={styles.item} onClick={onInspect}>
-				{CONTEXT_INSPECT_LABEL}
+				{copy.contextInspect}
 			</button>
 			<button type="button" className={styles.item} onClick={onCopy}>
-				{CONTEXT_COPY_LABEL}
+				{copy.contextCopy}
 			</button>
 		</div>
 	);

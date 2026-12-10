@@ -7,16 +7,16 @@ import {
 	type FocusEvent,
 	type KeyboardEvent as ReactKeyboardEvent
 } from 'react';
+import { useCopy } from '../../i18n/catalog';
+import { useLocale } from '../../i18n/LocaleContext';
 import {
-	CLOSE_NAVIGATION_HELP_LABEL,
-	GUIDE_TAB_LABELS,
+	GUIDE_COPY,
 	GUIDE_TABS,
-	NAVIGATION_HELP_LABEL,
-	NAVIGATION_HELP_TOOLTIP,
 	navigationGuide,
 	type GuideTab,
 	type NavigationHelpContext
-} from '../stageCopy';
+} from '../navigationGuide';
+import { STAGE_COPY } from '../stageCopy';
 import { GuideIcon } from './GuideIcon';
 import buttonStyles from './StageButton.module.css';
 import styles from './NavigationHelp.module.css';
@@ -34,6 +34,9 @@ export function NavigationHelp({
 	/** Tells the stage while the panel is open, so nothing else is drawn over it. */
 	onOpenChange?: (open: boolean) => void;
 }) {
+	const copy = useCopy(STAGE_COPY);
+	const { tabs } = useCopy(GUIDE_COPY);
+	const locale = useLocale();
 	const [open, setOpen] = useState(false);
 	const [tab, setTab] = useState<GuideTab>('mouse');
 	const rootRef = useRef<HTMLDivElement>(null);
@@ -43,7 +46,7 @@ export function NavigationHelp({
 	const titleId = useId();
 	const tabsId = useId();
 	const tabRefs = useRef<Partial<Record<GuideTab, HTMLButtonElement | null>>>({});
-	const guide = navigationGuide(context);
+	const guide = navigationGuide(context, locale);
 
 	const close = useCallback((restoreFocus: boolean) => {
 		setOpen(false);
@@ -123,7 +126,7 @@ export function NavigationHelp({
 
 	return (
 		<div ref={rootRef} onBlur={onBlur} data-stage-obstacle="">
-			<Tooltip text={NAVIGATION_HELP_TOOLTIP} side="end">
+			<Tooltip text={copy.tooltips.navigationHelp} side="end">
 				<button
 					ref={triggerRef}
 					type="button"
@@ -137,7 +140,7 @@ export function NavigationHelp({
 						<path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.8v.5" />
 						<path d="M12 17.3v.2" />
 					</svg>
-					<span className={buttonStyles.spoken}>{NAVIGATION_HELP_LABEL}</span>
+					<span className={buttonStyles.spoken}>{copy.navigationHelp}</span>
 				</button>
 			</Tooltip>
 			<section
@@ -152,16 +155,16 @@ export function NavigationHelp({
 			>
 				<div className={styles.header}>
 					<h2 id={titleId} className={styles.title}>
-						{NAVIGATION_HELP_LABEL}
+						{copy.navigationHelp}
 					</h2>
 					<button type="button" className={styles.close} onClick={() => close(true)}>
 						<svg viewBox="0 0 24 24" aria-hidden="true">
 							<path d="M6 6l12 12M18 6L6 18" />
 						</svg>
-						<span className={buttonStyles.spoken}>{CLOSE_NAVIGATION_HELP_LABEL}</span>
+						<span className={buttonStyles.spoken}>{copy.closeNavigationHelp}</span>
 					</button>
 				</div>
-				<div role="tablist" aria-label="Guide sections" className={styles.tabs}>
+				<div role="tablist" aria-label={copy.guideSections} className={styles.tabs}>
 					{GUIDE_TABS.map((name) => (
 						<button
 							key={name}
@@ -178,7 +181,7 @@ export function NavigationHelp({
 							onClick={() => setTab(name)}
 							onKeyDown={onTabKeyDown}
 						>
-							{GUIDE_TAB_LABELS[name]}
+							{tabs[name]}
 						</button>
 					))}
 				</div>

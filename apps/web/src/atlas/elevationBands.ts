@@ -52,6 +52,23 @@ export function bandBounds(floor: number, system: UnitSystem): { min: number; ma
 	};
 }
 
+/** The first and last whole numbers of the displayed unit that fall within a band of another. */
+export function bandWholeBounds(
+	floor: number,
+	system: UnitSystem,
+	displayed: UnitSystem
+): { low: number; top: number } {
+	if (displayed === system) {
+		return { low: floor, top: floor + ELEVATION_BAND_SIZE - 1 };
+	}
+	const { min, max } = bandBounds(floor, system);
+
+	return {
+		low: Math.ceil(elevationIn(min, displayed)),
+		top: Math.ceil(elevationIn(max, displayed)) - 1
+	};
+}
+
 /**
  * The lower bound of the band an elevation in meters falls in, read from the unrounded
  * conversion. Dividing by 0.3048 can land a hair under a whole number of feet (2,133.6 m gives

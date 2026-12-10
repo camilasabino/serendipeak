@@ -10,6 +10,7 @@ import type {
 	AtlasSceneEvents,
 	CreateAtlasMapScene
 } from '../../atlas/map/AtlasMapScene';
+import type { Locale } from '../../i18n/locales';
 import { contains } from '../../nearby/screenBoxes';
 import type { AtlasMarker, ScreenBox } from '../../stage/globe/atlasMarkers';
 import type { PointerPrecision } from '../../stage/globe/markerHits';
@@ -25,9 +26,11 @@ import {
 	createFlatMap,
 	sizeOf,
 	watchView,
+	type CornerStack,
 	type StackCorner,
 	type ViewWatch
 } from './baseMap';
+import { rewordMap } from './mapWording';
 import { ScaleControl } from './ScaleControl';
 
 const ZOOM_STEP = 1;
@@ -80,7 +83,7 @@ class MapLibreAtlasScene implements AtlasMapScene {
 	private readonly scale: ScaleControl;
 	private readonly markers: AtlasMarkerLayer;
 	private readonly gestures: CooperativeGestures;
-	private readonly moveStack: (corner: StackCorner) => void;
+	private readonly stack: CornerStack;
 	private readonly view: ViewWatch;
 	private destroyed = false;
 
@@ -88,20 +91,27 @@ class MapLibreAtlasScene implements AtlasMapScene {
 		container: HTMLElement,
 		camera: AtlasCamera,
 		unitSystem: UnitSystem,
+		locale: Locale,
 		private readonly events: AtlasSceneEvents
 	) {
-		this.gestures = new CooperativeGestures(container);
+		this.gestures = new CooperativeGestures(container, locale);
 		this.map = createFlatMap({
 			container,
+			locale,
 			center: [camera.longitude, camera.latitude],
 			zoom: camera.zoom,
 			minZoom: zoomFloor(sizeOf(container), camera.zoom),
 			maxZoom: ATLAS_MAP_ZOOM_MAX,
 			cooperativeGestures: this.gestures.wanted()
 		});
-		this.scale = new ScaleControl(unitSystem, scaleMaxWidthPx(container.clientWidth));
-		this.moveStack = addCornerControls(this.map, this.scale, stackCorner(container.clientWidth));
-		this.markers = new AtlasMarkerLayer(this.map, unitSystem, () => [
+		this.scale = new ScaleControl(unitSystem, locale, scaleMaxWidthPx(container.clientWidth));
+		this.stack = addCornerControls(
+			this.map,
+			this.scale,
+			locale,
+			stackCorner(container.clientWidth)
+		);
+		this.markers = new AtlasMarkerLayer(this.map, unitSystem, locale, () => [
 			...cornerControlBoxes(this.map),
 			...stageControlBoxes(container)
 		]);
@@ -126,6 +136,16 @@ class MapLibreAtlasScene implements AtlasMapScene {
 		if (!this.destroyed) {
 			this.scale.setUnitSystem(system);
 			this.markers.setUnitSystem(system);
+		}
+	}
+
+	setLocale(locale: Locale): void {
+		if (!this.destroyed) {
+			this.scale.setLocale(locale);
+			this.stack.setLocale(locale);
+			this.markers.setLocale(locale);
+			this.gestures.setLocale(locale);
+			rewordMap(this.map, locale);
 		}
 	}
 
@@ -180,7 +200,7 @@ class MapLibreAtlasScene implements AtlasMapScene {
 			const size = this.size();
 			this.scale.setMaxWidth(scaleMaxWidthPx(size.width));
 			this.map.setMinZoom(zoomFloor(size, this.map.getZoom()));
-			this.moveStack(stackCorner(size.width));
+			this.stack.moveTo(stackCorner(size.width));
 			this.markers.update();
 			this.events.onViewChange();
 		});
@@ -230,10 +250,11 @@ export const createMapLibreAtlasScene: CreateAtlasMapScene = async ({
 	container,
 	camera,
 	unitSystem,
+	locale,
 	events,
 	signal
 }) => {
 	signal.throwIfAborted();
 
-	return new MapLibreAtlasScene(container, camera, unitSystem, events);
+	return new MapLibreAtlasScene(container, camera, unitSystem, locale, events);
 };

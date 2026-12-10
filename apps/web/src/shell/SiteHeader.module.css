@@ -68,6 +68,11 @@
 	--language-reserve: 6rem;
 }
 
+/* Without a unit selector its room, about 4 rem of the row, makes up most of that. */
+.header[data-languages]:not([data-units]) {
+	--language-reserve: 2rem;
+}
+
 /* Compact: the menu button opens the panel below the header. Closed, the panel leaves the tab
    order and the accessibility tree. */
 .toggle {

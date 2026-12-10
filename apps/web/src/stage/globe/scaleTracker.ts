@@ -21,7 +21,11 @@ function sameReading(a: ScaleReading | undefined, b: ScaleReading | undefined): 
 	if (a === undefined || b === undefined) {
 		return a === b;
 	}
-	return a.label === b.label && Math.abs(a.widthPx - b.widthPx) < MIN_WIDTH_DELTA_PX;
+	return (
+		a.meters === b.meters &&
+		a.system === b.system &&
+		Math.abs(a.widthPx - b.widthPx) < MIN_WIDTH_DELTA_PX
+	);
 }
 
 export class ScaleTracker {

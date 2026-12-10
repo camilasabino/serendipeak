@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import type { Coordinates } from '../api/contract';
+import { useCopy } from '../i18n/catalog';
+import { useLocale } from '../i18n/LocaleContext';
+import type { Locale } from '../i18n/locales';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import type { UnitSystem } from '../units/unitSystem';
 import {
@@ -10,25 +13,9 @@ import {
 } from './elevation/terrainElevation';
 import type { InspectionState } from './inspection';
 import { writeToClipboard } from './clipboard';
-import { inspectionPrompt } from './inspectionCopy';
+import { INSPECTION_COPY, inspectionPrompt, type InspectionCopy } from './inspectionCopy';
 import { formatCoordinates, formatTerrainElevation } from './inspectionFormat';
 import styles from './InspectionPanel.module.css';
-import {
-	INSPECT_CENTER_LABEL,
-	INSPECT_COORDINATES_LABEL,
-	INSPECT_COPIED,
-	INSPECT_COPY_FAILED,
-	INSPECT_DATUM_LABEL,
-	INSPECT_DONE_LABEL,
-	INSPECT_ELEVATION_LABEL,
-	INSPECT_ELEVATION_LOADING,
-	INSPECT_ELEVATION_UNAVAILABLE,
-	INSPECT_COPY_NAME,
-	INSPECT_HEADING,
-	INSPECT_UPDATE_HINT,
-	INSPECT_LATITUDE_LABEL,
-	INSPECT_LONGITUDE_LABEL
-} from './inspectionCopy';
 import { COPY_GLYPH } from '../stage/controls/controlGlyphs';
 import { Tooltip } from '../stage/controls/Tooltip';
 import toolStyles from './ToolPanel.module.css';
@@ -71,10 +58,14 @@ export function InspectionPanel({
 	writeText = writeToClipboard
 }: InspectionPanelProps) {
 	const system = useUnitSystem();
+	const copy = useCopy(INSPECTION_COPY);
+	const locale = useLocale();
 	const headingId = useId();
 	const promptId = useId();
 	// Tied to the place it was about, so selecting another one leaves it behind without an effect.
-	const [notice, setNotice] = useState<{ place: Coordinates; text: string } | undefined>();
+	const [notice, setNotice] = useState<
+		{ place: Coordinates; outcome: 'copied' | 'copyFailed' } | undefined
+	>();
 	const timer = useRef<number | undefined>(undefined);
 	const selected = state.phase === 'selected' ? state.place : undefined;
 
@@ -83,23 +74,25 @@ export function InspectionPanel({
 	if (state.phase === 'inactive') {
 		return null;
 	}
-	const formatted = selected ? { ...formatCoordinates(selected), place: selected } : undefined;
-	const shownNotice = notice?.place === selected ? (notice?.text ?? '') : '';
-	const prompt = inspectionPrompt(state);
+	const formatted = selected
+		? { ...formatCoordinates(selected, locale), place: selected }
+		: undefined;
+	const shownNotice = notice && notice.place === selected ? copy[notice.outcome] : '';
+	const prompt = inspectionPrompt(state, locale);
 	const shownElevation = selected ? elevationOf(elevation, selected) : undefined;
 
-	const copy = async () => {
+	const copyPosition = async () => {
 		if (!formatted) {
 			return;
 		}
-		let outcome = INSPECT_COPIED;
+		let outcome: 'copied' | 'copyFailed' = 'copied';
 		try {
 			await writeText(formatted.copy);
 		} catch {
-			outcome = INSPECT_COPY_FAILED;
+			outcome = 'copyFailed';
 		}
 		window.clearTimeout(timer.current);
-		setNotice({ place: formatted.place, text: outcome });
+		setNotice({ place: formatted.place, outcome });
 		timer.current = window.setTimeout(() => setNotice(undefined), NOTICE_MS);
 	};
 
@@ -120,7 +113,7 @@ export function InspectionPanel({
 			onKeyDown={onKeyDown}
 		>
 			<p id={headingId} className={toolStyles.heading}>
-				{INSPECT_HEADING}
+				{copy.heading}
 			</p>
 			{formatted ? (
 				<>
@@ -129,25 +122,25 @@ export function InspectionPanel({
 							{/* The copy notice is written over the label in the same cell, so the card keeps its height. */}
 							<p className={styles.sectionLabel}>
 								<span data-hidden={shownNotice !== '' ? '' : undefined}>
-									{INSPECT_COORDINATES_LABEL}
+									{copy.coordinates}
 									<span className={styles.datum}>
 										<span aria-hidden="true" className={styles.dot}>
 											{' '}
 											·{' '}
 										</span>
-										{INSPECT_DATUM_LABEL}
+										{copy.datum}
 									</span>
 								</span>
 								<span role="status" className={styles.notice}>
 									{shownNotice}
 								</span>
 							</p>
-							<Tooltip text={INSPECT_COPY_NAME} side="start">
+							<Tooltip text={copy.copyName} side="start">
 								<button
 									type="button"
 									className={styles.copy}
-									aria-label={INSPECT_COPY_NAME}
-									onClick={() => void copy()}
+									aria-label={copy.copyName}
+									onClick={() => void copyPosition()}
 								>
 									<svg viewBox="0 0 24 24" aria-hidden="true">
 										{COPY_GLYPH}
@@ -157,27 +150,27 @@ export function InspectionPanel({
 						</div>
 						<dl className={styles.coordinates}>
 							<div>
-								<dt>{INSPECT_LATITUDE_LABEL}</dt>
+								<dt>{copy.latitude}</dt>
 								<dd>{formatted.latitudeLabel}</dd>
 							</div>
 							<div>
-								<dt>{INSPECT_LONGITUDE_LABEL}</dt>
+								<dt>{copy.longitude}</dt>
 								<dd>{formatted.longitudeLabel}</dd>
 							</div>
 						</dl>
 					</div>
 					{shownElevation ? (
 						<div className={styles.terrain}>
-							<p className={styles.terrainLabel}>{INSPECT_ELEVATION_LABEL}</p>
+							<p className={styles.terrainLabel}>{copy.elevation}</p>
 							<p
 								className={styles.terrainValue}
 								data-figure={shownElevation.phase === 'available' ? '' : undefined}
 							>
-								{elevationText(shownElevation, system)}
+								{elevationText(shownElevation, system, copy, locale)}
 							</p>
 						</div>
 					) : null}
-					<p className={styles.hint}>{INSPECT_UPDATE_HINT}</p>
+					<p className={styles.hint}>{copy.updateHint}</p>
 				</>
 			) : (
 				<p id={promptId} className={toolStyles.prompt}>
@@ -197,23 +190,28 @@ export function InspectionPanel({
 					aria-describedby={formatted ? undefined : promptId}
 					onClick={onMarkCenter}
 				>
-					{INSPECT_CENTER_LABEL}
+					{copy.center}
 				</button>
 				<button type="button" className={toolStyles.action} onClick={onDone}>
-					{INSPECT_DONE_LABEL}
+					{copy.done}
 				</button>
 			</div>
 		</div>
 	);
 }
 
-function elevationText(elevation: PlaceElevation, system: UnitSystem): string {
+function elevationText(
+	elevation: PlaceElevation,
+	system: UnitSystem,
+	copy: InspectionCopy,
+	locale: Locale
+): string {
 	switch (elevation.phase) {
 		case 'available':
-			return formatTerrainElevation(elevation.meters, system).text;
+			return formatTerrainElevation(elevation.meters, system, locale).text;
 		case 'unavailable':
-			return INSPECT_ELEVATION_UNAVAILABLE;
+			return copy.elevationUnavailable;
 		case 'loading':
-			return INSPECT_ELEVATION_LOADING;
+			return copy.elevationLoading;
 	}
 }

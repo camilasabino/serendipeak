@@ -5,6 +5,9 @@ export interface AtlasMapCopy {
 	resetLabel: string;
 	failureHint: string;
 	exitLabel: string;
+	/** The three-dimensional half of the mode switch, as the atlas names it. */
+	globeModeText: string;
+	globeModeLabel: string;
 }
 
 export const ATLAS_MAP_COPY: Catalog<AtlasMapCopy> = {
@@ -12,16 +15,16 @@ export const ATLAS_MAP_COPY: Catalog<AtlasMapCopy> = {
 		regionLabel: 'Topographic atlas',
 		resetLabel: 'Reset the map view',
 		failureHint: 'The globe and the mountain list are still available.',
-		exitLabel: 'Back to the globe'
+		exitLabel: 'Back to the globe',
+		globeModeText: 'Globe',
+		globeModeLabel: '3D globe'
 	},
 	es: {
 		regionLabel: 'Atlas topográfico',
 		resetLabel: 'Restablecer la vista del mapa',
 		failureHint: 'El globo y la lista de montañas siguen disponibles.',
-		exitLabel: 'Volver al globo'
+		exitLabel: 'Volver al globo',
+		globeModeText: 'Globo',
+		globeModeLabel: 'Globo 3D'
 	}
 };
-
-// The switch between the stage's views is written in English only, like the rest of the stage.
-export const ATLAS_GLOBE_MODE_TEXT = 'Globe';
-export const ATLAS_GLOBE_MODE_LABEL = '3D globe';

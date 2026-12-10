@@ -1,5 +1,13 @@
 import type { CSSProperties } from 'react';
-import { scaleSpecForStage, WRAPPED_CREDITS_STAGE_PX, type ScaleReading } from '../globe/scaleBar';
+import { useCopy } from '../../i18n/catalog';
+import { useLocale } from '../../i18n/LocaleContext';
+import {
+	formatDistance,
+	scaleSpecForStage,
+	WRAPPED_CREDITS_STAGE_PX,
+	type ScaleReading
+} from '../globe/scaleBar';
+import { STAGE_COPY } from '../stageCopy';
 import styles from './ScaleBar.module.css';
 
 const BAR_HEIGHT_PX = 8;
@@ -18,6 +26,8 @@ interface ScaleBarProps {
 }
 
 export function ScaleBar({ reading }: ScaleBarProps) {
+	const copy = useCopy(STAGE_COPY);
+	const locale = useLocale();
 	if (reading === undefined) {
 		return null;
 	}
@@ -28,7 +38,8 @@ export function ScaleBar({ reading }: ScaleBarProps) {
 	return (
 		<div className={styles.scale} style={PLACEMENT} data-stage-obstacle="">
 			<p className={styles.label}>
-				<span className={styles.spoken}>Scale:</span> {reading.label}
+				<span className={styles.spoken}>{copy.scale}</span>{' '}
+				{formatDistance(reading.meters, reading.system, locale)}
 			</p>
 			<svg
 				className={styles.bar}

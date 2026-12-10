@@ -5,12 +5,14 @@ import { documentTitle, type ErrorContent } from '../mountain-page/pageCopy';
 import { elevationUnit, type UnitSystem } from '../units/unitSystem';
 import type { FilterKey } from './atlasFilter';
 import { DEFAULT_ATLAS_SORT, type AtlasSort } from './atlasSort';
-import { ELEVATION_BAND_SIZE, type BandSelection } from './elevationBands';
+import { bandWholeBounds, type BandSelection } from './elevationBands';
 
 export interface AtlasCopy {
 	title: string;
 	description: string;
 	heading: string;
+	/** The stage's loader while the atlas is prepared. */
+	stageLabel: string;
 	lede: (count: number) => string;
 	/** Names the region that holds the navigation, filters and list; its headings say where the reader is. */
 	sectionLabel: string;
@@ -86,6 +88,7 @@ export const ATLAS_COPY: Catalog<AtlasCopy> = {
 		description:
 			'Every mountain on SerendiPeak on a 3D globe or a topographic map: see where each one rises, how high it is, and open its page.',
 		heading: 'Atlas',
+		stageLabel: 'Preparing the atlas...',
 		lede: (count) => {
 			if (count === 0) {
 				return 'There are no mountains on the atlas yet.';
@@ -176,6 +179,7 @@ export const ATLAS_COPY: Catalog<AtlasCopy> = {
 		description:
 			'Todas las montañas de SerendiPeak en un globo 3D o en un mapa topográfico: dónde se eleva cada una, qué altitud tiene y cómo abrir su página.',
 		heading: 'Atlas',
+		stageLabel: 'Preparando el atlas...',
 		lede: (count) => {
 			if (count === 0) {
 				return 'Todavía no hay montañas en el atlas.';
@@ -281,9 +285,6 @@ export const ATLAS_COPY: Catalog<AtlasCopy> = {
 	}
 };
 
-/** The stage's loader, which like the rest of the stage is written in English only. */
-export const ATLAS_STAGE_LABEL = 'Preparing the atlas...';
-
 /**
  * The flat list of every match, which a filter or a non-default sort turns the continents into:
  * it says whether the list is narrowed and, when the order is not the default one, which order.
@@ -299,21 +300,27 @@ export function flatHeading(
 	return sort === DEFAULT_ATLAS_SORT ? base : `${base} · ${copy.sortOptions[sort]}`;
 }
 
-/** A band as whole numbers with both ends included, though it holds every value up to the next. */
+/**
+ * A band as whole numbers with both ends included, though it holds every value up to the next. A
+ * band of the other system is written in the displayed one with its own bounds, not rounded to a
+ * band of that unit.
+ */
 export function elevationBandLabel(
 	floor: number,
 	system: UnitSystem,
-	locale: Locale = DEFAULT_LOCALE
+	locale: Locale = DEFAULT_LOCALE,
+	displayed: UnitSystem = system
 ): string {
-	const top = floor + ELEVATION_BAND_SIZE - 1;
+	const { low, top } = bandWholeBounds(floor, system, displayed);
 
-	return `${number(locale, floor)}–${number(locale, top)} ${elevationUnit(system)}`;
+	return `${number(locale, low)}–${number(locale, top)} ${elevationUnit(displayed)}`;
 }
 
 /** What the closed Elevation control shows: nothing chosen, the one band, or how many. */
 export function elevationSummary(
 	selection: BandSelection | null,
-	locale: Locale = DEFAULT_LOCALE
+	locale: Locale = DEFAULT_LOCALE,
+	displayed?: UnitSystem
 ): string {
 	if (selection === null) {
 		return ATLAS_COPY[locale].anyElevation;
@@ -322,7 +329,7 @@ export function elevationSummary(
 	const { system, floors } = selection;
 
 	return floors.length === 1
-		? elevationBandLabel(floors[0]!, system, locale)
+		? elevationBandLabel(floors[0]!, system, locale, displayed)
 		: ATLAS_COPY[locale].elevationBandCount(floors.length);
 }
 
@@ -337,7 +344,8 @@ const FILTER_LIST: Catalog<(items: string[]) => string> = {
 export function autoResetNotice(
 	reset: readonly FilterKey[],
 	removedBands: BandSelection | null = null,
-	locale: Locale = DEFAULT_LOCALE
+	locale: Locale = DEFAULT_LOCALE,
+	displayed?: UnitSystem
 ): string {
 	const copy = ATLAS_COPY[locale];
 	const named: Record<FilterKey, string> = {
@@ -353,7 +361,7 @@ export function autoResetNotice(
 	}
 	if (removedBands !== null) {
 		const bands = removedBands.floors.map((floor) =>
-			elevationBandLabel(floor, removedBands.system, locale)
+			elevationBandLabel(floor, removedBands.system, locale, displayed)
 		);
 		sentences.push(copy.elevationBandsRemoved(bands.length, bands.join(', ')));
 	}
@@ -371,12 +379,16 @@ export type AtlasNotice =
 	| { kind: 'elevation-cleared-by-units' };
 
 /** Empty when there is nothing to say. */
-export function noticeText(notice: AtlasNotice | null, locale: Locale = DEFAULT_LOCALE): string {
+export function noticeText(
+	notice: AtlasNotice | null,
+	locale: Locale = DEFAULT_LOCALE,
+	displayed?: UnitSystem
+): string {
 	switch (notice?.kind) {
 		case undefined:
 			return '';
 		case 'auto-reset':
-			return autoResetNotice(notice.reset, notice.removedBands, locale);
+			return autoResetNotice(notice.reset, notice.removedBands, locale, displayed);
 		case 'continents-restored':
 			return ATLAS_COPY[locale].continentsRestored(notice.clearedFilters);
 		case 'elevation-cleared-by-units':

@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n/LocaleContext';
 import {
 	compassRoseRotationDegrees,
 	compassSpokenLabel,
@@ -10,12 +11,13 @@ interface CompassProps {
 }
 
 export function Compass({ headingDegrees }: CompassProps) {
+	const locale = useLocale();
 	if (headingDegrees === undefined) {
 		return null;
 	}
 
-	const readout = formatBearing(headingDegrees);
-	const spoken = compassSpokenLabel(headingDegrees);
+	const readout = formatBearing(headingDegrees, locale);
+	const spoken = compassSpokenLabel(headingDegrees, locale);
 	if (readout === undefined || spoken === undefined) {
 		return null;
 	}

@@ -6,6 +6,8 @@ import {
 	useRef,
 	useSyncExternalStore
 } from 'react';
+import { useLocale } from '../i18n/LocaleContext';
+import { effectiveUnitSystem } from './localeUnits';
 import { DEFAULT_UNIT_SYSTEM, type UnitSystem } from './unitSystem';
 
 /** What the components need of the preference, so tests can serve a fixed system. */
@@ -23,15 +25,20 @@ export const UnitPreferenceProvider = UnitPreferenceContext.Provider;
 const subscribeNothing = () => () => {};
 const metric = () => DEFAULT_UNIT_SYSTEM;
 
-/** The unit system to display, metric where no provider is above (isolated renders). */
+/**
+ * The unit system to display: the visitor's preference where the page's language offers it. Metric
+ * where no provider is above (isolated renders).
+ */
 export function useUnitSystem(): UnitSystem {
 	const store = useContext(UnitPreferenceContext);
-
-	return useSyncExternalStore(
+	const locale = useLocale();
+	const preferred = useSyncExternalStore(
 		store?.subscribe ?? subscribeNothing,
 		store?.getSnapshot ?? metric,
 		store?.getServerSnapshot ?? metric
 	);
+
+	return effectiveUnitSystem(preferred, locale);
 }
 
 export function useSetUnitSystem(): (system: UnitSystem) => void {

@@ -7,6 +7,7 @@ import type {
 	Viewer
 } from 'cesium';
 import { formatElevation } from '../../../formatElevation';
+import { DEFAULT_LOCALE, type Locale } from '../../../i18n/locales';
 import { DEFAULT_UNIT_SYSTEM, type UnitSystem } from '../../../units/unitSystem';
 import {
 	SUMMIT_MARKER_STYLE,
@@ -45,6 +46,7 @@ export class SummitMarkers implements SummitMarkerDisplay {
 	private generation = 0;
 	private current: { marker: SummitMarker; position: Cartesian3 } | undefined;
 	private units: UnitSystem = DEFAULT_UNIT_SYSTEM;
+	private locale: Locale = DEFAULT_LOCALE;
 	private visible = true;
 
 	constructor(
@@ -96,7 +98,18 @@ export class SummitMarkers implements SummitMarkerDisplay {
 			return;
 		}
 		this.units = system;
+		this.redrawPill();
+	}
 
+	setLocale(locale: Locale): void {
+		if (locale === this.locale) {
+			return;
+		}
+		this.locale = locale;
+		this.redrawPill();
+	}
+
+	private redrawPill(): void {
 		if (this.visible && this.current && !this.viewer.isDestroyed()) {
 			this.drawPill(this.current);
 		}
@@ -185,7 +198,7 @@ export class SummitMarkers implements SummitMarkerDisplay {
 
 		void this.showPill(
 			marker.name,
-			formatElevation(marker.elevationMeters, this.units),
+			formatElevation(marker.elevationMeters, this.units, this.locale),
 			position,
 			renderRatio(canvas),
 			maxContentWidth,

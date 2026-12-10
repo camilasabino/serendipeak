@@ -12,10 +12,10 @@ import popup from './FilterPopup.module.css';
 import styles from './ElevationFilter.module.css';
 
 interface ElevationFilterProps {
-	/** The bands of the displayed system. */
+	/** The bands of the displayed system, after any selected in another. */
 	options: readonly ElevationOption[];
 	selected: BandSelection | null;
-	/** The displayed unit system, which every band offered here is native to. */
+	/** The displayed unit system, which every band is written in. */
 	system: UnitSystem;
 	onChange: (selection: BandSelection | null) => void;
 	/** Why there is nothing to choose, when there is: the button then stays but does not open. */
@@ -27,7 +27,7 @@ interface ElevationFilterProps {
  * popup stays open while bands are ticked, and Escape, a press outside or tabbing away closes it.
  */
 export function ElevationFilter(props: ElevationFilterProps) {
-	const { selected, unavailable } = props;
+	const { selected, system, unavailable } = props;
 	const [open, setOpen] = useState(false);
 	const labelId = useId();
 	const hintId = useId();
@@ -80,7 +80,7 @@ export function ElevationFilter(props: ElevationFilterProps) {
 				}}
 			>
 				<span id={summaryId} className={controls.triggerValue}>
-					<span className={controls.triggerText}>{elevationSummary(selected, locale)}</span>
+					<span className={controls.triggerText}>{elevationSummary(selected, locale, system)}</span>
 				</span>
 				<svg className={controls.chevron} viewBox="0 0 24 24" aria-hidden="true">
 					<path d="M6 9l6 6 6-6" />
@@ -116,14 +116,15 @@ function MountainCount({ count }: { count: number }) {
 // Mounted only while the popup is open, so focus enters it each time it opens.
 function BandList({ options, selected, system, onChange }: ElevationFilterProps) {
 	const box = useRef<HTMLDivElement>(null);
-	const native = selected?.floors ?? [];
 	const copy = useCopy(ATLAS_COPY);
 	const locale = useLocale();
 
-	const toggle = (floor: number, checked: boolean) =>
-		onChange(
-			bandSelection(system, checked ? [...native, floor] : native.filter((f) => f !== floor))
-		);
+	// Bands of two systems cannot be selected together: ticking one of another replaces the rest.
+	const selectedIn = (own: UnitSystem) => (selected?.system === own ? selected.floors : []);
+	const toggle = (own: UnitSystem, floor: number, checked: boolean) => {
+		const floors = selectedIn(own);
+		onChange(bandSelection(own, checked ? [...floors, floor] : floors.filter((f) => f !== floor)));
+	};
 
 	const focusFirst = () => {
 		const inputs = box.current?.querySelectorAll<HTMLInputElement>('input');
@@ -131,22 +132,27 @@ function BandList({ options, selected, system, onChange }: ElevationFilterProps)
 		first?.focus({ preventScroll: true });
 	};
 
-	useEffect(focusFirst, []);
+	// A band of another system leaves the list once unticked, and would take the focus with it.
+	useEffect(() => {
+		if (!box.current?.contains(document.activeElement)) {
+			focusFirst();
+		}
+	}, [options]);
 
-	const count = native.length;
+	const count = selected?.floors.length ?? 0;
 
 	return (
 		<>
 			<div ref={box} className={styles.options}>
-				{options.map(({ floor, count: matching }) => (
-					<label key={floor} className={styles.check}>
+				{options.map(({ floor, system: own = system, count: matching }) => (
+					<label key={`${own}:${floor}`} className={styles.check}>
 						<input
 							type="checkbox"
-							checked={native.includes(floor)}
-							onChange={(event) => toggle(floor, event.target.checked)}
+							checked={selectedIn(own).includes(floor)}
+							onChange={(event) => toggle(own, floor, event.target.checked)}
 						/>
 						<span className={styles.label}>
-							<span>{elevationBandLabel(floor, system, locale)}</span>
+							<span>{elevationBandLabel(floor, own, locale, system)}</span>
 							<MountainCount count={matching} />
 						</span>
 					</label>

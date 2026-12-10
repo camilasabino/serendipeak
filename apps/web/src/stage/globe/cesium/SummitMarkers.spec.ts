@@ -286,6 +286,28 @@ describe('SummitMarkers', () => {
 			expect(sprites.pillRequests.map((request) => request.elevation)).toEqual(['14,692 ft']);
 		});
 
+		it('rewords the shown pill in place for another language, keeping the disc', async () => {
+			const { markers, viewer, sprites, settle } = setup();
+			markers.show(SUMMIT);
+			sprites.finish(0, 'pill:en');
+			await settle();
+			const disc = viewer.entities.getById('summit-marker')!;
+			const pill = label(viewer);
+
+			markers.setLocale('es');
+			markers.setLocale('es');
+			expect(sprites.pillRequests.map((request) => request.elevation)).toEqual([
+				'4,478 m',
+				'4\u202f478 m'
+			]);
+			sprites.finish(1, 'pill:es');
+			await settle();
+
+			expect(label(viewer)).toBe(pill);
+			expect(viewer.entities.getById('summit-marker')).toBe(disc);
+			expect(viewer.entities.values).toHaveLength(2);
+		});
+
 		it('redraws the shown pill in place, keeping the old one until the new one is ready', async () => {
 			const { markers, viewer, sprites, settle } = setup();
 			markers.show(SUMMIT);

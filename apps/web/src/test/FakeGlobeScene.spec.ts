@@ -46,7 +46,7 @@ describe('FakeGlobeScene', () => {
 		scene.subscribeScale(second);
 
 		releaseFirst();
-		scene.emitScale({ label: '1 km', meters: 1000, widthPx: 90 });
+		scene.emitScale({ meters: 1000, system: 'metric', widthPx: 90 });
 
 		expect(second).toHaveBeenCalledTimes(1);
 	});

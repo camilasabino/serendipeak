@@ -1,4 +1,5 @@
 import type { Cartesian3 as Cartesian3Value, TerrainProvider, Viewer } from 'cesium';
+import { DEFAULT_LOCALE, type Locale } from '../../../i18n/locales';
 import { DEFAULT_UNIT_SYSTEM, type UnitSystem } from '../../../units/unitSystem';
 import type { AtlasLookReading, ExposeAtlasLook } from '../atlasLook';
 import type { AtlasLayerReading, AtlasMarker, ExposeAtlasLayer } from '../atlasMarkers';
@@ -123,6 +124,7 @@ export class CesiumGlobeScene implements GlobeScene {
 	private readonly reducedMotion: MediaQueryList;
 	private stage: StageSize = { width: 0, height: 0 };
 	private units: UnitSystem = DEFAULT_UNIT_SYSTEM;
+	private locale: Locale = DEFAULT_LOCALE;
 	private scaleTracker: ScaleTracker | undefined;
 	private releaseOrientation: () => void = noop;
 	private releaseScale: () => void = noop;
@@ -618,6 +620,16 @@ export class CesiumGlobeScene implements GlobeScene {
 		this.atlasMarkers.setUnitSystem(system);
 		// Sampled when its turn comes, so a burst of changes is worded once, in the last unit.
 		this.scaleTracker?.refresh();
+	}
+
+	setLocale(locale: Locale): void {
+		if (this.destroyed || locale === this.locale) {
+			return;
+		}
+
+		this.locale = locale;
+		this.summitMarkers.setLocale(locale);
+		this.atlasMarkers.setLocale(locale);
 	}
 
 	subscribeOrientation(listener: (orientation: ViewOrientation | undefined) => void): () => void {

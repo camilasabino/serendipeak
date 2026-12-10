@@ -1,34 +1,114 @@
+import type { Catalog } from '../i18n/catalog';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import type { UnitSystem } from '../units/unitSystem';
 import { elevationOf, type TerrainElevationState } from './elevation/terrainElevation';
 import type { InspectionState } from './inspection';
 import { formatCoordinates, formatTerrainElevation } from './inspectionFormat';
 
-export const INSPECT_LABEL = 'Point info';
-export const INSPECT_PROMPT =
-	'Select a point on the map to view its coordinates and approximate elevation.';
-export const INSPECT_HEADING = 'Point info';
-export const INSPECT_COORDINATES_LABEL = 'Coordinates';
-export const INSPECT_UPDATE_HINT = 'Select another point to update.';
-export const INSPECT_LATITUDE_LABEL = 'Latitude';
-export const INSPECT_LONGITUDE_LABEL = 'Longitude';
-export const INSPECT_DATUM_LABEL = 'WGS 84';
-export const INSPECT_ELEVATION_LABEL = 'Approx. terrain elevation';
-export const INSPECT_ELEVATION_LOADING = 'Loading elevation…';
-export const INSPECT_ELEVATION_UNAVAILABLE = 'Elevation unavailable';
-export const INSPECT_CENTER_LABEL = 'Use map center';
-export const INSPECT_COPY_NAME = 'Copy coordinates';
-export const INSPECT_DONE_LABEL = 'Done';
-export const INSPECT_NO_TERRAIN = 'No terrain at the center of the view.';
-export const INSPECT_COPIED = 'Coordinates copied';
-export const INSPECT_COPY_FAILED = 'Could not copy coordinates';
+export interface InspectionCopy {
+	label: string;
+	heading: string;
+	prompt: string;
+	coordinates: string;
+	updateHint: string;
+	latitude: string;
+	longitude: string;
+	datum: string;
+	elevation: string;
+	elevationLoading: string;
+	elevationUnavailable: string;
+	center: string;
+	copyName: string;
+	done: string;
+	noTerrain: string;
+	copied: string;
+	copyFailed: string;
+	contextMenu: string;
+	contextInspect: string;
+	contextCopy: string;
+	selected: (coordinates: string) => string;
+	selectedElevation: (place: string, elevation: string) => string;
+	selectedWithoutElevation: (place: string) => string;
+	/** A position as it is said aloud, from figures written in the technical notation. */
+	spokenPosition: (latitude: string, longitude: string) => string;
+	degrees: (magnitude: string) => string;
+	hemispheres: Record<'north' | 'south' | 'east' | 'west', string>;
+	/** A terrain height as it is said aloud, from its figure. */
+	/** Said in place of a figure's hyphen. */
+	minus: string;
+	spokenElevation: (figure: string, unit: UnitSystem) => string;
+}
 
-export const CONTEXT_MENU_LABEL = 'Location actions';
-export const CONTEXT_INSPECT_LABEL = 'Point info here';
-export const CONTEXT_COPY_LABEL = 'Copy coordinates';
+export const INSPECTION_COPY: Catalog<InspectionCopy> = {
+	en: {
+		label: 'Point info',
+		heading: 'Point info',
+		prompt: 'Select a point on the map to view its coordinates and approximate elevation.',
+		coordinates: 'Coordinates',
+		updateHint: 'Select another point to update.',
+		latitude: 'Latitude',
+		longitude: 'Longitude',
+		datum: 'WGS 84',
+		elevation: 'Approx. terrain elevation',
+		elevationLoading: 'Loading elevation…',
+		elevationUnavailable: 'Elevation unavailable',
+		center: 'Use map center',
+		copyName: 'Copy coordinates',
+		done: 'Done',
+		noTerrain: 'No terrain at the center of the view.',
+		copied: 'Coordinates copied',
+		copyFailed: 'Could not copy coordinates',
+		contextMenu: 'Location actions',
+		contextInspect: 'Point info here',
+		contextCopy: 'Copy coordinates',
+		selected: (coordinates) => `Selected location: ${coordinates}`,
+		selectedElevation: (place, elevation) => `${place}. Approximate terrain elevation ${elevation}`,
+		selectedWithoutElevation: (place) => `${place}. Terrain elevation unavailable`,
+		spokenPosition: (latitude, longitude) => `latitude ${latitude}, longitude ${longitude}`,
+		degrees: (magnitude) => `${magnitude} degrees`,
+		hemispheres: { north: 'north', south: 'south', east: 'east', west: 'west' },
+		minus: 'minus ',
+		spokenElevation: (figure, unit) => `${figure} ${unit === 'imperial' ? 'feet' : 'meters'}`
+	},
+	es: {
+		label: 'Información del punto',
+		heading: 'Información del punto',
+		prompt: 'Selecciona un punto del mapa para ver sus coordenadas y su altitud aproximada.',
+		coordinates: 'Coordenadas',
+		updateHint: 'Selecciona otro punto para actualizar.',
+		latitude: 'Latitud',
+		longitude: 'Longitud',
+		datum: 'WGS 84',
+		elevation: 'Altitud aprox. del terreno',
+		elevationLoading: 'Cargando altitud…',
+		elevationUnavailable: 'Altitud no disponible',
+		center: 'Usar el centro',
+		copyName: 'Copiar coordenadas',
+		done: 'Listo',
+		noTerrain: 'No hay terreno en el centro de la vista.',
+		copied: 'Coordenadas copiadas',
+		copyFailed: 'No se pudieron copiar las coordenadas',
+		contextMenu: 'Acciones del lugar',
+		contextInspect: 'Información de este punto',
+		contextCopy: 'Copiar coordenadas',
+		selected: (coordinates) => `Lugar seleccionado: ${coordinates}`,
+		selectedElevation: (place, elevation) =>
+			`${place}. Altitud aproximada del terreno: ${elevation}`,
+		selectedWithoutElevation: (place) => `${place}. Altitud del terreno no disponible`,
+		spokenPosition: (latitude, longitude) => `latitud ${latitude}, longitud ${longitude}`,
+		degrees: (magnitude) => `${magnitude} grados`,
+		hemispheres: { north: 'norte', south: 'sur', east: 'este', west: 'oeste' },
+		minus: 'menos ',
+		spokenElevation: (figure, unit) => `${figure} ${unit === 'imperial' ? 'pies' : 'metros'}`
+	}
+};
 
 /** What the reader is asked to do; undefined once a place is selected, or while not inspecting. */
-export function inspectionPrompt(state: InspectionState): string | undefined {
-	return state.phase === 'awaiting' ? INSPECT_PROMPT : undefined;
+export function inspectionPrompt(
+	state: InspectionState,
+	locale: Locale = DEFAULT_LOCALE
+): string | undefined {
+	return state.phase === 'awaiting' ? INSPECTION_COPY[locale].prompt : undefined;
 }
 
 /**
@@ -40,16 +120,20 @@ export function inspectionPrompt(state: InspectionState): string | undefined {
 export function inspectionAnnouncement(
 	state: InspectionState,
 	elevation: TerrainElevationState = { phase: 'idle' },
-	system: UnitSystem = 'metric'
+	system: UnitSystem = 'metric',
+	locale: Locale = DEFAULT_LOCALE
 ): string {
 	if (state.phase !== 'selected') {
-		return inspectionPrompt(state) ?? '';
+		return inspectionPrompt(state, locale) ?? '';
 	}
-	const place = `Selected location: ${formatCoordinates(state.place).spoken}`;
+	const copy = INSPECTION_COPY[locale];
+	const place = copy.selected(formatCoordinates(state.place, locale).spoken);
 	const height = elevationOf(elevation, state.place);
 	if (height.phase === 'available') {
-		return `${place}. Approximate terrain elevation ${formatTerrainElevation(height.meters, system).spoken}`;
+		const { spoken } = formatTerrainElevation(height.meters, system, locale);
+
+		return copy.selectedElevation(place, spoken);
 	}
 
-	return height.phase === 'unavailable' ? `${place}. Terrain elevation unavailable` : place;
+	return height.phase === 'unavailable' ? copy.selectedWithoutElevation(place) : place;
 }

@@ -3,7 +3,7 @@ import { InspectControl } from '../../inspection/InspectControl';
 import type { ZoomDirection } from '../globe/zoomStep';
 import type { SceneSnapshot } from '../SceneStore';
 import { stageControlsFor } from '../stageControls';
-import type { NavigationHelpContext } from '../stageCopy';
+import type { NavigationHelpContext } from '../navigationGuide';
 import type { StageFullscreen } from '../useStageFullscreen';
 import { Compass } from './Compass';
 import { FullscreenControl } from './FullscreenControl';

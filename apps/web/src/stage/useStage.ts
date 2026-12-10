@@ -6,6 +6,7 @@ import {
 	useSyncExternalStore,
 	type RefObject
 } from 'react';
+import type { Locale } from '../i18n/locales';
 import type { UnitSystem } from '../units/unitSystem';
 import { sameAtlasMarkers, type AtlasMarker } from './globe/atlasMarkers';
 import { sameAtlasView, type AtlasView } from './globe/atlasView';
@@ -42,6 +43,8 @@ export interface UseStageOptions {
 	nearbySummits?: readonly SightedSummit[];
 	/** Applied to the scene without rebuilding it; the stage is metric until one is given. */
 	unitSystem?: UnitSystem;
+	/** Applied the same way; English until one is given. */
+	locale?: Locale;
 	observer?: PresentationObserver;
 	/** Read when an activation arrives, so a new function never rebuilds the stage. */
 	onMarkerActivate?: (activation: MarkerActivation) => void;
@@ -75,6 +78,7 @@ export function useStage({
 	covered = false,
 	nearbySummits = NO_SUMMITS,
 	unitSystem,
+	locale,
 	observer,
 	onMarkerActivate,
 	onSightings,
@@ -88,6 +92,7 @@ export function useStage({
 	const markersRef = useRef(markers);
 	const summitVisibleRef = useRef(summitMarkerVisible);
 	const unitSystemRef = useRef(unitSystem);
+	const localeRef = useRef(locale);
 	const coveredRef = useRef(covered);
 	const activateRef = useRef(onMarkerActivate);
 	const sightingsRef = useRef(onSightings);
@@ -148,6 +153,13 @@ export function useStage({
 	}, [unitSystem]);
 
 	useEffect(() => {
+		localeRef.current = locale;
+		if (locale) {
+			bindingRef.current?.setLocale(locale);
+		}
+	}, [locale]);
+
+	useEffect(() => {
 		activateRef.current = onMarkerActivate;
 		sightingsRef.current = onSightings;
 		resizeRef.current = onStageResize;
@@ -183,6 +195,7 @@ export function useStage({
 			covered: coveredRef.current,
 			nearbySummits: nearbyRef.current,
 			unitSystem: unitSystemRef.current,
+			locale: localeRef.current,
 			observer,
 			onMarkerActivate: (activation) => activateRef.current?.(activation),
 			onSightings: (sightings) => sightingsRef.current?.(sightings),

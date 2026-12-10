@@ -31,6 +31,8 @@ export interface ElevationOption {
 	/** The lower bound of the band, in the unit of the system it was built for. */
 	floor: number;
 	count: number;
+	/** The band's system, when it is not the displayed one: a selection made before it changed. */
+	system?: UnitSystem;
 }
 
 export interface RangeOption {
@@ -143,6 +145,24 @@ export function elevationOptions(
 			floor,
 			count: countMatching(mountains, { elevationBands: bandSelection(system, [floor]) })
 		}));
+}
+
+// A selection made in another system stays on offer, so it can still be seen and let go.
+function carriedOptions(
+	mountains: readonly MountainIndexEntry[],
+	selected: BandSelection | null,
+	displayed: UnitSystem
+): ElevationOption[] {
+	if (selected === null || selected.system === displayed) {
+		return [];
+	}
+	const { system, floors } = selected;
+
+	return [...floors].reverse().map((floor) => ({
+		floor,
+		system,
+		count: countMatching(mountains, { elevationBands: bandSelection(system, [floor]) })
+	}));
 }
 
 export function rangeOptions(
@@ -265,7 +285,10 @@ export function facetedOptions(
 
 	return {
 		countries: countryOptions(without('country'), locale),
-		elevationBands: elevationOptions(without('elevationBands'), system),
+		elevationBands: [
+			...carriedOptions(without('elevationBands'), filters.elevationBands, system),
+			...elevationOptions(without('elevationBands'), system)
+		],
 		ranges: rangesWithin(facetedRanges(mountains, filters, locale), without('range'), scope)
 	};
 }

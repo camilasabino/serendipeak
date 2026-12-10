@@ -207,7 +207,7 @@ describe('StageBinding under Strict Mode (mount, dispose, mount)', () => {
 		await flush();
 
 		firstScene.emitOrientation(40);
-		firstScene.emitScale({ label: '500 m', meters: 500, widthPx: 90 });
+		firstScene.emitScale({ meters: 500, system: 'metric', widthPx: 90 });
 		secondScene.emitOrientation(120);
 
 		expect(store.getSnapshot().headingDegrees).toBe(120);

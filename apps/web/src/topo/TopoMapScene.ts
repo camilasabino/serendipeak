@@ -1,4 +1,5 @@
 import type { Coordinates } from '../api/contract';
+import type { Locale } from '../i18n/locales';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { ScreenBox } from '../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../units/unitSystem';
@@ -35,6 +36,11 @@ export interface TopoMapScene {
 	setSummitShown(shown: boolean): void;
 	/** Rewords the scale in the reader's units at once; the map's camera stays where it is. */
 	setUnitSystem(system: UnitSystem): void;
+	/**
+	 * Rewords everything the scene wrote itself, in place: the marker, the scale and the renderer's
+	 * own notices. The map, its camera and its tiles are untouched.
+	 */
+	setLocale(locale: Locale): void;
 	/** Where a geographic position falls on the map as it is shown now. */
 	project(latitude: number, longitude: number): MapPoint;
 	/** The map's size in CSS pixels. */
@@ -109,6 +115,7 @@ export interface TopoSceneRequest {
 	container: HTMLElement;
 	summit: TopoSummit;
 	unitSystem: UnitSystem;
+	locale: Locale;
 	events: TopoSceneEvents;
 	/** Aborted when the map is no longer wanted; a scene created after that is never handed back. */
 	signal: AbortSignal;

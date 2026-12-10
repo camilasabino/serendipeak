@@ -9,6 +9,15 @@ import {
 } from './format';
 
 describe('formatCoordinates', () => {
+	it('writes west as O in Spanish, over the same figures', () => {
+		expect(formatCoordinates({ latitude: -32.65305556, longitude: -70.01166667 }, 'es')).toBe(
+			'32.6531° S, 70.0117° O'
+		);
+		expect(formatCoordinates({ latitude: 27.9881, longitude: 86.925 }, 'es')).toBe(
+			'27.9881° N, 86.9250° E'
+		);
+	});
+
 	it('labels north and east', () => {
 		expect(formatCoordinates({ latitude: 27.9881, longitude: 86.925 })).toBe(
 			'27.9881° N, 86.9250° E'

@@ -8,6 +8,8 @@ import {
 	useSyncExternalStore,
 	type ReactNode
 } from 'react';
+import { useCopy } from '../i18n/catalog';
+import { useLocale } from '../i18n/LocaleContext';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import {
 	RESET_GLYPH,
@@ -22,7 +24,7 @@ import buttonStyles from '../stage/controls/StageButton.module.css';
 import type { MarkerToggle } from '../stage/controls/StageControls';
 import controlStyles from '../stage/controls/StageControls.module.css';
 import { Tooltip, TooltipSuppressionProvider } from '../stage/controls/Tooltip';
-import type { NavigationHelpContext } from '../stage/stageCopy';
+import type { NavigationHelpContext } from '../stage/navigationGuide';
 import type { StageFullscreen } from '../stage/useStageFullscreen';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import type { TerrainElevationSource } from '../inspection/elevation/TerrainElevationSource';
@@ -45,15 +47,7 @@ import { OneFingerControl } from './OneFingerControl';
 import { useTouchScrollsPage } from './pageScroll';
 import { TopoMapSession, type TopoMapStatus } from './TopoMapSession';
 import { TopoNearbyMarkers, type TopoMapView } from './TopoNearbyMarkers';
-import {
-	TOPO_RESET_LABEL,
-	TOPO_SURROUNDINGS_LABEL,
-	TOPO_TOOLS_GROUP_LABEL,
-	TOPO_ZOOM_GROUP_LABEL,
-	TOPO_ZOOM_IN_LABEL,
-	TOPO_ZOOM_OUT_LABEL,
-	topoRegionLabel
-} from './topoCopy';
+import { TOPO_COPY } from './topoCopy';
 import { useCoordinateCopy } from '../inspection/useCoordinateCopy';
 
 export interface TopoMapProps {
@@ -95,6 +89,9 @@ export function TopoMap({
 	const summitRef = useRef(summit);
 	const unitSystem = useUnitSystem();
 	const unitSystemRef = useRef(unitSystem);
+	const locale = useLocale();
+	const copy = useCopy(TOPO_COPY);
+	const localeRef = useRef(locale);
 	const markersShown = markerToggle.shown;
 	const markersShownRef = useRef(markersShown);
 	const [status, setStatus] = useState<TopoMapStatus>('loading');
@@ -229,6 +226,11 @@ export function TopoMap({
 		sessionRef.current?.setUnitSystem(unitSystem);
 	}, [unitSystem]);
 
+	useEffect(() => {
+		localeRef.current = locale;
+		sessionRef.current?.setLocale(locale);
+	}, [locale]);
+
 	// A map left behind by scrolling would keep every finger that lands on it, so the page's own
 	// scrolling returns once it is out of sight.
 	useEffect(() => {
@@ -260,6 +262,7 @@ export function TopoMap({
 			container,
 			summit: summitRef.current,
 			unitSystem: unitSystemRef.current,
+			locale: localeRef.current,
 			createScene,
 			elevationSource,
 			onStatus: setStatus
@@ -289,7 +292,7 @@ export function TopoMap({
 		if (status === 'ready') {
 			sessionRef.current?.overlayChanged();
 		}
-	}, [status, measurement, inspection.phase, unitSystem]);
+	}, [status, measurement, inspection.phase, unitSystem, locale]);
 
 	// Starting a tool, or a new measurement, moves focus into its card, where Use map center is: a
 	// keyboard reader pans with the arrow keys, then takes the middle of the map from there. Only one
@@ -359,7 +362,7 @@ export function TopoMap({
 	const ready = status === 'ready';
 
 	return (
-		<div className={styles.map} role="region" aria-label={topoRegionLabel(summit.name)}>
+		<div className={styles.map} role="region" aria-label={copy.regionLabel(summit.name)}>
 			<div key={attempt} ref={containerRef} className={styles.canvas} />
 			{ready && (
 				<>
@@ -369,19 +372,19 @@ export function TopoMap({
 						<div className={controlStyles.navigation}>
 							<div
 								role="group"
-								aria-label={TOPO_ZOOM_GROUP_LABEL}
+								aria-label={copy.zoomGroup}
 								className={buttonStyles.group}
 								data-stage-obstacle=""
 							>
 								<MapButton
-									label={TOPO_ZOOM_IN_LABEL}
+									label={copy.zoomIn}
 									side="end"
 									onPress={() => sessionRef.current?.zoom('in')}
 								>
 									{ZOOM_IN_GLYPH}
 								</MapButton>
 								<MapButton
-									label={TOPO_ZOOM_OUT_LABEL}
+									label={copy.zoomOut}
 									side="end"
 									onPress={() => sessionRef.current?.zoom('out')}
 								>
@@ -392,7 +395,7 @@ export function TopoMap({
 						</div>
 						<div className={`${controlStyles.toolbar} ${styles.toolbar}`} data-stage-obstacle="">
 							<MapButton
-								label={TOPO_RESET_LABEL}
+								label={copy.reset}
 								side="start"
 								onPress={() => sessionRef.current?.returnToSummit()}
 							>
@@ -400,7 +403,7 @@ export function TopoMap({
 							</MapButton>
 							{offersSurroundings && (
 								<MapButton
-									label={TOPO_SURROUNDINGS_LABEL}
+									label={copy.surroundings}
 									side="start"
 									onPress={() => sessionRef.current?.viewSurroundings()}
 								>
@@ -411,7 +414,7 @@ export function TopoMap({
 								shown={markerToggle.shown}
 								onToggle={markerToggle.onToggle}
 							/>
-							<div role="group" aria-label={TOPO_TOOLS_GROUP_LABEL} className={styles.tools}>
+							<div role="group" aria-label={copy.toolsGroup} className={styles.tools}>
 								<MeasureControl
 									active={measuring}
 									onToggle={toggleMeasuring}
@@ -463,8 +466,8 @@ export function TopoMap({
 					<CopyNotice text={copyNotice} />
 					{/* Kept mounted while the map is: a live region inserted already filled is not reliably read. */}
 					<div role="status" className={buttonStyles.spoken}>
-						{measurementAnnouncement(measurement, unitSystem) ||
-							inspectionAnnouncement(inspection, elevation, unitSystem)}
+						{measurementAnnouncement(measurement, unitSystem, locale) ||
+							inspectionAnnouncement(inspection, elevation, unitSystem, locale)}
 					</div>
 				</>
 			)}

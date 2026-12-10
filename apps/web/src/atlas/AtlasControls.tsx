@@ -45,8 +45,8 @@ export function AtlasControls({ browse, store, mountains, choice }: AtlasControl
 	const [open, setOpen] = useState(false);
 	const panelId = useId();
 	const summaries = useMemo(
-		() => activeFilterSummaries(view.filters, options, locale),
-		[view, options, locale]
+		() => activeFilterSummaries(view.filters, options, locale, system),
+		[view, options, locale, system]
 	);
 	const alternatives = useMemo(
 		() => filterAlternatives(mountains, view.filters, scopeOf(view), options),
@@ -86,7 +86,7 @@ export function AtlasControls({ browse, store, mountains, choice }: AtlasControl
 	);
 
 	const shown = copy.resultCount(matches.length, total);
-	const said = noticeText(notice, locale);
+	const said = noticeText(notice, locale, system);
 
 	return (
 		<div className={styles.controls}>

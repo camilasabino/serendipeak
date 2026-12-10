@@ -21,6 +21,8 @@ export interface PageCopy {
 	loadFailed: ErrorContent;
 	retry: string;
 	retrying: string;
+	revealingToday: string;
+	revealingMountain: string;
 	goToToday: string;
 	dailyCue: string;
 	dailyClosingNote: string;
@@ -48,6 +50,8 @@ export const PAGE_COPY: Catalog<PageCopy> = {
 		},
 		retry: 'Try again',
 		retrying: 'Trying again…',
+		revealingToday: "Revealing today's mountain...",
+		revealingMountain: 'Revealing the mountain...',
 		goToToday: "Go to today's mountain",
 		dailyCue: 'Tomorrow, another mountain.',
 		dailyClosingNote: 'A new mountain is chosen every day at 00:00 UTC.'
@@ -74,6 +78,8 @@ export const PAGE_COPY: Catalog<PageCopy> = {
 		},
 		retry: 'Reintentar',
 		retrying: 'Reintentando…',
+		revealingToday: 'Descubriendo la montaña de hoy...',
+		revealingMountain: 'Descubriendo la montaña...',
 		goToToday: 'Ir a la montaña de hoy',
 		dailyCue: 'Mañana, otra montaña.',
 		dailyClosingNote: 'Cada día a las 00:00 UTC se elige una montaña nueva.'
@@ -112,6 +118,8 @@ export function pageTitle(model: MountainPageModel, locale: Locale = DEFAULT_LOC
 export const PREVIEW_NOTICE =
 	'Preview of the saved draft. This mountain is not published, so visitors cannot see this page.';
 
-export function revealLabel(daily: boolean): string {
-	return daily ? "Revealing today's mountain..." : 'Revealing the mountain...';
+export function revealLabel(daily: boolean, locale: Locale = DEFAULT_LOCALE): string {
+	const copy = PAGE_COPY[locale];
+
+	return daily ? copy.revealingToday : copy.revealingMountain;
 }

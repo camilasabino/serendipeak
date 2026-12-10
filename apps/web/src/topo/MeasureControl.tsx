@@ -1,8 +1,9 @@
 import type { Ref } from 'react';
+import { useCopy } from '../i18n/catalog';
 import { MEASURE_GLYPH } from '../stage/controls/controlGlyphs';
 import buttonStyles from '../stage/controls/StageButton.module.css';
 import { Tooltip } from '../stage/controls/Tooltip';
-import { TOPO_MEASURE_LABEL } from './topoCopy';
+import { TOPO_COPY } from './topoCopy';
 
 interface MeasureControlProps {
 	/** Whether the map is taking points for a measurement now. */
@@ -14,8 +15,10 @@ interface MeasureControlProps {
 // The name stays the same and the pressed state says whether the tool is on: unlike the markers
 // switch, turning it on changes what the map does, so the reader should hear that it is a mode.
 export function MeasureControl({ active, onToggle, buttonRef }: MeasureControlProps) {
+	const { label } = useCopy(TOPO_COPY).measure;
+
 	return (
-		<Tooltip text={TOPO_MEASURE_LABEL} side="start">
+		<Tooltip text={label} side="start">
 			<button
 				ref={buttonRef}
 				type="button"
@@ -26,7 +29,7 @@ export function MeasureControl({ active, onToggle, buttonRef }: MeasureControlPr
 				<svg viewBox="0 0 24 24" aria-hidden="true">
 					{MEASURE_GLYPH}
 				</svg>
-				<span className={buttonStyles.spoken}>{TOPO_MEASURE_LABEL}</span>
+				<span className={buttonStyles.spoken}>{label}</span>
 			</button>
 		</Tooltip>
 	);

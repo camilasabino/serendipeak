@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type 
 import { readCesiumConfig } from '../config/readPublicConfig';
 import { InspectionElevation } from '../inspection/elevation/InspectionElevation';
 import { pageElevationSource } from '../inspection/elevation/pageElevationSource';
+import { useLocale } from '../i18n/LocaleContext';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import { cesiumSceneFactory } from './cesiumSceneFactory';
 import { sceneCanRetry } from './experience';
@@ -95,6 +96,7 @@ export default function MountainScene({
 	children
 }: MountainSceneProps) {
 	const unitSystem = useUnitSystem();
+	const locale = useLocale();
 	const [ground] = useState(
 		() => new GroundInspection(new InspectionElevation(pageElevationSource))
 	);
@@ -126,6 +128,7 @@ export default function MountainScene({
 		covered,
 		nearbySummits,
 		unitSystem,
+		locale,
 		observer,
 		onMarkerActivate,
 		onSightings,

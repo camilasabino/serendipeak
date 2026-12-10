@@ -1,6 +1,9 @@
 import type { Coordinates } from '../api/contract';
 import { formatElevation, formatElevationValue } from '../formatElevation';
+import { HEMISPHERE_LETTERS } from '../i18n/hemispheres';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import { METERS_PER_FOOT, type UnitSystem } from '../units/unitSystem';
+import { INSPECTION_COPY } from './inspectionCopy';
 
 const DECIMALS = 5;
 
@@ -23,20 +26,27 @@ export interface FormattedCoordinates {
  * not of how accurately the map or its terrain data place the ground there.
  *
  * `toFixed` writes a period whatever the browser's locale, and a value that rounds to zero is
- * written without a sign, so no place reads "-0.00000".
+ * written without a sign, so no place reads "-0.00000". The figures are written the same in every
+ * language; the hemisphere letters and the spoken form follow the reader's.
  */
-export function formatCoordinates({ latitude, longitude }: Coordinates): FormattedCoordinates {
+export function formatCoordinates(
+	{ latitude, longitude }: Coordinates,
+	locale: Locale = DEFAULT_LOCALE
+): FormattedCoordinates {
 	const lat = fixed(latitude);
 	// The map holds [-180, 180): a longitude that rounds up to 180 is the meridian at -180.
 	const lng = fixed(longitude) === '180.00000' ? '-180.00000' : fixed(longitude);
+	const copy = INSPECTION_COPY[locale];
+	const { north, south, east, west } = copy.hemispheres;
+	const letters = HEMISPHERE_LETTERS[locale];
 
 	return {
 		latitude: lat,
 		longitude: lng,
-		latitudeLabel: labelled(lat, 'N', 'S'),
-		longitudeLabel: labelled(lng, 'E', 'W'),
+		latitudeLabel: labelled(lat, letters.north, letters.south),
+		longitudeLabel: labelled(lng, letters.east, letters.west),
 		copy: `${lat}, ${lng}`,
-		spoken: `latitude ${said(lat, 'north', 'south')}, longitude ${said(lng, 'east', 'west')}`
+		spoken: copy.spokenPosition(said(lat, north, south, locale), said(lng, east, west, locale))
 	};
 }
 
@@ -57,13 +67,14 @@ function labelled(text: string, positive: string, negative: string): string {
 }
 
 // A hyphen is read as "dash" or skipped by some screen readers; the hemisphere is worded instead.
-function said(text: string, positive: string, negative: string): string {
+function said(text: string, positive: string, negative: string, locale: Locale): string {
 	const magnitude = text.replace('-', '');
+	const degrees = INSPECTION_COPY[locale].degrees(magnitude);
 	if (Number(magnitude) === 0 || Number(magnitude) === 180) {
-		return `${magnitude} degrees`;
+		return degrees;
 	}
 
-	return `${magnitude} degrees ${text.startsWith('-') ? negative : positive}`;
+	return `${degrees} ${text.startsWith('-') ? negative : positive}`;
 }
 
 // A digital elevation model is good to a few meters on open ground and worse on a steep summit,
@@ -84,15 +95,17 @@ export interface FormattedTerrainElevation {
  */
 export function formatTerrainElevation(
 	meters: number,
-	system: UnitSystem
+	system: UnitSystem,
+	locale: Locale = DEFAULT_LOCALE
 ): FormattedTerrainElevation {
 	const stepMeters = ELEVATION_STEP[system] * (system === 'imperial' ? METERS_PER_FOOT : 1);
 	// Adding zero turns a rounded -0 into 0.
 	const rounded = Math.round(meters / stepMeters) * stepMeters + 0;
-	const figure = formatElevationValue(rounded, system);
+	const figure = formatElevationValue(rounded, system, locale);
+	const copy = INSPECTION_COPY[locale];
 
 	return {
-		text: formatElevation(rounded, system),
-		spoken: `${figure.replace('-', 'minus ')} ${system === 'imperial' ? 'feet' : 'meters'}`
+		text: formatElevation(rounded, system, locale),
+		spoken: copy.spokenElevation(figure.replace('-', copy.minus), system)
 	};
 }

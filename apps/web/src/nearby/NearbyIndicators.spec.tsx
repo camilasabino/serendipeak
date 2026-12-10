@@ -5,7 +5,8 @@ import { UnitPreferenceProvider } from '../units/UnitPreferenceContext';
 import { fixedPreference } from '../units/test-support';
 import type { UnitSystem } from '../units/unitSystem';
 import type { NearbyMountain } from './findNearbyMountains';
-import { NEARBY_INDICATORS_LABEL, NearbyIndicators, sightedSummitsOf } from './NearbyIndicators';
+import { NEARBY_COPY } from './nearbyCopy';
+import { NearbyIndicators, sightedSummitsOf } from './NearbyIndicators';
 import { SightingFeed } from './SightingFeed';
 
 const EL_PLATA: NearbyMountain = {
@@ -66,7 +67,7 @@ describe('NearbyIndicators', () => {
 
 		expect(html).not.toContain('data-mode');
 		expect(html).not.toContain('data-edge');
-		expect(html).not.toContain(NEARBY_INDICATORS_LABEL);
+		expect(html).not.toContain(NEARBY_COPY.en.onStageLabel);
 		expect(html).not.toContain('style=');
 		expect(html.match(/aria-hidden="true"/g)).toHaveLength(2);
 	});

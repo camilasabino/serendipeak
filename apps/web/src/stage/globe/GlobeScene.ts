@@ -1,3 +1,4 @@
+import type { Locale } from '../../i18n/locales';
 import type { UnitSystem } from '../../units/unitSystem';
 import type { Destroyable } from '../lifecycle';
 import type { AtlasMarker } from './atlasMarkers';
@@ -97,6 +98,11 @@ export interface GlobeScene extends Destroyable, Ground {
 	 * air flies on.
 	 */
 	setUnitSystem(system: UnitSystem): void;
+	/**
+	 * The language the scene words its figures in, English until told otherwise. Redraws those
+	 * labels in place on the same terms as `setUnitSystem`.
+	 */
+	setLocale(locale: Locale): void;
 	/**
 	 * Whether a flight owns the camera, heard each time that changes: a flight between mountains, a
 	 * Reset, or a reframe after the stage changes shape. Nothing is heard for a camera placed at

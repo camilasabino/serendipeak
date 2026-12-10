@@ -108,19 +108,19 @@ describe('SceneStore', () => {
 		expect(store.getSnapshot().headingDegrees).toBeUndefined();
 	});
 
-	it('replaces the scale only when the label or the rounded width changes', () => {
+	it('replaces the scale only when the distance or the rounded width changes', () => {
 		const store = new SceneStore();
 		const listener = vi.fn();
 		store.subscribe(listener);
 
-		store.setScale({ label: '5 km', meters: 5000, widthPx: 80.2 });
-		store.setScale({ label: '5 km', meters: 5001, widthPx: 80.4 });
+		store.setScale({ meters: 5000, system: 'metric', widthPx: 80.2 });
+		store.setScale({ meters: 5000, system: 'metric', widthPx: 80.4 });
 		expect(listener).toHaveBeenCalledTimes(1);
 
-		store.setScale({ label: '5 km', meters: 5200, widthPx: 83 });
-		store.setScale({ label: '10 km', meters: 10_000, widthPx: 83 });
+		store.setScale({ meters: 5000, system: 'metric', widthPx: 83 });
+		store.setScale({ meters: 10_000, system: 'metric', widthPx: 83 });
 		expect(listener).toHaveBeenCalledTimes(3);
-		expect(store.getSnapshot().scale?.label).toBe('10 km');
+		expect(store.getSnapshot().scale?.meters).toBe(10_000);
 	});
 
 	it('reports a failed state once and by its failure', () => {

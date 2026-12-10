@@ -113,7 +113,7 @@ export default defineConfig([
 	// Text in the localized areas comes from their catalogs; a literal would stay in one language.
 	{
 		files: [
-			'src/{about,atlas,discoveries,explore,media,mountain-page,nearby,search,shell,units}/**/*.tsx',
+			'src/{about,atlas,discoveries,explore,inspection,media,mountain-page,nearby,search,shell,stage,topo,units}/**/*.tsx',
 			'src/pages/**/*.tsx'
 		],
 		ignores: ['**/*.spec.tsx', 'src/pages/qa-loader.tsx'],

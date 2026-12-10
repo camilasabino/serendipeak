@@ -896,3 +896,22 @@ describe('options within the scope the reader has navigated to', () => {
 		});
 	});
 });
+
+describe('facetedOptions with a band chosen in another system', () => {
+	const catalog = [ACONCAGUA, FITZ_ROY, EVEREST];
+	const chosen = only({ elevationBands: bandSelection('imperial', [22_000]) });
+
+	it('keeps the same mountains and offers the band ahead of the displayed ones', () => {
+		const { elevationBands } = facetedOptions(catalog, chosen, 'metric');
+
+		expect(slugs(filterMountains(catalog, chosen))).toEqual(['aconcagua']);
+		expect(elevationBands[0]).toEqual({ floor: 22_000, system: 'imperial', count: 1 });
+		expect(elevationBands.slice(1).map(({ floor }) => floor)).toEqual([8000, 6000, 3000]);
+	});
+
+	it('offers nothing extra in the system it was chosen in', () => {
+		const { elevationBands } = facetedOptions(catalog, chosen, 'imperial');
+
+		expect(elevationBands.every(({ system }) => system === undefined)).toBe(true);
+	});
+});

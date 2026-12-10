@@ -1,5 +1,6 @@
 import type { MountainIndexEntry } from '../api/contract';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
+import type { UnitSystem } from '../units/unitSystem';
 import { ATLAS_COPY, elevationSummary } from './atlasCopy';
 import {
 	filterMountains,
@@ -26,7 +27,8 @@ export interface ActiveFilter {
 export function activeFilterSummaries(
 	filters: AtlasFilters,
 	options: AtlasOptions,
-	locale: Locale = DEFAULT_LOCALE
+	locale: Locale = DEFAULT_LOCALE,
+	displayed?: UnitSystem
 ): ActiveFilter[] {
 	const copy = ATLAS_COPY[locale];
 	const summaries: ActiveFilter[] = [];
@@ -39,7 +41,7 @@ export function activeFilterSummaries(
 		summaries.push({
 			key: 'elevationBands',
 			filter: copy.elevationFilter,
-			value: elevationSummary(filters.elevationBands, locale)
+			value: elevationSummary(filters.elevationBands, locale, displayed)
 		});
 	}
 	const range = options.ranges.find(({ slug }) => slug === filters.range);

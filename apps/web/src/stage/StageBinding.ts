@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n/locales';
 import type { UnitSystem } from '../units/unitSystem';
 import type { AtlasMarker } from './globe/atlasMarkers';
 import type { AtlasView } from './globe/atlasView';
@@ -36,6 +37,7 @@ export interface StageBindingOptions {
 	/** The summits near the presented mountain, followed once it is presented. */
 	nearbySummits?: readonly SightedSummit[];
 	unitSystem?: UnitSystem;
+	locale?: Locale;
 	onError?: (error: unknown) => void;
 	observer?: PresentationObserver;
 	onMarkerActivate?: (activation: MarkerActivation) => void;
@@ -57,6 +59,7 @@ export class StageBinding {
 	private atlas: AtlasView | undefined;
 	private markers: readonly AtlasMarker[] | undefined;
 	private unitSystem: UnitSystem | undefined;
+	private locale: Locale | undefined;
 	private summitMarkerVisible: boolean;
 	private covered: boolean;
 	private nearbySummits: readonly SightedSummit[];
@@ -68,6 +71,7 @@ export class StageBinding {
 		this.atlas = options.atlas;
 		this.markers = options.markers;
 		this.unitSystem = options.unitSystem;
+		this.locale = options.locale;
 		this.summitMarkerVisible = options.summitMarkerVisible ?? true;
 		this.nearbySummits = options.nearbySummits ?? [];
 		this.covered = options.covered ?? false;
@@ -132,6 +136,14 @@ export class StageBinding {
 		}
 		this.unitSystem = system;
 		this.session.setUnitSystem(system);
+	}
+
+	setLocale(locale: Locale): void {
+		if (this.disposed) {
+			return;
+		}
+		this.locale = locale;
+		this.session.setLocale(locale);
 	}
 
 	highlightMarker(slug: string | undefined): void {
@@ -217,6 +229,9 @@ export class StageBinding {
 		this.publishSize();
 		if (this.unitSystem) {
 			this.session.setUnitSystem(this.unitSystem);
+		}
+		if (this.locale) {
+			this.session.setLocale(this.locale);
 		}
 		this.session.setSummitMarkerVisible(this.summitMarkerVisible);
 		this.session.setNearbySummits(this.nearbySummits);

@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import { DEFAULT_UNIT_SYSTEM, type UnitSystem } from '../units/unitSystem';
 import {
 	ATLAS_ORBIT_PERIOD_SECONDS,
@@ -98,6 +99,7 @@ export class SceneSession {
 	private markers: readonly AtlasMarker[] | undefined;
 	private stage: StageSize | undefined;
 	private units: UnitSystem = DEFAULT_UNIT_SYSTEM;
+	private locale: Locale = DEFAULT_LOCALE;
 	private summitMarkerVisible = true;
 	private nearby: readonly SightedSummit[] = [];
 	/** The current target's presentation reported its outcome: arrived, interrupted or failed. */
@@ -247,6 +249,15 @@ export class SceneSession {
 		}
 		this.units = next;
 		this.scene?.setUnitSystem(next);
+	}
+
+	/** The language of those labels, kept and applied like the unit. */
+	setLocale(next: Locale): void {
+		if (this.stopped) {
+			return;
+		}
+		this.locale = next;
+		this.scene?.setLocale(next);
 	}
 
 	/**
@@ -451,6 +462,7 @@ export class SceneSession {
 		this.scene = ready;
 		this.flying = false;
 		ready.setUnitSystem(this.units);
+		ready.setLocale(this.locale);
 		ready.setSummitMarkerVisible(this.summitMarkerVisible);
 		this.releaseOrientation = ready.subscribeOrientation((orientation) => {
 			if (!this.stopped) {

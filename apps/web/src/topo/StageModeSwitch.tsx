@@ -1,26 +1,8 @@
-import { ATLAS_GLOBE_MODE_LABEL, ATLAS_GLOBE_MODE_TEXT } from '../atlas/map/atlasMapCopy';
+import { ATLAS_MAP_COPY } from '../atlas/map/atlasMapCopy';
+import { useCopy } from '../i18n/catalog';
 import type { StageMode } from './stageMode';
 import styles from './StageModeSwitch.module.css';
-import {
-	STAGE_MODE_GROUP_LABEL,
-	TERRAIN_MODE_LABEL,
-	TERRAIN_MODE_TEXT,
-	TOPO_MODE_LABEL,
-	TOPO_MODE_TEXT
-} from './topoCopy';
-
-type Option = { mode: StageMode; text: string; label: string };
-
-const TOPO_OPTION: Option = { mode: 'topo', text: TOPO_MODE_TEXT, label: TOPO_MODE_LABEL };
-
-// The same two views everywhere; the atlas's three-dimensional one is a globe.
-const OPTIONS: Record<'mountain' | 'atlas', readonly Option[]> = {
-	mountain: [{ mode: 'terrain', text: TERRAIN_MODE_TEXT, label: TERRAIN_MODE_LABEL }, TOPO_OPTION],
-	atlas: [
-		{ mode: 'terrain', text: ATLAS_GLOBE_MODE_TEXT, label: ATLAS_GLOBE_MODE_LABEL },
-		TOPO_OPTION
-	]
-};
+import { TOPO_COPY } from './topoCopy';
 
 interface StageModeSwitchProps {
 	mode: StageMode;
@@ -31,14 +13,26 @@ interface StageModeSwitchProps {
 
 // `data-stage-obstacle`: marks laid over the 3D stage keep clear of it, as of the stage's controls.
 export function StageModeSwitch({ mode, onChange, subject = 'mountain' }: StageModeSwitchProps) {
+	const copy = useCopy(TOPO_COPY);
+	const atlas = useCopy(ATLAS_MAP_COPY);
+	// The same two views everywhere; the atlas's three-dimensional one is a globe.
+	const terrain =
+		subject === 'atlas'
+			? { text: atlas.globeModeText, label: atlas.globeModeLabel }
+			: { text: copy.terrainModeText, label: copy.terrainModeLabel };
+	const options: readonly { mode: StageMode; text: string; label: string }[] = [
+		{ mode: 'terrain', ...terrain },
+		{ mode: 'topo', text: copy.topoModeText, label: copy.topoModeLabel }
+	];
+
 	return (
 		<div
 			className={styles.group}
 			role="group"
-			aria-label={STAGE_MODE_GROUP_LABEL}
+			aria-label={copy.stageViewGroup}
 			data-stage-obstacle=""
 		>
-			{OPTIONS[subject].map((option) => (
+			{options.map((option) => (
 				<button
 					key={option.mode}
 					type="button"

@@ -108,6 +108,14 @@ describe('Spanish atlas counts and notices', () => {
 		expect(elevationSummary(m(3000, 5000), 'es')).toBe('2 rangos de altitud');
 	});
 
+	it('writes a band of the other system with its own bounds in the displayed unit', () => {
+		// 14,000 ft is 4,267.2 m and 15,000 ft is 4,572 m, which belongs to the next band.
+		expect(elevationBandLabel(14_000, 'imperial', 'es', 'metric')).toBe('4\u202F268–4\u202F571 m');
+		expect(elevationSummary(ft(14_000), 'es', 'metric')).toBe('4\u202F268–4\u202F571 m');
+		expect(elevationBandLabel(4000, 'metric', 'en', 'imperial')).toBe('13,124–16,404 ft');
+		expect(autoResetNotice([], ft(14_000), 'es', 'metric')).toContain('4\u202F268–4\u202F571 m');
+	});
+
 	it('says what was reset, with the verb in its number', () => {
 		expect(autoResetNotice(['range'], null, 'es')).toBe(
 			'Se restableció Cordillera (Todas las cordilleras): ninguna montaña coincidía con la selección.'

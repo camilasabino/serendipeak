@@ -8,7 +8,7 @@ import {
 	type GuideIcon as GuideIconName,
 	type GuideTab,
 	type NavigationHelpContext
-} from '../stageCopy';
+} from '../navigationGuide';
 import { RESET_GLYPH, SURROUNDINGS_GLYPH, ZOOM_IN_GLYPH, ZOOM_OUT_GLYPH } from './controlGlyphs';
 import { FullscreenControl } from './FullscreenControl';
 import { GuideIcon } from './GuideIcon';

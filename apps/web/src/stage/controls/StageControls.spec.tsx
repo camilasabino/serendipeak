@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { SceneSnapshot } from '../SceneStore';
 import { SceneStore } from '../SceneStore';
 import type { StageFullscreen } from '../useStageFullscreen';
-import { navigationGuide, type NavigationHelpContext } from '../stageCopy';
+import { navigationGuide, type NavigationHelpContext } from '../navigationGuide';
 import { StageControls, type MarkerToggle } from './StageControls';
 
-const READING = { label: '2 km', meters: 2000, widthPx: 96 };
+const READING = { meters: 2000, system: 'metric' as const, widthPx: 96 };
 
 const UNSUPPORTED: StageFullscreen = { supported: false, active: false, toggle: () => {} };
 const SUPPORTED: StageFullscreen = { supported: true, active: false, toggle: () => {} };
@@ -115,7 +115,7 @@ describe('StageControls follow the store', () => {
 
 	it('shows the latest scale and drops the bar when the scale is unavailable', () => {
 		const store = readyStore();
-		store.setScale({ label: '500 m', meters: 500, widthPx: 70 });
+		store.setScale({ meters: 500, system: 'metric', widthPx: 70 });
 		expect(render(store.getSnapshot())).toContain('500 m');
 		expect(render(store.getSnapshot())).not.toContain('2 km');
 

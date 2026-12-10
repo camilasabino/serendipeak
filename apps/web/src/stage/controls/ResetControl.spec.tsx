@@ -1,7 +1,19 @@
-import { isValidElement, type ReactElement } from 'react';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { ResetControl } from './ResetControl';
+
+// The control reads the language, so it is called inside a render rather than on its own.
+function elementOf(control: () => ReactNode): ReactNode {
+	let element: ReactNode;
+	function Probe() {
+		element = control();
+		return null;
+	}
+	renderToStaticMarkup(<Probe />);
+
+	return element;
+}
 
 describe('ResetControl', () => {
 	it('is a native button named "Reset view" that submits nothing', () => {
@@ -33,7 +45,7 @@ describe('ResetControl', () => {
 
 	it('runs the reset command once per activation', () => {
 		const onReset = vi.fn();
-		const element = ResetControl({ enabled: true, onReset });
+		const element = elementOf(() => ResetControl({ enabled: true, onReset }));
 
 		expect(isValidElement<{ children: ReactElement<{ onClick: () => void }> }>(element)).toBe(true);
 		const { onClick } = (element as { props: { children: ReactElement<{ onClick: () => void }> } })

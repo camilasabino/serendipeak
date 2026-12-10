@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import { useCopy } from '../i18n/catalog';
 import { StageLoader } from '../shell/StageLoader';
-import { TOPO_LOADING_MESSAGE } from './topoCopy';
+import { TOPO_COPY } from './topoCopy';
 import styles from './TopoStage.module.css';
 
 interface TopoMapCoverProps {
@@ -15,13 +16,14 @@ interface TopoMapCoverProps {
  */
 export function TopoMapCover({ children }: TopoMapCoverProps) {
 	const [loading, setLoading] = useState(true);
+	const copy = useCopy(TOPO_COPY);
 
 	return (
 		<>
 			{children(setLoading)}
 			{/* Outlives the loader: a live region inserted already filled is not reliably read. */}
 			<div role="status">
-				{loading && <StageLoader label={TOPO_LOADING_MESSAGE} className={styles.cover} />}
+				{loading && <StageLoader label={copy.loading} className={styles.cover} />}
 			</div>
 		</>
 	);

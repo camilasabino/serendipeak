@@ -1,3 +1,4 @@
+import type { Locale } from '../../i18n/locales';
 import type { AtlasMarker } from '../../stage/globe/atlasMarkers';
 import type { MarkerActivation } from '../../stage/globe/markerActivation';
 import type { MapViewport } from '../../topo/summitView';
@@ -16,6 +17,7 @@ export interface AtlasMapSessionOptions {
 	framing: AtlasFraming;
 	markers: readonly AtlasMarker[];
 	unitSystem: UnitSystem;
+	locale: Locale;
 	onStatus: (status: TopoMapStatus) => void;
 	onActivate: (activation: MarkerActivation) => void;
 	onViewChange: () => void;
@@ -40,6 +42,7 @@ export class AtlasMapSession {
 	private framed: boolean;
 	private markers: readonly AtlasMarker[];
 	private unitSystem: UnitSystem;
+	private locale: Locale;
 	private highlighted: string | undefined;
 	private oneFinger = false;
 
@@ -48,6 +51,7 @@ export class AtlasMapSession {
 		this.framing = options.framing;
 		this.markers = options.markers;
 		this.unitSystem = options.unitSystem;
+		this.locale = options.locale;
 		const left = options.memory.recall();
 		this.framed = !left || left.framed || reframes(left, options.framing);
 		void this.start(this.framed ? undefined : left?.camera);
@@ -70,6 +74,13 @@ export class AtlasMapSession {
 		if (this.unitSystem !== system) {
 			this.unitSystem = system;
 			this.scene?.setUnitSystem(system);
+		}
+	}
+
+	setLocale(locale: Locale): void {
+		if (this.locale !== locale) {
+			this.locale = locale;
+			this.scene?.setLocale(locale);
 		}
 	}
 
@@ -132,6 +143,7 @@ export class AtlasMapSession {
 		const { container, createScene, onActivate, onViewChange } = this.options;
 		const camera = left ?? restingCamera(this.framing.view, sizeOf(container));
 		const requestedUnits = this.unitSystem;
+		const requestedLocale = this.locale;
 		const requestedFraming = this.framing;
 		let scene: AtlasMapScene;
 		try {
@@ -139,6 +151,7 @@ export class AtlasMapSession {
 				container,
 				camera,
 				unitSystem: requestedUnits,
+				locale: requestedLocale,
 				signal: this.abort.signal,
 				events: {
 					onReady: () => this.report('ready'),
@@ -168,6 +181,9 @@ export class AtlasMapSession {
 		}
 		if (requestedUnits !== this.unitSystem) {
 			scene.setUnitSystem(this.unitSystem);
+		}
+		if (requestedLocale !== this.locale) {
+			scene.setLocale(this.locale);
 		}
 		scene.setMarkers(this.markers);
 		if (this.highlighted !== undefined) {

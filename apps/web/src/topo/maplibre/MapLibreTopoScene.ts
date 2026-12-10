@@ -1,5 +1,6 @@
 import { LngLat, Map as MapLibreMap, Marker } from 'maplibre-gl';
 import type { Coordinates } from '../../api/contract';
+import type { Locale } from '../../i18n/locales';
 import type { NearbyMountain } from '../../nearby/findNearbyMountains';
 import type { ScreenBox } from '../../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../../units/unitSystem';
@@ -17,7 +18,7 @@ import {
 	type FitBounds,
 	type SurroundingsFraming
 } from '../surroundings';
-import { summitMarkerLabel } from '../topoCopy';
+import { TOPO_COPY } from '../topoCopy';
 import { scaleMaxWidthPx } from '../topoScale';
 import {
 	sameTopoPlace,
@@ -30,6 +31,7 @@ import {
 } from '../TopoMapScene';
 import {
 	addCornerControls,
+	type CornerStack,
 	CooperativeGestures,
 	cornerControlBoxes,
 	createFlatMap,
@@ -39,6 +41,7 @@ import {
 } from './baseMap';
 import { InspectionLayer } from './InspectionLayer';
 import { MapContextMenuTrigger } from './MapContextMenuTrigger';
+import { rewordMap } from './mapWording';
 import { MapPicker } from './MapPicker';
 import { MeasurementLayer } from './MeasurementLayer';
 import { ScaleControl } from './ScaleControl';
@@ -72,8 +75,11 @@ function summitElement(): SummitElement {
 	return { root, name, elevation };
 }
 
-function labelSummit(marker: SummitElement, summit: TopoSummit): void {
-	marker.root.setAttribute('aria-label', summitMarkerLabel(summit.name, summit.elevationText));
+function labelSummit(marker: SummitElement, summit: TopoSummit, locale: Locale): void {
+	marker.root.setAttribute(
+		'aria-label',
+		TOPO_COPY[locale].summitMarkerLabel(summit.name, summit.elevationText)
+	);
 	marker.name.textContent = summit.name;
 	marker.elevation.textContent = summit.elevationText;
 }
@@ -82,6 +88,7 @@ class MapLibreTopoScene implements TopoMapScene {
 	private readonly map: MapLibreMap;
 	private readonly marker: Marker;
 	private readonly scale: ScaleControl;
+	private readonly stack: CornerStack;
 	private readonly measurement: MeasurementLayer;
 	private readonly inspection: InspectionLayer;
 	private readonly picker: MapPicker;
@@ -91,6 +98,7 @@ class MapLibreTopoScene implements TopoMapScene {
 	private readonly events: TopoSceneEvents;
 	private readonly view: ViewWatch;
 	private summit: TopoSummit;
+	private locale: Locale;
 	private neighbours: readonly NearbyMountain[] = [];
 	private summitShown = true;
 	private destroyed = false;
@@ -106,23 +114,26 @@ class MapLibreTopoScene implements TopoMapScene {
 		container: HTMLElement,
 		summit: TopoSummit,
 		unitSystem: UnitSystem,
+		locale: Locale,
 		events: TopoSceneEvents
 	) {
 		this.summit = summit;
+		this.locale = locale;
 		this.events = events;
-		this.gestures = new CooperativeGestures(container);
+		this.gestures = new CooperativeGestures(container, locale);
 		this.map = createFlatMap({
 			container,
+			locale,
 			center: [summit.longitude, summit.latitude],
 			zoom: summitZoom(summit.latitude, sizeOf(container)),
 			minZoom: MAP_ZOOM_MIN,
 			maxZoom: MAP_ZOOM_MAX,
 			cooperativeGestures: this.gestures.wanted()
 		});
-		this.scale = new ScaleControl(unitSystem, scaleMaxWidthPx(container.clientWidth));
-		addCornerControls(this.map, this.scale);
+		this.scale = new ScaleControl(unitSystem, locale, scaleMaxWidthPx(container.clientWidth));
+		this.stack = addCornerControls(this.map, this.scale, locale);
 
-		labelSummit(this.markerElement, summit);
+		labelSummit(this.markerElement, summit, locale);
 		this.marker = new Marker({ element: this.markerElement.root, anchor: 'center' })
 			.setLngLat([summit.longitude, summit.latitude])
 			.addTo(this.map);
@@ -148,7 +159,7 @@ class MapLibreTopoScene implements TopoMapScene {
 		}
 		const moved = !sameTopoPlace(this.summit, summit);
 		this.summit = summit;
-		labelSummit(this.markerElement, summit);
+		labelSummit(this.markerElement, summit, this.locale);
 		this.marker.setLngLat([summit.longitude, summit.latitude]);
 		if (moved) {
 			// Another mountain: its own opening view at once, since easing across the world would
@@ -180,6 +191,19 @@ class MapLibreTopoScene implements TopoMapScene {
 			return;
 		}
 		this.scale.setUnitSystem(system);
+		this.events.onViewChange();
+	}
+
+	setLocale(locale: Locale): void {
+		if (this.destroyed) {
+			return;
+		}
+		this.locale = locale;
+		labelSummit(this.markerElement, this.summit, locale);
+		this.scale.setLocale(locale);
+		this.stack.setLocale(locale);
+		this.gestures.setLocale(locale);
+		rewordMap(this.map, locale);
 		this.events.onViewChange();
 	}
 
@@ -414,10 +438,11 @@ export const createMapLibreTopoScene: CreateTopoMapScene = async ({
 	container,
 	summit,
 	unitSystem,
+	locale,
 	events,
 	signal
 }) => {
 	signal.throwIfAborted();
 
-	return new MapLibreTopoScene(container, summit, unitSystem, events);
+	return new MapLibreTopoScene(container, summit, unitSystem, locale, events);
 };

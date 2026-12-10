@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { GuideIcon as GuideIconName } from '../stageCopy';
+import type { GuideIcon as GuideIconName } from '../navigationGuide';
 import {
 	INSPECT_GLYPH,
 	MEASURE_GLYPH,

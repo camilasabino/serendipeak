@@ -8,18 +8,24 @@ import { useUnitSystem } from '../units/UnitPreferenceContext';
 import type { UnitSystem } from '../units/unitSystem';
 import { LazyTopoMap } from './LazyTopoMap';
 import type { StageMode } from './stageMode';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
+import { useLocale } from '../i18n/LocaleContext';
 import { StageModeSwitch } from './StageModeSwitch';
 import { TopoBoundary } from './TopoBoundary';
 import { TopoMapCover } from './TopoMapCover';
 import type { TopoSummit } from './TopoMapScene';
 import styles from './TopoStage.module.css';
 
-export function topoSummitOf(mountain: Mountain, system: UnitSystem): TopoSummit {
+export function topoSummitOf(
+	mountain: Mountain,
+	system: UnitSystem,
+	locale: Locale = DEFAULT_LOCALE
+): TopoSummit {
 	return {
 		name: mountain.name,
 		latitude: mountain.coordinates.latitude,
 		longitude: mountain.coordinates.longitude,
-		elevationText: formatElevation(mountain.elevationMeters, system)
+		elevationText: formatElevation(mountain.elevationMeters, system, locale)
 	};
 }
 
@@ -48,7 +54,8 @@ export function TopoStage({
 	fullscreen
 }: TopoStageProps) {
 	const system = useUnitSystem();
-	const summit = useMemo(() => topoSummitOf(mountain, system), [mountain, system]);
+	const locale = useLocale();
+	const summit = useMemo(() => topoSummitOf(mountain, system, locale), [mountain, system, locale]);
 	const exit = () => onModeChange('terrain');
 
 	return (

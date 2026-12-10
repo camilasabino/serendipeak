@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Coordinates } from '../api/contract';
+import { useCopy } from '../i18n/catalog';
 import { writeToClipboard } from './clipboard';
-import { INSPECT_COPIED, INSPECT_COPY_FAILED } from './inspectionCopy';
+import { INSPECTION_COPY } from './inspectionCopy';
 import { formatCoordinates } from './inspectionFormat';
 
 const NOTICE_MS = 2000;
@@ -14,22 +15,24 @@ export function useCoordinateCopy(): {
 	notice: string;
 	copyCoordinates: (place: Coordinates) => Promise<void>;
 } {
-	const [notice, setNotice] = useState('');
+	const copy = useCopy(INSPECTION_COPY);
+	// The outcome, not its words, so a notice on screen follows a change of language.
+	const [outcome, setOutcome] = useState<'copied' | 'copyFailed'>();
 	const timer = useRef<number | undefined>(undefined);
 
 	useEffect(() => () => window.clearTimeout(timer.current), []);
 
 	const copyCoordinates = useCallback(async (place: Coordinates) => {
-		let outcome = INSPECT_COPIED;
+		let result: 'copied' | 'copyFailed' = 'copied';
 		try {
 			await writeToClipboard(formatCoordinates(place).copy);
 		} catch {
-			outcome = INSPECT_COPY_FAILED;
+			result = 'copyFailed';
 		}
 		window.clearTimeout(timer.current);
-		setNotice(outcome);
-		timer.current = window.setTimeout(() => setNotice(''), NOTICE_MS);
+		setOutcome(result);
+		timer.current = window.setTimeout(() => setOutcome(undefined), NOTICE_MS);
 	}, []);
 
-	return { notice, copyCoordinates };
+	return { notice: outcome ? copy[outcome] : '', copyCoordinates };
 }

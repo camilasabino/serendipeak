@@ -1,0 +1,18 @@
+.anchor {
+	position: relative;
+}
+
+/* MapLibre rounds a focused button by its place among its siblings, which the tooltip changes. */
+.anchor.anchor > button:focus:first-child {
+	border-radius: inherit;
+}
+
+/* The shared tooltip drops below a button on a short stage, where the toolbar is a row across the
+   top; this button sits in a bottom corner, so its tooltip stays beside it. */
+@media (max-height: 32rem) {
+	.tooltip.tooltip[data-side='start'] {
+		top: 50%;
+		right: calc(100% + 0.5rem);
+		translate: var(--tooltip-shift-x, 0) calc(-50% + var(--tooltip-shift-y, 0px));
+	}
+}

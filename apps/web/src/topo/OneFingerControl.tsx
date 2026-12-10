@@ -1,7 +1,8 @@
+import { useCopy } from '../i18n/catalog';
 import { oneFingerGlyph } from '../stage/controls/controlGlyphs';
 import buttonStyles from '../stage/controls/StageButton.module.css';
 import { Tooltip } from '../stage/controls/Tooltip';
-import { TOPO_ONE_FINGER_OFF_LABEL, TOPO_ONE_FINGER_ON_LABEL } from './topoCopy';
+import { TOPO_COPY } from './topoCopy';
 
 interface OneFingerControlProps {
 	/** Whether one finger moves the map now. */
@@ -12,7 +13,8 @@ interface OneFingerControlProps {
 // The label names the action and flips with the state, as the stage's other toggles do, and the
 // glyph shows it: a finger dragging the map, or the page's own scroll.
 export function OneFingerControl({ active, onToggle }: OneFingerControlProps) {
-	const label = active ? TOPO_ONE_FINGER_OFF_LABEL : TOPO_ONE_FINGER_ON_LABEL;
+	const copy = useCopy(TOPO_COPY);
+	const label = active ? copy.oneFingerOff : copy.oneFingerOn;
 
 	return (
 		<Tooltip text={label} side="start">

@@ -1,4 +1,5 @@
 import type { Coordinates } from '../api/contract';
+import type { Locale } from '../i18n/locales';
 import type { UnitSystem } from '../units/unitSystem';
 import type { AtlasMarker } from '../stage/globe/atlasMarkers';
 import type { SceneTarget } from '../stage/globe/camera';
@@ -124,6 +125,7 @@ export class FakeGlobeScene implements GlobeScene {
 	readonly markerSets: (readonly AtlasMarker[] | undefined)[] = [];
 	/** Every unit system the scene was told, in order. */
 	readonly unitSystems: UnitSystem[] = [];
+	readonly locales: Locale[] = [];
 	readonly summitVisibility: boolean[] = [];
 	/** Every atlas presentation state the scene was told, in order. */
 	readonly presentations: boolean[] = [];
@@ -334,6 +336,12 @@ export class FakeGlobeScene implements GlobeScene {
 	setUnitSystem(system: UnitSystem): void {
 		if (!this.destroyed) {
 			this.unitSystems.push(system);
+		}
+	}
+
+	setLocale(locale: Locale): void {
+		if (!this.destroyed) {
+			this.locales.push(locale);
 		}
 	}
 

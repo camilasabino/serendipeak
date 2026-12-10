@@ -1,12 +1,8 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
+import { useCopy } from '../i18n/catalog';
 import type { SceneFailure, SceneState } from './sceneState';
 import styles from './SceneStatus.module.css';
-import {
-	DETAILS_AVAILABLE_MESSAGE,
-	FAILURE_MESSAGES,
-	IMAGERY_DEGRADED_MESSAGE,
-	RETRY_LABEL
-} from './stageCopy';
+import { STAGE_COPY } from './stageCopy';
 
 interface SceneStatusProps {
 	state: SceneState;
@@ -19,6 +15,7 @@ function stageOf(element: Element): HTMLElement | null {
 }
 
 function FailureNotice({ failure, onRetry }: { failure: SceneFailure; onRetry?: () => void }) {
+	const copy = useCopy(STAGE_COPY);
 	const retryButton = useRef<HTMLButtonElement>(null);
 
 	// A retry that fails again mounts a new button; the keyboard user who just pressed the previous
@@ -39,11 +36,11 @@ function FailureNotice({ failure, onRetry }: { failure: SceneFailure; onRetry?: 
 
 	return (
 		<div role="alert" className={styles.notice}>
-			<p>{FAILURE_MESSAGES[failure]}</p>
-			<p className={styles.hint}>{DETAILS_AVAILABLE_MESSAGE}</p>
+			<p>{copy.failures[failure]}</p>
+			<p className={styles.hint}>{copy.detailsAvailable}</p>
 			{onRetry && (
 				<button type="button" className={styles.retry} ref={retryButton} onClick={retry}>
-					{RETRY_LABEL}
+					{copy.retry}
 				</button>
 			)}
 		</div>
@@ -53,6 +50,7 @@ function FailureNotice({ failure, onRetry }: { failure: SceneFailure; onRetry?: 
 // The status region stays mounted while the scene is not failed: a live region that is inserted
 // already populated is not reliably announced.
 export function SceneStatus({ state, onRetry }: SceneStatusProps) {
+	const copy = useCopy(STAGE_COPY);
 	if (state.status === 'failed') {
 		return <FailureNotice failure={state.failure} onRetry={onRetry} />;
 	}
@@ -63,8 +61,8 @@ export function SceneStatus({ state, onRetry }: SceneStatusProps) {
 		<div role="status" className={degraded ? `${styles.notice} ${styles.polite}` : undefined}>
 			{degraded && (
 				<>
-					<p>{IMAGERY_DEGRADED_MESSAGE}</p>
-					<p className={styles.hint}>{DETAILS_AVAILABLE_MESSAGE}</p>
+					<p>{copy.imageryDegraded}</p>
+					<p className={styles.hint}>{copy.detailsAvailable}</p>
 				</>
 			)}
 		</div>

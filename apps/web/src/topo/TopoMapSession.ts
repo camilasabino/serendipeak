@@ -1,4 +1,5 @@
 import type { Coordinates } from '../api/contract';
+import type { Locale } from '../i18n/locales';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import type { ScreenBox } from '../stage/globe/atlasMarkers';
 import type { UnitSystem } from '../units/unitSystem';
@@ -26,6 +27,7 @@ export interface TopoMapSessionOptions {
 	container: HTMLElement;
 	summit: TopoSummit;
 	unitSystem: UnitSystem;
+	locale: Locale;
 	createScene: CreateTopoMapScene;
 	elevationSource: TerrainElevationSource;
 	onStatus: (status: TopoMapStatus) => void;
@@ -63,6 +65,7 @@ export class TopoMapSession {
 	private neighbours: readonly NearbyMountain[] = [];
 	private oneFinger = false;
 	private unitSystem: UnitSystem;
+	private locale: Locale;
 	private status: TopoMapStatus = 'loading';
 	readonly measurement = new TopoMeasurement();
 	readonly inspection = new PlaceInspection();
@@ -73,6 +76,7 @@ export class TopoMapSession {
 		container,
 		summit,
 		unitSystem,
+		locale,
 		createScene,
 		elevationSource,
 		onStatus
@@ -80,6 +84,7 @@ export class TopoMapSession {
 		this.elevation = new InspectionElevation(elevationSource);
 		this.summit = summit;
 		this.unitSystem = unitSystem;
+		this.locale = locale;
 		this.onStatus = onStatus;
 		this.measurement.subscribe(() => this.measurementChanged());
 		this.inspection.subscribe(() => this.inspectionChanged());
@@ -116,6 +121,14 @@ export class TopoMapSession {
 		}
 		this.unitSystem = system;
 		this.scene?.setUnitSystem(system);
+	}
+
+	setLocale(locale: Locale): void {
+		if (this.locale === locale) {
+			return;
+		}
+		this.locale = locale;
+		this.scene?.setLocale(locale);
 	}
 
 	setOneFingerPan(enabled: boolean): void {
@@ -213,12 +226,14 @@ export class TopoMapSession {
 	private async start(container: HTMLElement, createScene: CreateTopoMapScene): Promise<void> {
 		const requested = this.summit;
 		const requestedUnits = this.unitSystem;
+		const requestedLocale = this.locale;
 		let scene: TopoMapScene;
 		try {
 			scene = await createScene({
 				container,
 				summit: requested,
 				unitSystem: requestedUnits,
+				locale: requestedLocale,
 				signal: this.abort.signal,
 				events: {
 					onReady: () => this.report('ready'),
@@ -246,6 +261,9 @@ export class TopoMapSession {
 		}
 		if (requestedUnits !== this.unitSystem) {
 			scene.setUnitSystem(this.unitSystem);
+		}
+		if (requestedLocale !== this.locale) {
+			scene.setLocale(this.locale);
 		}
 		if (this.neighbours.length > 0) {
 			scene.setNeighbours(this.neighbours);

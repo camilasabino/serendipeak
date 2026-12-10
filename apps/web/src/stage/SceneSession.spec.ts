@@ -185,7 +185,7 @@ describe('SceneSession lifecycle ownership', () => {
 		session.setTarget(ACONCAGUA);
 		await flush();
 		scene.emitOrientation(120);
-		scene.emitScale({ label: '1 km', meters: 1000, widthPx: 90 });
+		scene.emitScale({ meters: 1000, system: 'metric', widthPx: 90 });
 		expect(store.getSnapshot()).toMatchObject({ headingDegrees: 120, settled: true });
 
 		session.stop();
@@ -225,7 +225,7 @@ describe('SceneSession lifecycle ownership', () => {
 		await flush();
 		expect(session.resetView()).toBe('reset');
 		scene.emitOrientation(10);
-		scene.emitScale({ label: '5 km', meters: 5000, widthPx: 70 });
+		scene.emitScale({ meters: 5000, system: 'metric', widthPx: 70 });
 		session.stop();
 
 		expect(scene.resets).toBe(1);
@@ -248,7 +248,7 @@ describe('SceneSession best-effort stop', () => {
 			const failure = new Error(`${step} release failed`);
 			const { session, scene, store } = await readySession({ throwOnRelease: { [step]: failure } });
 			scene.emitOrientation(40);
-			scene.emitScale({ label: '1 km', meters: 1000, widthPx: 90 });
+			scene.emitScale({ meters: 1000, system: 'metric', widthPx: 90 });
 
 			expect(() => session.stop()).not.toThrow();
 
@@ -723,7 +723,7 @@ describe('SceneSession render failures', () => {
 
 	it('clears what the failed scene had published and reports the end of the session', async () => {
 		const { store, scene, observer } = await observed();
-		scene.emitScale({ label: '1 km', meters: 1000, widthPx: 90 });
+		scene.emitScale({ meters: 1000, system: 'metric', widthPx: 90 });
 		scene.emitOrientation(30);
 		expect(store.getSnapshot()).toMatchObject({ headingDegrees: 30, settled: true });
 
@@ -2944,5 +2944,18 @@ describe('SceneSession nearby sightings', () => {
 		expect(heard.at(-1)).toBeUndefined();
 		session.setNearbySummits([OJOS]);
 		expect(scene.sightingRequests).toHaveLength(1);
+	});
+});
+
+describe('SceneSession language', () => {
+	it('hands the language to the ready scene without presenting anything again', async () => {
+		const { session, scene } = await presenting();
+		const flights = vi.spyOn(scene, 'setUnitSystem');
+
+		session.setLocale('es');
+
+		expect(scene.locales).toEqual(['en', 'es']);
+		expect(scene.destroyed).toBe(false);
+		expect(flights).not.toHaveBeenCalled();
 	});
 });

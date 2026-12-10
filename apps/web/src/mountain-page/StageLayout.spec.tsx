@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { DailyMountain, Mountain } from '../api/contract';
 import { contractFixture } from '../api/test-support/contractFixtures';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
-import { NEARBY_INDICATORS_LABEL } from '../nearby/NearbyIndicators';
+import { NEARBY_COPY } from '../nearby/nearbyCopy';
 import { TestExperience } from '../test/TestExperience';
 import { StageLayout } from './StageLayout';
 import { MountainView } from './MountainView';
@@ -101,7 +101,7 @@ describe('StageLayout with nearby mountains', () => {
 		);
 
 		expect(html.match(/href="\/mountains\/cerro-el-plata"/g)).toHaveLength(1);
-		expect(html).not.toContain(NEARBY_INDICATORS_LABEL);
+		expect(html).not.toContain(NEARBY_COPY.en.onStageLabel);
 	});
 });
 

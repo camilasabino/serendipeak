@@ -1,48 +1,158 @@
-export const STAGE_MODE_GROUP_LABEL = 'Stage view';
-export const TERRAIN_MODE_TEXT = '3D';
-export const TERRAIN_MODE_LABEL = '3D terrain';
-export const TOPO_MODE_TEXT = 'Topo';
-export const TOPO_MODE_LABEL = 'Topo map';
+import type { Catalog } from '../i18n/catalog';
+import type { MeasuredDistance } from './measurementFormat';
 
-export function topoRegionLabel(mountainName: string): string {
-	return `Topographic map around ${mountainName}`;
+export interface TopoCopy {
+	stageViewGroup: string;
+	/** The mode switch: the short text it shows, and the name that says what the view is. */
+	terrainModeText: string;
+	terrainModeLabel: string;
+	topoModeText: string;
+	topoModeLabel: string;
+	regionLabel: (mountainName: string) => string;
+	summitMarkerLabel: (mountainName: string, elevationText: string) => string;
+	loading: string;
+	failure: string;
+	failureHint: string;
+	retry: string;
+	exit: string;
+	oneFingerOn: string;
+	oneFingerOff: string;
+	zoomGroup: string;
+	zoomIn: string;
+	zoomOut: string;
+	reset: string;
+	surroundings: string;
+	scaleLabel: string;
+	toolsGroup: string;
+	/** What MapLibre writes itself: the canvas's name and its notices about a blocked gesture. */
+	canvasLabel: string;
+	twoFingerHint: string;
+	ctrlScrollHint: string;
+	commandScrollHint: string;
+	measure: {
+		label: string;
+		group: string;
+		first: string;
+		next: string;
+		total: string;
+		finished: string;
+		center: string;
+		undo: string;
+		undoName: string;
+		finish: string;
+		finishName: string;
+		clear: string;
+		newMeasurement: string;
+		done: string;
+		segments: (count: number) => string;
+		/** Each unit as it is said aloud, one and many. */
+		units: Record<MeasuredDistance['unit'], readonly [string, string]>;
+		lessThanOne: (unit: string) => string;
+	};
 }
 
-export const TOPO_CANVAS_LABEL =
-	'Topographic map. Use the arrow keys to pan and plus or minus to zoom.';
-export const TOPO_LOADING_MESSAGE = 'Loading the topographic map...';
-export const TOPO_FAILURE_MESSAGE = 'The topographic map could not be loaded.';
-export const TOPO_FAILURE_HINT = 'The 3D terrain and the mountain details are still available.';
-export const TOPO_RETRY_LABEL = 'Try again';
-export const TOPO_EXIT_LABEL = 'Back to 3D terrain';
-export const TOPO_TWO_FINGER_HINT = 'Use two fingers to move the map';
-
-export const TOPO_ONE_FINGER_ON_LABEL = 'Move the map with one finger';
-export const TOPO_ONE_FINGER_OFF_LABEL = 'Scroll the page with one finger';
-
-export const TOPO_ZOOM_GROUP_LABEL = 'Map zoom';
-export const TOPO_ZOOM_IN_LABEL = 'Zoom in on the map';
-export const TOPO_ZOOM_OUT_LABEL = 'Zoom out on the map';
-export const TOPO_RESET_LABEL = 'Return to the summit';
-export const TOPO_SURROUNDINGS_LABEL = 'View surroundings';
-export const TOPO_SCALE_LABEL = 'Map scale';
-
-export const TOPO_MEASURE_LABEL = 'Measure distance';
-export const TOPO_MEASURE_GROUP_LABEL = 'Distance measurement';
-export const TOPO_MEASURE_FIRST = 'Select the first point on the map.';
-export const TOPO_MEASURE_NEXT = 'Select the next point to extend the path.';
-export const TOPO_MEASURE_RESULT_LABEL = 'Total distance';
-export const TOPO_MEASURE_FINISHED = 'Measurement finished';
-export const TOPO_MEASURE_CENTER_LABEL = 'Use map center';
-export const TOPO_MEASURE_UNDO_LABEL = 'Undo';
-export const TOPO_MEASURE_UNDO_NAME = 'Undo last point';
-export const TOPO_MEASURE_FINISH_LABEL = 'Finish';
-export const TOPO_MEASURE_FINISH_NAME = 'Finish measurement';
-export const TOPO_MEASURE_CLEAR_LABEL = 'Clear';
-export const TOPO_MEASURE_NEW_LABEL = 'New measurement';
-export const TOPO_MEASURE_DONE_LABEL = 'Done';
-
-export const TOPO_TOOLS_GROUP_LABEL = 'Map tools';
-export function summitMarkerLabel(mountainName: string, elevationText: string): string {
-	return `${mountainName} summit, ${elevationText}`;
-}
+export const TOPO_COPY: Catalog<TopoCopy> = {
+	en: {
+		stageViewGroup: 'Stage view',
+		terrainModeText: '3D',
+		terrainModeLabel: '3D terrain',
+		topoModeText: 'Topo',
+		topoModeLabel: 'Topo map',
+		regionLabel: (mountainName) => `Topographic map around ${mountainName}`,
+		summitMarkerLabel: (mountainName, elevationText) => `${mountainName} summit, ${elevationText}`,
+		loading: 'Loading the topographic map...',
+		failure: 'The topographic map could not be loaded.',
+		failureHint: 'The 3D terrain and the mountain details are still available.',
+		retry: 'Try again',
+		exit: 'Back to 3D terrain',
+		oneFingerOn: 'Move the map with one finger',
+		oneFingerOff: 'Scroll the page with one finger',
+		zoomGroup: 'Map zoom',
+		zoomIn: 'Zoom in on the map',
+		zoomOut: 'Zoom out on the map',
+		reset: 'Return to the summit',
+		surroundings: 'View surroundings',
+		scaleLabel: 'Map scale',
+		toolsGroup: 'Map tools',
+		canvasLabel: 'Topographic map. Use the arrow keys to pan and plus or minus to zoom.',
+		twoFingerHint: 'Use two fingers to move the map',
+		ctrlScrollHint: 'Use Ctrl + scroll to zoom the map',
+		commandScrollHint: 'Use ⌘ + scroll to zoom the map',
+		measure: {
+			label: 'Measure distance',
+			group: 'Distance measurement',
+			first: 'Select the first point on the map.',
+			next: 'Select the next point to extend the path.',
+			total: 'Total distance',
+			finished: 'Measurement finished',
+			center: 'Use map center',
+			undo: 'Undo',
+			undoName: 'Undo last point',
+			finish: 'Finish',
+			finishName: 'Finish measurement',
+			clear: 'Clear',
+			newMeasurement: 'New measurement',
+			done: 'Done',
+			segments: (count) => `${count} ${count === 1 ? 'segment' : 'segments'}`,
+			units: {
+				m: ['meter', 'meters'],
+				km: ['kilometer', 'kilometers'],
+				ft: ['foot', 'feet'],
+				mi: ['mile', 'miles']
+			},
+			lessThanOne: (unit) => `less than 1 ${unit}`
+		}
+	},
+	es: {
+		stageViewGroup: 'Vista del mapa',
+		terrainModeText: '3D',
+		terrainModeLabel: 'Terreno 3D',
+		topoModeText: 'Topo',
+		topoModeLabel: 'Mapa topográfico',
+		regionLabel: (mountainName) => `Mapa topográfico alrededor de ${mountainName}`,
+		summitMarkerLabel: (mountainName, elevationText) =>
+			`Cumbre de ${mountainName}, ${elevationText}`,
+		loading: 'Cargando el mapa topográfico...',
+		failure: 'No se pudo cargar el mapa topográfico.',
+		failureHint: 'El terreno 3D y los detalles de la montaña siguen disponibles.',
+		retry: 'Reintentar',
+		exit: 'Volver al terreno 3D',
+		oneFingerOn: 'Mover el mapa con un dedo',
+		oneFingerOff: 'Desplazar la página con un dedo',
+		zoomGroup: 'Zoom del mapa',
+		zoomIn: 'Acercar el mapa',
+		zoomOut: 'Alejar el mapa',
+		reset: 'Volver a la cumbre',
+		surroundings: 'Ver el entorno',
+		scaleLabel: 'Escala del mapa',
+		toolsGroup: 'Herramientas del mapa',
+		canvasLabel: 'Mapa topográfico. Las flechas lo desplazan; más y menos acercan o alejan.',
+		twoFingerHint: 'Usa dos dedos para mover el mapa',
+		ctrlScrollHint: 'Usa Ctrl + desplazamiento para acercar o alejar el mapa',
+		commandScrollHint: 'Usa ⌘ + desplazamiento para acercar o alejar el mapa',
+		measure: {
+			label: 'Medir distancia',
+			group: 'Medición de distancia',
+			first: 'Selecciona el primer punto en el mapa.',
+			next: 'Selecciona el siguiente punto para extender el recorrido.',
+			total: 'Distancia total',
+			finished: 'Medición finalizada',
+			center: 'Usar el centro',
+			undo: 'Quitar',
+			undoName: 'Quitar el último punto',
+			finish: 'Finalizar',
+			finishName: 'Finalizar la medición',
+			clear: 'Limpiar',
+			newMeasurement: 'Nueva medición',
+			done: 'Listo',
+			segments: (count) => `${count} ${count === 1 ? 'tramo' : 'tramos'}`,
+			units: {
+				m: ['metro', 'metros'],
+				km: ['kilómetro', 'kilómetros'],
+				ft: ['pie', 'pies'],
+				mi: ['milla', 'millas']
+			},
+			lessThanOne: (unit) => `menos de 1 ${unit}`
+		}
+	}
+};

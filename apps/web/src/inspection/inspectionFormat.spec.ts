@@ -125,3 +125,25 @@ describe('formatTerrainElevation', () => {
 		expect(formatTerrainElevation(4468.5, 'metric').text).toBe(first);
 	});
 });
+
+describe('inspection figures in Spanish', () => {
+	it('keeps the coordinate figures, with west written as O', () => {
+		const place = { latitude: -32.65321, longitude: -70.01112 };
+		const english = formatCoordinates(place);
+		const spanish = formatCoordinates(place, 'es');
+
+		expect({ ...spanish, spoken: '', longitudeLabel: '' }).toEqual({
+			...english,
+			spoken: '',
+			longitudeLabel: ''
+		});
+		expect(spanish.latitudeLabel).toBe('32.65321° S');
+		expect(spanish.longitudeLabel).toBe('70.01112° O');
+		expect(english.longitudeLabel).toBe('70.01112° W');
+		expect(spanish.spoken).toContain('oeste');
+	});
+
+	it('groups a terrain elevation the Spanish way', () => {
+		expect(JSON.stringify(formatTerrainElevation(6892, 'metric', 'es'))).toContain('6\u202f890');
+	});
+});

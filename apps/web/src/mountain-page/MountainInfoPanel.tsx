@@ -31,10 +31,10 @@ interface MountainInfoPanelProps {
 
 export function MountainInfoPanel({ mountain, plate, action, related }: MountainInfoPanelProps) {
 	const { continent, coordinates, countries, region, summary, description } = mountain;
-	const formattedCoordinates = formatCoordinates(coordinates);
 	const countryNames = distinctCountryNames(continent, countries);
 	const locale = useLocale();
 	const copy = INFO_COPY[locale];
+	const formattedCoordinates = formatCoordinates(coordinates, locale);
 
 	return (
 		<>

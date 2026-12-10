@@ -257,3 +257,14 @@
 		transition: none;
 	}
 }
+
+/* Spanish words run longer: on the narrowest stages the card gives its buttons more of its own width. */
+@container (max-width: 22rem) {
+	.panel:lang(es) {
+		padding-inline: 0.5rem;
+	}
+
+	.actionGrid:lang(es) > .action {
+		padding: 0;
+	}
+}

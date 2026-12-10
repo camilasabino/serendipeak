@@ -1,13 +1,14 @@
-import { LegendControl } from '@maptoolkit/maplibre-legend-control';
 import '@maptoolkit/maplibre-legend-control/style.css';
 import { LogoControl } from '@maptoolkit/maplibre-logo-control';
 import '@maptoolkit/maplibre-logo-control/style.css';
 import { Map as MapLibreMap, setWorkerUrl, type ErrorEvent, type MapOptions } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import type { Locale } from '../../i18n/locales';
 import type { ScreenBox } from '../../stage/globe/atlasMarkers';
 import { SCROLLING_PAGE_QUERY } from '../pageScroll';
-import { TOPO_CANVAS_LABEL, TOPO_TWO_FINGER_HINT } from '../topoCopy';
 import { ViewReadiness } from '../ViewReadiness';
+import { LegendControl } from './LegendControl';
+import { mapLibreStrings, rewordGestureNotice } from './mapWording';
 import { NorthIndicator } from './NorthIndicator';
 import type { ScaleControl } from './ScaleControl';
 
@@ -33,10 +34,10 @@ const CORNER_CONTROLS =
 type FlatMapOptions = Pick<
 	MapOptions,
 	'center' | 'zoom' | 'minZoom' | 'maxZoom' | 'cooperativeGestures'
-> & { container: HTMLElement };
+> & { container: HTMLElement; locale: Locale };
 
 /** A north-up plan view of the published style: contours read without a compass or tilt. */
-export function createFlatMap(options: FlatMapOptions): MapLibreMap {
+export function createFlatMap({ locale, ...options }: FlatMapOptions): MapLibreMap {
 	setWorkerUrl(WORKER_URL);
 
 	return new MapLibreMap({
@@ -48,10 +49,7 @@ export function createFlatMap(options: FlatMapOptions): MapLibreMap {
 		maxPitch: 0,
 		// Expanded at every width: the provider's terms do not accept a collapsed credit.
 		attributionControl: { compact: false, customAttribution: MAPTERHORN_CREDIT },
-		locale: {
-			'Map.Title': TOPO_CANVAS_LABEL,
-			'CooperativeGesturesHandler.MobileHelpText': TOPO_TWO_FINGER_HINT
-		}
+		locale: mapLibreStrings(locale)
 	});
 }
 
@@ -59,10 +57,11 @@ export function createFlatMap(options: FlatMapOptions): MapLibreMap {
 // and costs nothing until opened, since the control defers its updates while collapsed. Its ground is
 // the sheet's surface, passed as a variable so the stylesheet owns the colour; names in the map's
 // typeface are capped so one long name does not widen the panel.
-function createLegendControl(): LegendControl {
-	return new LegendControl({
+function createLegendControl(locale: Locale): LegendControl {
+	return new LegendControl(locale, {
 		button: 'icon',
 		collapsed: true,
+		// The language of the manifest's labels, which others are written over.
 		language: 'en',
 		background: 'var(--sp-surface-sheet)',
 		maxNameWidth: { fraction: 0.5, px: 150 }
@@ -72,14 +71,22 @@ function createLegendControl(): LegendControl {
 /** The bottom corner holding the scale and the legend. */
 export type StackCorner = 'bottom-left' | 'bottom-right';
 
-/** Returns a way to move the scale and the legend to the other corner. */
+export interface CornerStack {
+	/** Moves the scale and the legend to the other corner. */
+	moveTo(corner: StackCorner): void;
+	/** The legend's language; the scale is told by whoever made it. */
+	setLocale(locale: Locale): void;
+}
+
 export function addCornerControls(
 	map: MapLibreMap,
 	scale: ScaleControl,
+	locale: Locale,
 	corner: StackCorner = 'bottom-left'
-): (next: StackCorner) => void {
+): CornerStack {
 	let current = corner;
-	let legend = createLegendControl();
+	let language = locale;
+	let legend = createLegendControl(language);
 	// Each corner stacks the control added last on top: the logo and the credit stay at the
 	// edge, and the scale and the north arrow sit above them.
 	map.addControl(new LogoControl(), 'bottom-left');
@@ -90,16 +97,22 @@ export function addCornerControls(
 	map.touchZoomRotate.disableRotation();
 	map.keyboard.disableRotation();
 
-	return (next) => {
-		if (next === current) {
-			return;
+	return {
+		moveTo: (next) => {
+			if (next === current) {
+				return;
+			}
+			current = next;
+			map.removeControl(legend);
+			map.removeControl(scale);
+			legend = createLegendControl(language);
+			map.addControl(scale, current);
+			map.addControl(legend, current);
+		},
+		setLocale: (next) => {
+			language = next;
+			legend.setLocale(next);
 		}
-		current = next;
-		map.removeControl(legend);
-		map.removeControl(scale);
-		legend = createLegendControl();
-		map.addControl(scale, current);
-		map.addControl(legend, current);
 	};
 }
 
@@ -234,7 +247,15 @@ export class CooperativeGestures {
 	private map: MapLibreMap | undefined;
 	private oneFinger = false;
 
-	constructor(private readonly container: HTMLElement) {}
+	constructor(
+		private readonly container: HTMLElement,
+		private locale: Locale
+	) {}
+
+	/** The language of a notice MapLibre draws from here on; it only knows the one it began with. */
+	setLocale(locale: Locale): void {
+		this.locale = locale;
+	}
 
 	/** Whether the map should ask for two fingers now. */
 	wanted(): boolean {
@@ -268,6 +289,7 @@ export class CooperativeGestures {
 	private readonly apply = (): void => {
 		if (this.wanted()) {
 			this.map?.cooperativeGestures.enable();
+			rewordGestureNotice(this.container, this.locale);
 		} else {
 			this.map?.cooperativeGestures.disable();
 		}
