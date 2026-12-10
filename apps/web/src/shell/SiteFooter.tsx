@@ -1,5 +1,6 @@
 import { useLocale } from '../i18n/LocaleContext';
 import { ExternalLink } from '../links/ExternalLink';
+import { PORTFOLIO_URL } from '../links/portfolioUrl';
 import { PAGE_COPY } from '../mountain-page/pageCopy';
 import { FOOTER_COPY } from './footerCopy';
 import styles from './SiteFooter.module.css';
@@ -17,7 +18,7 @@ export function SiteFooter({ year }: { year: number }) {
 				</span>
 				<span>
 					{FOOTER_COPY[locale].createdBy}{' '}
-					<ExternalLink href="https://camilasabino.dev">Camila Sabino</ExternalLink>
+					<ExternalLink href={PORTFOLIO_URL[locale]}>Camila Sabino</ExternalLink>
 				</span>
 				<span className={styles.separator} aria-hidden="true">
 					·

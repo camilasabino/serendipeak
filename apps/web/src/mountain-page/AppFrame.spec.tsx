@@ -241,7 +241,7 @@ describe('AppFrame footer', () => {
 		expect(html).toContain('© 2031');
 		const external = anchorsOf(html).filter(({ href }) => href.startsWith('https://'));
 		expect(external.map(({ href }) => href)).toEqual([
-			'https://camilasabino.dev',
+			'https://camilasabino.dev/',
 			'https://github.com/camilasabino/serendipeak'
 		]);
 		for (const { attributes } of external) {

@@ -3,12 +3,14 @@ import Link from 'next/link';
 import { ATLAS_PATH } from '../atlas/atlasQuery';
 import { useCopy } from '../i18n/catalog';
 import { ExternalLink } from '../links/ExternalLink';
+import { PORTFOLIO_URL } from '../links/portfolioUrl';
 import { ContourMotif } from '../shell/ContourMotif';
 import { ABOUT_CONTOURS } from '../shell/contourPatterns';
 import styles from './AboutPage.module.css';
-import { ABOUT_COPY, BEHIND_AUTHOR, BEHIND_AUTHOR_URL } from './aboutCopy';
+import { ABOUT_COPY, BEHIND_AUTHOR } from './aboutCopy';
 
 function BehindParagraph({ text }: { text: string }) {
+	const authorUrl = useCopy(PORTFOLIO_URL);
 	const [before, after] = text.split(BEHIND_AUTHOR);
 
 	if (after === undefined) {
@@ -18,7 +20,7 @@ function BehindParagraph({ text }: { text: string }) {
 	return (
 		<p>
 			{before}
-			<ExternalLink className={styles.author} href={BEHIND_AUTHOR_URL}>
+			<ExternalLink className={styles.author} href={authorUrl}>
 				{BEHIND_AUTHOR}
 			</ExternalLink>
 			{after}

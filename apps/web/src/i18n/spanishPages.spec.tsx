@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { AboutPage } from '../about/AboutPage';
-import { ABOUT_COPY, BEHIND_AUTHOR, BEHIND_AUTHOR_URL } from '../about/aboutCopy';
+import { ABOUT_COPY, BEHIND_AUTHOR } from '../about/aboutCopy';
 import { indexEntry } from '../api/test-support/indexEntries';
 import { AtlasPageView } from '../atlas/AtlasPageView';
 import { AtlasPanel } from '../atlas/AtlasPanel';
@@ -69,6 +69,9 @@ describe('Spanish pages', () => {
 
 		expect(html).toContain('Un mundo de montañas por explorar.');
 		expect(html).toContain('Creado por');
+		expect(anchorsOf(html)).toContainEqual(
+			expect.objectContaining({ href: 'https://camilasabino.dev/es/', text: 'Camila Sabino' })
+		);
 	});
 
 	it('writes the About page and still links the author from the story', () => {
@@ -79,7 +82,7 @@ describe('Spanish pages', () => {
 		expect(textsOf(html, 'title')).toEqual([copy.title]);
 		expect(copy.description.length).toBeLessThanOrEqual(160);
 		expect(anchorsOf(html)).toContainEqual(
-			expect.objectContaining({ href: BEHIND_AUTHOR_URL, text: BEHIND_AUTHOR })
+			expect.objectContaining({ href: 'https://camilasabino.dev/es/', text: BEHIND_AUTHOR })
 		);
 	});
 

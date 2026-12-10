@@ -4,7 +4,6 @@ import { PAGE_COPY } from '../mountain-page/pageCopy';
 export const ABOUT_PATH = '/about';
 
 export const BEHIND_AUTHOR = 'Camila Sabino';
-export const BEHIND_AUTHOR_URL = 'https://camilasabino.dev/';
 
 export interface Feature {
 	name: string;

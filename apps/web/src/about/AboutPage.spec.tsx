@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { anchorsOf, countOf, hasEmptyElement, textsOf } from '../mountain-page/test-support/markup';
 import { PAGE_COPY } from '../mountain-page/pageCopy';
 import { AboutPage } from './AboutPage';
-import { ABOUT_COPY, BEHIND_AUTHOR, BEHIND_AUTHOR_URL } from './aboutCopy';
+import { ABOUT_COPY, BEHIND_AUTHOR } from './aboutCopy';
 
 const {
 	title: ABOUT_TITLE,
@@ -111,10 +111,10 @@ describe('About page content', () => {
 		const external = anchorsOf(html).filter(({ href }) => /^https?:/.test(href));
 
 		expect(external.map(({ href, text }) => ({ href, text }))).toEqual([
-			{ href: BEHIND_AUTHOR_URL, text: BEHIND_AUTHOR }
+			{ href: 'https://camilasabino.dev/', text: BEHIND_AUTHOR }
 		]);
 		expect(external[0]?.attributes).toContain('rel="external noopener noreferrer"');
-		expect(html.indexOf(BEHIND_AUTHOR_URL)).toBeGreaterThan(html.indexOf('about-behind'));
+		expect(html.indexOf('https://camilasabino.dev/')).toBeGreaterThan(html.indexOf('about-behind'));
 	});
 });
 
