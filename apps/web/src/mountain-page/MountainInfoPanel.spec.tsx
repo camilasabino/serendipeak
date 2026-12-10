@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Mountain } from '../api/contract';
 import { contractFixture } from '../api/test-support/contractFixtures';
+import { LocaleProvider } from '../i18n/LocaleContext';
 import { MountainInfoPanel } from './MountainInfoPanel';
 import { textsOf } from './test-support/markup';
 
@@ -13,6 +14,49 @@ function render(overrides: Partial<Mountain>): string {
 }
 
 describe('MountainInfoPanel', () => {
+	describe('read in a language its texts may not all be in', () => {
+		const description = 'The first paragraph.\n\nThe second paragraph.';
+		const renderInSpanish = (overrides: Partial<Mountain>) =>
+			renderToStaticMarkup(
+				<LocaleProvider value="es">
+					<MountainInfoPanel mountain={{ ...complete, description, ...overrides }} />
+				</LocaleProvider>
+			);
+
+		it('says nothing and marks no text when every text is in the page language', () => {
+			const html = renderInSpanish({ contentLocale: 'es' });
+
+			expect(html).not.toContain('disponible en español');
+			expect(html).not.toContain('lang=');
+		});
+
+		it('says that the information is not in Spanish and marks each English text', () => {
+			const html = renderInSpanish({ contentLocale: 'en' });
+
+			expect(html).toContain('Esta información aún no está disponible en español.');
+			expect(html.match(/lang="en"/g)).toHaveLength(3);
+		});
+
+		it('says that part of it is not, and marks only the text that fell back', () => {
+			const html = renderInSpanish({ contentLocale: 'es', fallbackFields: ['description'] });
+
+			expect(html).toContain('Parte de esta información aún no está disponible en español.');
+			expect(html).toContain(`lang="en">The first paragraph.</p>`);
+			expect(html.match(/lang="en"/g)).toHaveLength(2);
+		});
+
+		it('keeps the controls in the page language inside an English text', () => {
+			const html = renderInSpanish({ contentLocale: 'en' });
+
+			expect(html).toMatch(/<button[^>]*>Leer más<\/button>/);
+			expect(html).not.toMatch(/lang="en"[^>]*>(?:(?!<\/div>).)*Leer más/s);
+		});
+
+		it('says nothing on an English page', () => {
+			expect(render({ description })).not.toContain('not yet available');
+		});
+	});
+
 	it('separates the phone name from the elevation row without widening the wrap gap', () => {
 		const css = readFileSync(new URL('./MountainInfoPanel.module.css', import.meta.url), 'utf8');
 		const phone = css.slice(css.indexOf('@media (max-width: 55.99rem)'));

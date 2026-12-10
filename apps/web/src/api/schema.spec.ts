@@ -207,6 +207,32 @@ describe('isMountain', () => {
 		expect(isMountain({ ...complete, sources: { ...sources, ...override } })).toBe(false);
 	});
 
+	describe('read in a named language', () => {
+		const region = { slug: 'andes', name: 'Andes', ancestors: [] };
+
+		it('accepts the language of its content, its English fallbacks and region articles', () => {
+			const localized = {
+				...complete,
+				contentLocale: 'es',
+				fallbackFields: ['summary', 'description'],
+				region: { ...region, article: 'los', ancestors: [{ ...region, article: 'el' }] }
+			};
+
+			expect(isMountain(localized)).toBe(true);
+		});
+
+		it.each([
+			['an unsupported content language', { contentLocale: 'pt' }],
+			['a regional content language', { contentLocale: 'es-AR' }],
+			['an empty list of fallbacks', { fallbackFields: [] }],
+			['a fallback that is not an editorial text', { fallbackFields: ['name'] }],
+			['an unknown region article', { region: { ...region, article: 'lo' } }],
+			['a null region article', { region: { ...region, article: null } }]
+		])('rejects %s', (_name, changes) => {
+			expect(isMountain({ ...complete, ...changes })).toBe(false);
+		});
+	});
+
 	it.each([null, undefined, 'aconcagua', 7, []])('rejects the non-object %j', (value) => {
 		expect(isMountain(value)).toBe(false);
 	});

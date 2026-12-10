@@ -8,6 +8,7 @@ import type {
 	Unreachable
 } from './contract';
 import type { PreviewGrant } from '../editorial/preview/previewGrant';
+import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import type { DiscoveryArchiveApi, MountainApi, MountainPreviewApi } from './MountainApi';
 import {
 	hasErrorCode,
@@ -31,6 +32,23 @@ export interface HttpMountainApiOptions {
 
 type Exchange = Unreachable | { kind: 'response'; status: number; ok: boolean; body: unknown };
 
+/**
+ * The path with its query. The default language is never named, so English requests keep the
+ * addresses, and the cache entries, they always had; another language is a different address.
+ */
+function withQuery(
+	path: string,
+	{ locale, ...parameters }: { locale?: Locale } & Record<string, string | undefined>
+): string {
+	const named = locale === undefined || locale === DEFAULT_LOCALE ? {} : { locale };
+	const query = Object.entries({ ...parameters, ...named })
+		.filter((entry): entry is [string, string] => entry[1] !== undefined)
+		.map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+		.join('&');
+
+	return query === '' ? path : `${path}?${query}`;
+}
+
 export class HttpMountainApi implements MountainApi, MountainPreviewApi, DiscoveryArchiveApi {
 	private readonly baseUrl: string;
 	private readonly fetchFn: typeof globalThis.fetch;
@@ -46,10 +64,11 @@ export class HttpMountainApi implements MountainApi, MountainPreviewApi, Discove
 		this.timeoutMs = timeoutMs;
 	}
 
-	async getMountain(slug: string): Promise<MountainResult> {
-		const exchange = await this.get(`/api/v1/mountains/${encodeURIComponent(slug)}`, {
-			noStore: false
-		});
+	async getMountain(slug: string, locale?: Locale): Promise<MountainResult> {
+		const exchange = await this.get(
+			withQuery(`/api/v1/mountains/${encodeURIComponent(slug)}`, { locale }),
+			{ noStore: false }
+		);
 		if (exchange.kind === 'unreachable') {
 			return exchange;
 		}
@@ -66,9 +85,13 @@ export class HttpMountainApi implements MountainApi, MountainPreviewApi, Discove
 
 	// The API lets the browser cache the index briefly, so this request honours HTTP caching.
 	async getMountainIndex({
-		fresh = false
-	}: { fresh?: boolean } = {}): Promise<MountainIndexResult> {
-		const exchange = await this.get('/api/v1/mountains', { noStore: fresh, revalidate: fresh });
+		fresh = false,
+		locale
+	}: { fresh?: boolean; locale?: Locale } = {}): Promise<MountainIndexResult> {
+		const exchange = await this.get(withQuery('/api/v1/mountains', { locale }), {
+			noStore: fresh,
+			revalidate: fresh
+		});
 		if (exchange.kind === 'unreachable') {
 			return exchange;
 		}
@@ -96,8 +119,10 @@ export class HttpMountainApi implements MountainApi, MountainPreviewApi, Discove
 		return apiError(exchange.status);
 	}
 
-	async getDailyMountain(): Promise<DailyMountainResult> {
-		const exchange = await this.get('/api/v1/mountains/today', { noStore: true });
+	async getDailyMountain(locale?: Locale): Promise<DailyMountainResult> {
+		const exchange = await this.get(withQuery('/api/v1/mountains/today', { locale }), {
+			noStore: true
+		});
 		if (exchange.kind === 'unreachable') {
 			return exchange;
 		}
@@ -112,9 +137,10 @@ export class HttpMountainApi implements MountainApi, MountainPreviewApi, Discove
 		return apiError(exchange.status);
 	}
 
-	async getRandomMountain(exclude?: string): Promise<RandomMountainResult> {
-		const query = exclude === undefined ? '' : `?exclude=${encodeURIComponent(exclude)}`;
-		const exchange = await this.get(`/api/v1/mountains/random${query}`, { noStore: true });
+	async getRandomMountain(exclude?: string, locale?: Locale): Promise<RandomMountainResult> {
+		const exchange = await this.get(withQuery('/api/v1/mountains/random', { exclude, locale }), {
+			noStore: true
+		});
 		if (exchange.kind === 'unreachable') {
 			return exchange;
 		}
@@ -130,9 +156,10 @@ export class HttpMountainApi implements MountainApi, MountainPreviewApi, Discove
 	}
 
 	// The API lets caches keep a page for a few minutes, so this request honours HTTP caching.
-	async getPastDiscoveries(before?: string): Promise<PastDiscoveriesResult> {
-		const query = before === undefined ? '' : `?before=${encodeURIComponent(before)}`;
-		const exchange = await this.get(`/api/v1/discoveries${query}`, { noStore: false });
+	async getPastDiscoveries(before?: string, locale?: Locale): Promise<PastDiscoveriesResult> {
+		const exchange = await this.get(withQuery('/api/v1/discoveries', { before, locale }), {
+			noStore: false
+		});
 		if (exchange.kind === 'unreachable') {
 			return exchange;
 		}

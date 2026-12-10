@@ -71,6 +71,35 @@ describe('findMountains', () => {
 		]);
 	});
 
+	describe('in a language with translated names', () => {
+		const spanish = prepareIndex([
+			indexEntry('mont-blanc', 'Montblanc', {
+				contentLocale: 'es',
+				searchNames: ['Mont Blanc']
+			}),
+			indexEntry('matterhorn', 'Cervino', { contentLocale: 'es', searchNames: ['Matterhorn'] }),
+			indexEntry('monte-rosa', 'Monte Rosa', { contentLocale: 'en' }),
+			indexEntry('aconcagua', 'Aconcagua', { contentLocale: 'es' })
+		]);
+		const spanishSlugsFor = (query: string) =>
+			findMountains(spanish, query).map((entry) => entry.slug);
+
+		it('finds a mountain by its translated name and by its original one', () => {
+			expect(spanishSlugsFor('cervino')).toEqual(['matterhorn']);
+			expect(spanishSlugsFor('matterhorn')).toEqual(['matterhorn']);
+			expect(spanishSlugsFor('MONT BLANC')).toEqual(['mont-blanc']);
+		});
+
+		it('lists a mountain once, at the best rank any of its names reaches', () => {
+			expect(spanishSlugsFor('mont')).toEqual(['mont-blanc', 'monte-rosa']);
+			expect(spanishSlugsFor('blanc')).toEqual(['mont-blanc']);
+		});
+
+		it('orders by the shown name, not the name that matched', () => {
+			expect(spanishSlugsFor('m')).toEqual(['matterhorn', 'mont-blanc', 'monte-rosa']);
+		});
+	});
+
 	it('returns the entries themselves, unchanged', () => {
 		const [entry] = findMountains(index, 'aconcagua');
 

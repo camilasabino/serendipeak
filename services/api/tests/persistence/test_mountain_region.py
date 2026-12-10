@@ -322,7 +322,7 @@ class TestReading:
         load(catalog_mountain("deep-peak", region=region_path(*names)))
 
         with django_assert_num_queries(3):
-            found = DjangoMountainRepository().find_public_by_slug("deep-peak")
+            found = DjangoMountainRepository().find_public_by_slug("deep-peak", "en")
 
         assert found.region.region.name.en == names[-1]
         assert [ancestor.name.en for ancestor in found.region.ancestors] == names[:-1]
@@ -331,7 +331,7 @@ class TestReading:
         load(catalog_mountain("plain-peak", region=None))
 
         with django_assert_num_queries(2):
-            found = DjangoMountainRepository().find_public_by_slug("plain-peak")
+            found = DjangoMountainRepository().find_public_by_slug("plain-peak", "en")
 
         assert found.region is None
 
@@ -339,7 +339,7 @@ class TestReading:
         load(catalog_mountain("deep-peak", region=region_path("A One", "B Two", "C Three")))
 
         with CaptureQueriesContext(connection) as queries:
-            DjangoMountainRepository().find_public_by_slug("deep-peak")
+            DjangoMountainRepository().find_public_by_slug("deep-peak", "en")
 
         recursive = [q["sql"] for q in queries.captured_queries if "RECURSIVE" in q["sql"]]
         assert len(recursive) == 1
@@ -347,7 +347,7 @@ class TestReading:
     def test_ancestors_are_ordered_from_the_root_to_the_immediate_parent(self):
         load(catalog_mountain("deep-peak", region=region_path("Root", "Middle", "Near", "Leaf")))
 
-        found = DjangoMountainRepository().find_public_by_slug("deep-peak")
+        found = DjangoMountainRepository().find_public_by_slug("deep-peak", "en")
 
         assert [ref.slug for ref in found.region.ancestors] == ["root", "middle", "near"]
         assert found.region.region.slug == "leaf"
@@ -361,7 +361,7 @@ class TestReading:
 
         assert MountainRegionRecord.objects.count() == 3
         paths = {
-            slug: DjangoMountainRepository().find_public_by_slug(slug).region
+            slug: DjangoMountainRepository().find_public_by_slug(slug, "en").region
             for slug in ("first-peak", "second-peak", "third-peak")
         }
         assert [ref.slug for ref in paths["first-peak"].ancestors] == ["root"]

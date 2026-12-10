@@ -1,4 +1,4 @@
-import type { MountainIndexEntry } from '../api/contract';
+import type { MountainIndexEntry, RegionArticle } from '../api/contract';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import type { UnitSystem } from '../units/unitSystem';
 import { byName } from './atlasSort';
@@ -44,6 +44,10 @@ export interface RangeOption {
 	depth: number;
 	/** The names of those ancestors, root first, for placing a range found out of its tree. */
 	ancestors: string[];
+	/** The article its name takes inside a sentence, when the name is read in a language with one. */
+	article?: RegionArticle;
+	/** The article of the topmost ancestor's name, which leads the sentence that places the range. */
+	rootArticle?: RegionArticle;
 	/** Includes the mountains of every subregion, as selecting the range would. */
 	count: number;
 }
@@ -59,6 +63,7 @@ export interface AtlasOptions {
 interface RangeNode {
 	slug: string;
 	name: string;
+	article?: RegionArticle;
 	parent: string | null;
 	children: RangeNode[];
 }
@@ -71,9 +76,10 @@ function rangeTree(mountains: readonly MountainIndexEntry[]): RangeNode[] {
 		}
 		// Ancestors run from the root down, so each link in the chain names its parent.
 		const chain = [...region.ancestors, region];
-		chain.forEach(({ slug, name }, index) => {
+		chain.forEach(({ slug, name, article }, index) => {
 			if (!nodes.has(slug)) {
-				nodes.set(slug, { slug, name, parent: chain[index - 1]?.slug ?? null, children: [] });
+				const parent = chain[index - 1]?.slug ?? null;
+				nodes.set(slug, { slug, name, article, parent, children: [] });
 			}
 		});
 	}
@@ -89,16 +95,23 @@ function rangeTree(mountains: readonly MountainIndexEntry[]): RangeNode[] {
 
 function flattenRanges(
 	nodes: RangeNode[],
-	ancestors: string[],
-	parent: string | null,
+	above: { ancestors: string[]; parent: string | null; rootArticle?: RegionArticle },
 	locale: Locale
 ): Omit<RangeOption, 'count'>[] {
-	return [...nodes]
-		.sort(byName(locale))
-		.flatMap((node) => [
-			{ slug: node.slug, name: node.name, parent, depth: ancestors.length, ancestors },
-			...flattenRanges(node.children, [...ancestors, node.name], node.slug, locale)
-		]);
+	const { ancestors, parent, rootArticle } = above;
+
+	return [...nodes].sort(byName(locale)).flatMap(({ slug, name, article, children }) => [
+		{ slug, name, parent, depth: ancestors.length, ancestors, article, rootArticle },
+		...flattenRanges(
+			children,
+			{
+				ancestors: [...ancestors, name],
+				parent: slug,
+				rootArticle: parent === null ? article : rootArticle
+			},
+			locale
+		)
+	]);
 }
 
 // Counts go through the same predicate that filtering uses, so an option's number is exactly what
@@ -169,10 +182,12 @@ export function rangeOptions(
 	mountains: readonly MountainIndexEntry[],
 	locale: Locale = DEFAULT_LOCALE
 ): RangeOption[] {
-	return flattenRanges(rangeTree(mountains), [], null, locale).map((range) => ({
-		...range,
-		count: countMatching(mountains, { range: range.slug })
-	}));
+	return flattenRanges(rangeTree(mountains), { ancestors: [], parent: null }, locale).map(
+		(range) => ({
+			...range,
+			count: countMatching(mountains, { range: range.slug })
+		})
+	);
 }
 
 /** What each filter offers for these mountains alone; O(n log n + o·n) for n mountains, o options. */

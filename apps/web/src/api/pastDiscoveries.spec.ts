@@ -110,6 +110,22 @@ describe('HttpMountainApi.getPastDiscoveries', () => {
 		expect(requestedUrl(fetch)).toBe(`${BASE_URL}/api/v1/discoveries?before=2026-11-20`);
 	});
 
+	it('names a language other than the default after the cursor', async () => {
+		const fetch = serving(PAGE);
+
+		await api(fetch).getPastDiscoveries('2026-11-20', 'es');
+		await api(fetch).getPastDiscoveries(undefined, 'es');
+
+		expect(requestedUrl(fetch)).toBe(`${BASE_URL}/api/v1/discoveries?before=2026-11-20&locale=es`);
+		expect(requestedUrl(fetch, 1)).toBe(`${BASE_URL}/api/v1/discoveries?locale=es`);
+	});
+
+	it('accepts an archived mountain read in a named language', () => {
+		const discoveries = [{ date: '2026-11-28', mountain: { ...EVEREST, contentLocale: 'es' } }];
+
+		expect(isPastDiscoveriesPage({ discoveries, nextBefore: null })).toBe(true);
+	});
+
 	it('reports a refused cursor apart from other failures', async () => {
 		const fetch = serving({ error: { code: 'INVALID_CURSOR', message: 'bad' } }, 400);
 

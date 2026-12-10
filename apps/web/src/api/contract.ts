@@ -1,3 +1,5 @@
+import type { Locale } from '../i18n/locales';
+
 export interface Coordinates {
 	latitude: number;
 	longitude: number;
@@ -41,16 +43,35 @@ export interface Country {
 	name: string;
 }
 
+/** The definite articles a Spanish region name can take inside a sentence. */
+export const REGION_ARTICLES = ['el', 'la', 'los', 'las'] as const;
+
+export type RegionArticle = (typeof REGION_ARTICLES)[number];
+
 export interface RegionReference {
 	slug: string;
 	name: string;
+	/** The article the name takes inside a sentence; only with a name read in a locale that has one. */
+	article?: RegionArticle;
 }
 
 export interface Region extends RegionReference {
 	ancestors: RegionReference[];
 }
 
-export interface Mountain {
+/** The editorial texts that can fall back to English inside a translated mountain document. */
+export type FallbackField = 'summary' | 'description';
+
+/**
+ * The members a document read in a named locale adds. `contentLocale` is the language its editorial
+ * text is actually in: the requested one when a translation is published, English otherwise.
+ * Documents read without a locale (English pages) never carry it.
+ */
+interface Localized {
+	contentLocale?: Locale;
+}
+
+export interface Mountain extends Localized {
 	id: string;
 	slug: string;
 	name: string;
@@ -65,10 +86,12 @@ export interface Mountain {
 	camera?: MountainCamera;
 	primaryImage?: MountainImage;
 	sources?: MountainSources;
+	/** Texts served in English inside a translated document: English written after the translation. */
+	fallbackFields?: FallbackField[];
 }
 
 /** The part of a mountain that names and locates it, served for every active mountain at once. */
-export interface MountainIndexEntry {
+export interface MountainIndexEntry extends Localized {
 	slug: string;
 	name: string;
 	coordinates: Coordinates;
@@ -76,6 +99,8 @@ export interface MountainIndexEntry {
 	continent: Continent;
 	countries: Country[];
 	region: Region | null;
+	/** Other names that find this mountain, such as the English one beside a translated name. */
+	searchNames?: string[];
 }
 
 export interface DailyMountain {
@@ -84,7 +109,7 @@ export interface DailyMountain {
 }
 
 /** A discovered mountain as the archive shows it: only what names and places it. */
-export interface ArchivedMountain {
+export interface ArchivedMountain extends Localized {
 	slug: string;
 	name: string;
 	continent: Continent;

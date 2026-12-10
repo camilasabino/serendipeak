@@ -16,7 +16,7 @@ export async function loadNearbyMountains(
 	locale?: Locale
 ): Promise<NearbyMountain[]> {
 	try {
-		const result = await api.getMountainIndex();
+		const result = await api.getMountainIndex({ locale });
 
 		return result.kind === 'found'
 			? findNearbyMountains(mountain, result.mountains, { locale })

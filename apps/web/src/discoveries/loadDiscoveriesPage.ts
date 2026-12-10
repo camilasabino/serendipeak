@@ -1,5 +1,6 @@
 import type { PastDiscoveriesPage } from '../api/contract';
 import type { DiscoveryArchiveApi } from '../api/MountainApi';
+import type { Locale } from '../i18n/locales';
 import { classifyFailure, NO_STORE, type FailureStatus } from '../mountain-page/pageModel';
 import type { ArchiveCursor } from './archiveQuery';
 
@@ -18,14 +19,15 @@ export const ARCHIVE_CACHE_CONTROL = 'public, max-age=0, s-maxage=300';
 
 export async function loadDiscoveriesPage(
 	api: DiscoveryArchiveApi,
-	cursor: ArchiveCursor
+	cursor: ArchiveCursor,
+	locale?: Locale
 ): Promise<ArchiveLoad> {
 	if (cursor.kind === 'invalid') {
 		return { kind: 'not-found' };
 	}
 
 	const before = cursor.kind === 'before' ? cursor.date : null;
-	const result = await api.getPastDiscoveries(before ?? undefined);
+	const result = await api.getPastDiscoveries(before ?? undefined, locale);
 
 	switch (result.kind) {
 		case 'found':

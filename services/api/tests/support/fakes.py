@@ -59,7 +59,7 @@ from serendipeak.discovery.entities import (
 )
 from serendipeak.discovery.list_past_discoveries import ListPastDiscoveries
 from serendipeak.errors import InfrastructureError
-from tests.support.catalog import index_entry_of
+from tests.support.catalog import index_entry_of, public_view, text_in_slot
 from tests.support.geography import reference as geography_reference
 
 
@@ -156,24 +156,29 @@ class InMemoryCatalogStore:
 
 
 class InMemoryMountainRepository:
-    """former_slugs maps a former slug to the id of the mountain that had it."""
+    """former_slugs maps a former slug to the id of the mountain that had it; translations maps a
+    mountain id to its published translations. Mountains are read as public_view gives them."""
 
-    def __init__(self, mountains=(), former_slugs=None):
+    def __init__(self, mountains=(), former_slugs=None, translations=None):
         self._mountains = {mountain.slug: mountain for mountain in mountains}
         self._former_slugs = {} if former_slugs is None else former_slugs
+        self._translations = {} if translations is None else translations
 
-    def find_public_by_slug(self, slug):
+    def _public(self, mountain, locale):
+        return public_view(mountain, locale, self._translations.get(mountain.id, ()))
+
+    def find_public_by_slug(self, slug, locale):
         mountain = self._mountains.get(slug)
         if mountain is None or mountain.status not in PUBLIC_STATUSES:
             return None
 
-        return mountain
+        return self._public(mountain, locale)
 
-    def find_public_by_former_slug(self, slug):
+    def find_public_by_former_slug(self, slug, locale):
         mountain_id = self._former_slugs.get(slug)
         for mountain in self._mountains.values():
             if mountain.id == mountain_id and mountain.status in PUBLIC_STATUSES:
-                return mountain
+                return self._public(mountain, locale)
 
         return None
 
@@ -184,9 +189,9 @@ class InMemoryMountainRepository:
             if mountain.status is MountainStatus.ACTIVE
         )
 
-    def list_active_index(self):
+    def list_active_index(self, locale):
         return tuple(
-            index_entry_of(mountain)
+            index_entry_of(self._public(mountain, locale))
             for slug, mountain in sorted(self._mountains.items())
             if mountain.status is MountainStatus.ACTIVE
         )
@@ -745,16 +750,23 @@ class InMemoryMountainRegionReader:
 
 
 class InMemoryDailyDiscoveryRepository:
-    def __init__(self, mountains=(), discoveries=()):
+    """translations maps a mountain id to its published translations."""
+
+    def __init__(self, mountains=(), discoveries=(), translations=None):
         self._mountains = {mountain.id: mountain for mountain in mountains}
         self._mountain_ids = {discovery.date: discovery.mountain_id for discovery in discoveries}
+        self._translations = {} if translations is None else translations
 
-    def find_by_date(self, day):
+    def find_by_date(self, day, locale):
         mountain_id = self._mountain_ids.get(day)
         if mountain_id is None:
             return None
 
-        return DailyMountain(date=day, mountain=self._mountains[mountain_id])
+        mountain = public_view(
+            self._mountains[mountain_id], locale, self._translations.get(mountain_id, ())
+        )
+
+        return DailyMountain(date=day, mountain=mountain)
 
     def list_recent(self, first, last):
         return tuple(
@@ -763,13 +775,13 @@ class InMemoryDailyDiscoveryRepository:
             if first <= day <= last
         )
 
-    def insert_or_get(self, day, mountain_id):
+    def insert_or_get(self, day, mountain_id, locale):
         if day not in self._mountain_ids:
             if mountain_id not in self._mountains:
                 raise InfrastructureError(f"no mountain has the id {mountain_id}")
             self._mountain_ids[day] = mountain_id
 
-        return self.find_by_date(day)
+        return self.find_by_date(day, locale)
 
 
 class InMemoryDiscoveryHistoryReader:
@@ -781,28 +793,43 @@ class InMemoryDiscoveryHistoryReader:
 
 
 class InMemoryDiscoveryArchiveReader:
+    """The other-language names of the archived mountains are their published ones."""
+
     def __init__(self, discoveries=()):
         self._discoveries = tuple(discoveries)
         self.limits = []
+        self.locales = []
 
-    def list_before(self, before, limit):
+    def list_before(self, before, limit, locale):
         self.limits.append(limit)
+        self.locales.append(locale)
         older = sorted(
             (discovery for discovery in self._discoveries if discovery.date < before),
             key=lambda discovery: discovery.date,
             reverse=True,
         )
 
-        return tuple(older[:limit])
+        return tuple(_archived_in(discovery, locale) for discovery in older[:limit])
 
 
-def archived_discovery(day, mountain):
-    """The archive's view of a discovery of mountain, a catalog Mountain entity."""
+def _archived_in(discovery, locale):
+    name = discovery.mountain.name
+    translated = getattr(name, locale) if locale != "en" else None
+
+    return replace(
+        discovery,
+        mountain=replace(discovery.mountain, name=text_in_slot(name.en, locale, translated)),
+    )
+
+
+def archived_discovery(day, mountain, published_name=None):
+    """The archive's view of a discovery of mountain, a catalog Mountain entity, with its
+    published Spanish name if given."""
     return ArchivedDiscovery(
         date=day,
         mountain=ArchivedMountain(
             slug=mountain.slug,
-            name=mountain.name.en,
+            name=LocalizedText(en=mountain.name.en, es=published_name),
             status=mountain.status,
             continent=mountain.continent,
             countries=mountain.countries,

@@ -56,6 +56,20 @@ describe('isMountainIndex', () => {
 		expect(isMountainIndex(withEntry(changes))).toBe(false);
 	});
 
+	it('accepts an entry read in a named language, with the names it is also found by', () => {
+		expect(isMountainIndex(withEntry({ contentLocale: 'es', searchNames: ['Matterhorn'] }))).toBe(
+			true
+		);
+	});
+
+	it.each([
+		['an unsupported content language', { contentLocale: 'pt' }],
+		['an empty list of other names', { searchNames: [] }],
+		['a blank other name', { searchNames: [''] }]
+	])('rejects an entry with %s', (_name, changes) => {
+		expect(isMountainIndex(withEntry(changes))).toBe(false);
+	});
+
 	it('accepts an entry without region or countries', () => {
 		expect(isMountainIndex(withEntry({ region: null, countries: [] }))).toBe(true);
 	});
@@ -73,6 +87,18 @@ describe('HttpMountainApi.getMountainIndex', () => {
 
 		expect(requestedUrl(fetch)).toBe('http://api.test/api/v1/mountains');
 		expect(requestedInit(fetch).cache).toBeUndefined();
+	});
+
+	it('names a language other than the default in the query, and only such a language', async () => {
+		const { api, fetch } = apiServing(index);
+
+		await api.getMountainIndex({ locale: 'es' });
+		await api.getMountainIndex({ locale: 'en' });
+
+		expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
+			'http://api.test/api/v1/mountains?locale=es',
+			'http://api.test/api/v1/mountains'
+		]);
 	});
 
 	it('skips every cache and asks intermediaries to revalidate when a fresh index is required', async () => {

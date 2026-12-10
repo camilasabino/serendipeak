@@ -12,7 +12,9 @@ from serendipeak.discovery.entities import (
 
 
 class DailyDiscoveryRepository(Protocol):
-    def find_by_date(self, day: date) -> DailyMountain | None:
+    """The mountain a discovery carries is read for a locale, as MountainRepository reads it."""
+
+    def find_by_date(self, day: date, locale: str) -> DailyMountain | None:
         """Return the discovery persisted for day with its mountain and image, or None.
 
         The mountain is returned whatever its current status: history never changes.
@@ -21,7 +23,7 @@ class DailyDiscoveryRepository(Protocol):
     def list_recent(self, first: date, last: date) -> Sequence[RecentDiscovery]:
         """Return the discoveries dated from first to last, both inclusive, ordered by date."""
 
-    def insert_or_get(self, day: date, mountain_id: UUID) -> DailyMountain:
+    def insert_or_get(self, day: date, mountain_id: UUID, locale: str) -> DailyMountain:
         """Persist mountain_id as the discovery of day unless day already has one.
 
         Returns the discovery persisted for day, which names another mountain when a
@@ -42,9 +44,10 @@ class DiscoveryHistoryReader(Protocol):
 
 
 class DiscoveryArchiveReader(Protocol):
-    def list_before(self, before: date, limit: int) -> Sequence[ArchivedDiscovery]:
+    def list_before(self, before: date, limit: int, locale: str) -> Sequence[ArchivedDiscovery]:
         """Return at most limit discoveries dated strictly before before, newest first.
 
-        Each carries its mountain as it is now, whatever its status. Reads only, in a bounded
-        number of queries that does not grow with limit.
+        Each carries its mountain as it is now, whatever its status, its name read for locale as
+        MountainRepository reads it. Reads only, in a bounded number of queries that does not grow
+        with limit or depend on the locale.
         """

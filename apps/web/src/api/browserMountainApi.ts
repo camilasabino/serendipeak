@@ -18,9 +18,10 @@ export function createBrowserMountainApi(): MountainApi {
 	};
 
 	return {
-		getMountain: async (slug) => resolve().getMountain(slug),
-		getMountainIndex: async () => resolve().getMountainIndex(),
-		getDailyMountain: async () => resolve().getDailyMountain(),
-		getRandomMountain: async (exclude) => resolve().getRandomMountain(exclude)
+		getMountain: async (slug, locale) => resolve().getMountain(slug, locale),
+		// The browser always honours the HTTP cache; only the server asks for a fresh index.
+		getMountainIndex: async (options) => resolve().getMountainIndex({ locale: options?.locale }),
+		getDailyMountain: async (locale) => resolve().getDailyMountain(locale),
+		getRandomMountain: async (exclude, locale) => resolve().getRandomMountain(exclude, locale)
 	};
 }

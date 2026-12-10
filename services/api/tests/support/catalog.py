@@ -22,7 +22,8 @@ from serendipeak.catalog.entities import (
     PhotographMedia,
     PrimaryImage,
 )
-from serendipeak.catalog.localization import LocalizedText
+from serendipeak.catalog.localization import SOURCE_LOCALE, LocalizedText
+from serendipeak.catalog.regions import RegionPath, RegionRef
 from serendipeak.catalog.translations import (
     MountainRegionTranslation,
     MountainTranslation,
@@ -156,15 +157,22 @@ def catalog_discovery(day, entry):
     )
 
 
-def catalog_of(*mountains, discoveries=()):
-    """Region names given in other languages become translations never reviewed."""
+def catalog_of(*mountains, discoveries=(), region_articles=None):
+    """Region names given in other languages become translations never reviewed. region_articles
+    maps a region slug to the article of its Spanish name."""
+    region_articles = region_articles or {}
     regions = regions_of(*(entry.mountain.region for entry in mountains))
     region_translations = {
         region.id: translations
         for region in regions
         if (
             translations := tuple(
-                MountainRegionTranslation(locale=locale, name=name, name_source=None)
+                MountainRegionTranslation(
+                    locale=locale,
+                    name=name,
+                    name_source=None,
+                    article=region_articles.get(region.slug) if locale == "es" else None,
+                )
                 for locale in ("es", "pt")
                 if (name := getattr(region.name, locale)) is not None
             )
@@ -372,3 +380,50 @@ def bare_mountain(status=MountainStatus.INACTIVE):
         osm_node_id=None,
         wikidata_id=None,
     )
+
+
+def public_view(mountain_, locale=SOURCE_LOCALE, translations=()):
+    """The mountain as a public read in locale gives it: its English texts with the published
+    translation of locale, if any, in that locale's slot, and nothing of a draft or of another
+    language; region names keep their English and their name in locale."""
+    published = next(
+        (translation.text for translation in translations if translation.locale == locale), None
+    )
+
+    def text(value, field):
+        if value is None:
+            return None
+        translated = None if published is None else getattr(published, field)
+        return text_in_slot(value.en, locale, translated)
+
+    return replace(
+        mountain_,
+        name=text(mountain_.name, "name"),
+        summary=text(mountain_.summary, "summary"),
+        description=text(mountain_.description, "description"),
+        region=public_region_path(mountain_.region, locale),
+    )
+
+
+def public_region_path(path, locale=SOURCE_LOCALE, articles=None):
+    """articles maps a region slug to the article its name takes in locale."""
+    if path is None:
+        return None
+    articles = articles or {}
+
+    def ref(region):
+        translated = None if locale == SOURCE_LOCALE else getattr(region.name, locale)
+        return RegionRef(
+            slug=region.slug,
+            name=text_in_slot(region.name.en, locale, translated),
+            article=None if translated is None else articles.get(region.slug),
+        )
+
+    return RegionPath(region=ref(path.region), ancestors=tuple(map(ref, path.ancestors)))
+
+
+def text_in_slot(english, locale, translated):
+    if translated is None or locale == SOURCE_LOCALE:
+        return LocalizedText(en=english)
+
+    return LocalizedText(en=english, **{locale: translated})

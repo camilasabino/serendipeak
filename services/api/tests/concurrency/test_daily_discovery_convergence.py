@@ -62,7 +62,7 @@ def test_concurrent_inserts_of_different_mountains_converge_on_one_winner(catalo
     repository = DjangoDailyDiscoveryRepository()
 
     results = run_together(
-        lambda index: repository.insert_or_get(day, MOUNTAINS[index].mountain.id)
+        lambda index: repository.insert_or_get(day, MOUNTAINS[index].mountain.id, "en")
     )
 
     assert len(set(results)) == 1

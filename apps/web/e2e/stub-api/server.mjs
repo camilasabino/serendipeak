@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
+import {
+	localizedArchivePage,
+	localizedIndex,
+	localizedMountain,
+	localizedScenario,
+	PUBLIC_LOCALES
+} from './localization.mjs';
 import { mountainIndexEntry, serendipeakDocument } from './serendipeak-contract.mjs';
 
 const contractsDirectory = new URL('../../../../contracts/v1/', import.meta.url);
@@ -16,7 +23,8 @@ export const SCENARIOS = [
 	'catalog',
 	'regions',
 	'twins',
-	'no-discoveries'
+	'no-discoveries',
+	'localized'
 ];
 
 const INDEX_PATH = '/api/v1/mountains';
@@ -196,6 +204,8 @@ function twinsIndex(served) {
 	return { mountains: [...mountains, twin] };
 }
 
+const NO_TRANSLATIONS = new Map();
+
 function buildRoutes() {
 	const mountainsBySlug = new Map(
 		['mountain-complete.json', 'mountain-minimal.json', 'mountain-sparse.json']
@@ -207,13 +217,15 @@ function buildRoutes() {
 			.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
 			.map(mountainIndexEntry)
 	};
+	const daily = fixture('daily-mountain.json');
 	return {
 		index,
+		localized: localizedScenario(mountainsBySlug.get('aconcagua'), daily.date),
 		catalogIndex: catalogIndex(mountainsBySlug),
 		regionsIndex: regionsIndex(mountainsBySlug),
 		twinsIndex: twinsIndex(mountainsBySlug),
 		archive: archiveOf(mountainsBySlug),
-		daily: fixture('daily-mountain.json'),
+		daily,
 		notFound: fixture('error-mountain-not-found.json'),
 		internal: fixture('error-internal.json'),
 		noEligible: fixture('error-no-eligible-mountains.json'),
@@ -272,6 +284,7 @@ function decodeSlug(encoded) {
 export function createStubApi() {
 	const {
 		index,
+		localized,
 		catalogIndex,
 		regionsIndex,
 		twinsIndex,
@@ -360,6 +373,11 @@ export function createStubApi() {
 			response.end(typeof body === 'string' ? body : JSON.stringify(body));
 		};
 
+		const query = new URLSearchParams(search);
+		const locale = query.getAll('locale')[0] ?? null;
+		const translations = scenario === 'localized' ? localized.translations : NO_TRANSLATIONS;
+		const languageHeaders = locale === null ? {} : { 'Content-Language': locale };
+
 		const isIndex = pathname === INDEX_PATH;
 		const isArchive = pathname === DISCOVERIES_PATH;
 		if (request.method !== 'GET' || !(isIndex || isArchive || pathname.startsWith(API_PREFIX))) {
@@ -373,6 +391,15 @@ export function createStubApi() {
 			return;
 		}
 
+		if (locale !== null && !PUBLIC_LOCALES.includes(locale)) {
+			send(
+				400,
+				{ error: { code: 'UNSUPPORTED_LOCALE', message: 'unsupported locale' } },
+				{ 'Cache-Control': 'no-store' }
+			);
+			return;
+		}
+
 		// No caching headers: every test sees the scenario it set, never an answer the browser kept.
 		if (isIndex) {
 			if (scenario === 'malformed') {
@@ -380,14 +407,23 @@ export function createStubApi() {
 			} else if (scenario === 'server-error') {
 				send(500, internal, { 'Cache-Control': 'no-store' });
 			} else {
-				const indexes = { catalog: catalogIndex, regions: regionsIndex, twins: twinsIndex };
-				send(200, indexes[scenario] ?? index);
+				const indexes = {
+					catalog: catalogIndex,
+					regions: regionsIndex,
+					twins: twinsIndex,
+					localized: localized.index
+				};
+				send(
+					200,
+					localizedIndex(indexes[scenario] ?? index, locale, translations),
+					languageHeaders
+				);
 			}
 			return;
 		}
 
 		if (isArchive) {
-			const before = new URLSearchParams(search).get('before');
+			const before = query.get('before');
 			if (scenario === 'malformed') {
 				send(200, '{"unexpected":true}');
 			} else if (scenario === 'server-error') {
@@ -395,7 +431,9 @@ export function createStubApi() {
 			} else if (before !== null && !/^\d{4}-\d{2}-\d{2}$/.test(before)) {
 				send(400, { error: { code: 'INVALID_CURSOR', message: 'invalid cursor' } });
 			} else {
-				send(200, archivePage(scenario === 'no-discoveries' ? [] : archive, before));
+				const days = { 'no-discoveries': [], localized: localized.archive };
+				const page = archivePage(days[scenario] ?? archive, before);
+				send(200, localizedArchivePage(page, locale, translations), languageHeaders);
 			}
 			return;
 		}
@@ -403,6 +441,12 @@ export function createStubApi() {
 		const slug = decodeSlug(pathname.slice(API_PREFIX.length));
 		const stateful = slug === 'today' || slug === 'random';
 		const headers = stateful ? { 'Cache-Control': 'no-store' } : {};
+		const served = scenario === 'localized' ? localized.bySlug : mountainsBySlug;
+		const sendMountain = (mountain) =>
+			send(200, localizedMountain(mountain, locale, translations), {
+				...headers,
+				...languageHeaders
+			});
 
 		if (scenario === 'malformed') {
 			send(200, '{"unexpected":true}', headers);
@@ -411,21 +455,28 @@ export function createStubApi() {
 		} else if (scenario === 'no-eligible' && stateful) {
 			send(503, noEligible, headers);
 		} else if (slug === 'today') {
-			send(200, daily, headers);
-		} else if (slug === 'random') {
-			const excluded = new URLSearchParams(search).get('exclude');
-			const eligible = [...mountainsBySlug.values()].filter(
-				(mountain) => mountain.slug !== excluded
+			const { date, mountain } = scenario === 'localized' ? localized.daily : daily;
+			send(
+				200,
+				{ date, mountain: localizedMountain(mountain, locale, translations) },
+				{ ...headers, ...languageHeaders }
 			);
-			send(200, eligible[0] ?? daily.mountain, headers);
+		} else if (slug === 'random') {
+			const excluded = query.get('exclude');
+			const eligible = [...served.values()].filter((mountain) => mountain.slug !== excluded);
+			sendMountain(eligible[0] ?? daily.mountain);
 		} else {
 			const mountain =
 				slug === null
 					? undefined
-					: (mountainsBySlug.get(slug) ??
+					: (served.get(slug) ??
 						addedMountains.get(slug) ??
 						mountainsBySlug.get(formerSlugs.get(slug)));
-			send(mountain ? 200 : 404, mountain ?? notFound);
+			if (mountain) {
+				sendMountain(mountain);
+			} else {
+				send(404, notFound);
+			}
 		}
 	});
 }

@@ -205,7 +205,7 @@ class RaisingUseCase:
     def __init__(self, error):
         self._error = error
 
-    def execute(self, slug):
+    def execute(self, slug, locale):
         raise self._error
 
 

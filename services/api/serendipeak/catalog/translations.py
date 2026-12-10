@@ -16,7 +16,6 @@ from enum import StrEnum
 from serendipeak.catalog.localization import LocalizedText
 from serendipeak.errors import DomainError
 
-SOURCE_LOCALE = "en"
 # Portuguese is stored but never offered: it keeps texts written before translations had their
 # own records. The database checks the same list.
 TRANSLATION_LOCALES = ("es", "pt")
@@ -87,13 +86,28 @@ class MountainTranslationDraft:
             raise ValueError("a translation draft must hold some text")
 
 
+# The definite articles a Spanish region name can take ("los Andes", "el Himalaya"); the database
+# checks the same list.
+REGION_ARTICLES = ("el", "la", "los", "las")
+
+
 @dataclass(frozen=True, slots=True)
 class MountainRegionTranslation:
-    """The name of a region in one locale. Region names have no publication state of their own."""
+    """The name of a region in one locale. Region names have no publication state of their own.
+
+    The article is the one the name takes inside a sentence, lowercase; None when it takes none.
+    It belongs to this name, so it is kept apart from it: lists, sorting and headings use the bare
+    name, and only a sentence that places the name after a preposition uses the article.
+    """
 
     locale: str
     name: str
     name_source: str | None
+    article: str | None = None
+
+    def __post_init__(self):
+        if self.article is not None and self.article not in REGION_ARTICLES:
+            raise ValueError(f"{self.article!r} is not one of {', '.join(REGION_ARTICLES)}")
 
 
 class TranslationViolationKind(StrEnum):
@@ -235,8 +249,9 @@ def region_translations_after(
     """The translations a region holds once its names are saved as name, in locale order.
 
     A name written or changed with the English beside it is recorded as reviewed against that
-    English. An unchanged name keeps its source, so changing only the English leaves it needing
-    review. An absent name removes the translation.
+    English. An unchanged name keeps its source and article, so changing only the English leaves it
+    needing review. A changed name loses its article, which may not fit the new name. An absent
+    name removes the translation.
     """
     stored = {translation.locale: translation for translation in current}
     after = []

@@ -1,3 +1,4 @@
+import type { RegionArticle } from '../api/contract';
 import { foldName } from '../search/foldName';
 
 /** One choice of a filter: what it is called, how many mountains it would leave, and where it sits. */
@@ -9,6 +10,8 @@ export interface ChoiceOption {
 	depth: number;
 	/** The names above it, root first; empty for a flat list. */
 	trail: readonly string[];
+	/** The article the first name of the trail takes inside a sentence, if it takes one. */
+	trailArticle?: RegionArticle;
 }
 
 // Lower ranks are listed first.

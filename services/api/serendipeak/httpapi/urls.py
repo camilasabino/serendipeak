@@ -72,6 +72,21 @@ def cached_when_successful(view, *, max_age: int):
     return wrapped
 
 
+def refusals_not_stored(view):
+    """A refused request (400) is never stored, so it cannot outlive the client's mistake; every
+    other answer keeps the headers the view gives it."""
+
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        response = view(*args, **kwargs)
+        if response.status_code == 400:
+            patch_cache_control(response, no_store=True)
+
+        return response
+
+    return wrapped
+
+
 def mountain_urlpatterns(
     *,
     get_mountain: GetMountainBySlug,
@@ -129,6 +144,8 @@ def mountain_urlpatterns(
         ),
         path(
             "api/v1/mountains/<mountain_slug:slug>",
-            MountainBySlugView.as_view(get_mountain=get_mountain, media_base_url=media_base_url),
+            refusals_not_stored(
+                MountainBySlugView.as_view(get_mountain=get_mountain, media_base_url=media_base_url)
+            ),
         ),
     ]

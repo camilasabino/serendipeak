@@ -237,6 +237,32 @@ describe('mountain range filter', () => {
 		]);
 	});
 
+	it('keeps the article of each range and of the root above it, as a sentence places them', () => {
+		const blanca = indexEntry('huascaran', 'Huascarán', {
+			region: {
+				...region(
+					'cordillera-blanca',
+					'Cordillera Blanca',
+					{ slug: 'andes', name: 'Andes', article: 'los' },
+					{ slug: 'occidental', name: 'Occidental' }
+				),
+				article: 'la'
+			}
+		});
+
+		expect(
+			atlasOptions([blanca]).ranges.map(({ slug, article, rootArticle }) => [
+				slug,
+				article,
+				rootArticle
+			])
+		).toEqual([
+			['andes', 'los', undefined],
+			['occidental', undefined, 'los'],
+			['cordillera-blanca', 'la', 'los']
+		]);
+	});
+
 	it('has no range options when no mountain has a region', () => {
 		expect(atlasOptions([OLYMPUS]).ranges).toEqual([]);
 	});

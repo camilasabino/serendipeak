@@ -282,7 +282,7 @@ def test_only_get_is_served(client):
 
 
 class FailingArchive:
-    def execute(self, before=None):
+    def execute(self, before=None, locale="en"):
         raise InfrastructureError("the database operation failed on secret-host")
 
 

@@ -1,3 +1,4 @@
+from serendipeak.catalog.localization import SOURCE_LOCALE, require_public_locale
 from serendipeak.catalog.ports import MountainRepository
 from serendipeak.discovery.clock import Clock
 from serendipeak.discovery.entities import DailyMountain
@@ -17,10 +18,16 @@ class GetTodaysMountain:
         self._discoveries = discoveries
         self._clock = clock
 
-    def execute(self) -> DailyMountain:
+    def execute(self, locale: str = SOURCE_LOCALE) -> DailyMountain:
+        """Raises UnsupportedLocale before anything is read or stored, and NoEligibleMountains.
+
+        The day's mountain is chosen and stored without regard to the locale, so every language
+        shows the same one; the locale only selects the texts it is read with.
+        """
+        require_public_locale(locale)
         day = self._clock.today()
 
-        persisted = self._discoveries.find_by_date(day)
+        persisted = self._discoveries.find_by_date(day, locale)
         if persisted is not None:
             return persisted
 
@@ -35,4 +42,4 @@ class GetTodaysMountain:
 
         # The winner of a concurrent first request may differ from this proposal; the
         # persisted discovery is the answer.
-        return self._discoveries.insert_or_get(day, ids_by_slug[slug])
+        return self._discoveries.insert_or_get(day, ids_by_slug[slug], locale)

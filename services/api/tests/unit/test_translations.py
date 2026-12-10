@@ -240,3 +240,21 @@ def test_an_absent_name_removes_its_translation():
     )
 
     assert region_translations_after(stored, LocalizedText(en="Alps", pt="Alpes")) == stored[1:]
+
+
+def test_an_unchanged_name_keeps_its_article_and_a_changed_one_loses_it():
+    stored = (
+        MountainRegionTranslation(locale="es", name="Alpes", name_source="Alps", article="los"),
+    )
+
+    [kept] = region_translations_after(stored, LocalizedText(en="European Alps", es="Alpes"))
+    [renamed] = region_translations_after(stored, LocalizedText(en="Alps", es="Macizo Alpino"))
+
+    assert kept.article == "los"
+    assert renamed.article is None
+
+
+@pytest.mark.parametrize("article", ["El", "lo", "", "los "])
+def test_a_region_article_is_one_of_the_spanish_definite_articles(article):
+    with pytest.raises(ValueError, match="is not one of"):
+        MountainRegionTranslation(locale="es", name="Andes", name_source=None, article=article)

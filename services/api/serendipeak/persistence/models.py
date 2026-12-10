@@ -25,7 +25,7 @@ from serendipeak.catalog.media import keys
 from serendipeak.catalog.media.keys import MEDIA_KEY_PATTERN, SHA256_PATTERN
 from serendipeak.catalog.public_link import PUBLIC_LINK_PATTERN
 from serendipeak.catalog.slug import RESERVED_SLUGS, SLUG_PATTERN
-from serendipeak.catalog.translations import TRANSLATION_LOCALES
+from serendipeak.catalog.translations import REGION_ARTICLES, TRANSLATION_LOCALES
 
 # Plain strings keep the deconstructed constraints equal to the migration.
 MOUNTAIN_STATUSES = tuple(status.value for status in MountainStatus)
@@ -660,6 +660,9 @@ class MountainRegionTranslationRecord(models.Model):
     locale = models.TextField()
     name = models.TextField()
     name_source = models.TextField(null=True)
+    # The definite article the name takes inside a sentence; it has no column on the region, so
+    # nothing mirrors it.
+    article = models.TextField(null=True)
 
     class Meta:
         db_table = "mountain_region_translation"
@@ -674,6 +677,10 @@ class MountainRegionTranslationRecord(models.Model):
             CheckConstraint(
                 condition=_absent_or_has_text("name_source"),
                 name="mountain_region_translation_name_source_not_blank",
+            ),
+            CheckConstraint(
+                condition=Q(article__isnull=True) | Q(article__in=REGION_ARTICLES),
+                name="mountain_region_translation_article_valid",
             ),
         ]
 

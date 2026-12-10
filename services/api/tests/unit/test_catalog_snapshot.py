@@ -17,7 +17,9 @@ from serendipeak.catalog.bootstrap.ports import CatalogSnapshot
 from serendipeak.catalog.canonical_json import content_sha256
 from serendipeak.catalog.errors import InvalidCatalogSnapshot
 from serendipeak.catalog.localization import LocalizedText
+from serendipeak.catalog.regions import region_id_for_slug
 from serendipeak.catalog.translations import (
+    MountainRegionTranslation,
     MountainTranslationDraft,
     MountainTranslationText,
     mirrored_texts,
@@ -662,3 +664,46 @@ def test_a_version_two_snapshot_without_the_description_member_is_refused():
 
     with pytest.raises(InvalidCatalogSnapshot, match="missing keys"):
         parsed(verified_snapshot_content(document, document["content_sha256"]))
+
+
+def with_region_article(catalog, article):
+    return replace(
+        catalog,
+        region_translations={
+            region_id_for_slug("test-chain"): (
+                MountainRegionTranslation(
+                    locale="es", name="Cadena Prueba", name_source=None, article=article
+                ),
+            )
+        },
+    )
+
+
+def test_a_region_name_article_travels_with_its_translation():
+    catalog = with_region_article(varied_catalog(), "la")
+
+    content = content_of(catalog)
+
+    assert content["regions"][0]["translations"]["es"]["article"] == "la"
+    assert parsed(content) == in_document_order(catalog)
+
+
+def test_a_name_without_an_article_writes_no_article_member():
+    content = content_of(varied_catalog())
+
+    assert content["regions"][0]["translations"]["es"] == {
+        "name": "Cadena Prueba",
+        "name_source": None,
+    }
+
+
+@pytest.mark.parametrize(
+    ("article", "message"),
+    [("El", "is not one of"), (None, "article must be a string"), ("", "is not one of")],
+)
+def test_a_region_article_outside_the_spanish_definite_articles_is_refused(article, message):
+    content = content_of(varied_catalog())
+    content["regions"][0]["translations"]["es"]["article"] = article
+
+    with pytest.raises(InvalidCatalogSnapshot, match=message):
+        parsed(content)

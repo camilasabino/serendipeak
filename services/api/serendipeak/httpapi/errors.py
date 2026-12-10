@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
 from serendipeak.catalog.errors import InvalidPreviewToken, MountainNotFound, PreviewUnavailable
+from serendipeak.catalog.localization import PUBLIC_LOCALES, UnsupportedLocale
 from serendipeak.discovery.errors import NoEligibleMountains
 from serendipeak.errors import ApplicationError
 
@@ -24,6 +25,11 @@ APPLICATION_ERROR_RESPONSES: Mapping[type[ApplicationError], tuple[int, str, str
     InvalidPreviewToken: (401, "PREVIEW_NOT_AUTHORIZED", "Preview is not authorized"),
     PreviewUnavailable: (404, "MOUNTAIN_NOT_FOUND", "Mountain not found"),
     NoEligibleMountains: (503, "NO_ELIGIBLE_MOUNTAINS", "No mountains are available for discovery"),
+    UnsupportedLocale: (
+        400,
+        "UNSUPPORTED_LOCALE",
+        f"locale must be one of {', '.join(PUBLIC_LOCALES)}",
+    ),
 }
 
 

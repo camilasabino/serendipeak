@@ -1,5 +1,7 @@
+import type { Continent, RegionArticle } from '../api/contract';
 import type { Catalog } from '../i18n/catalog';
 import { INTEGER_FORMAT } from '../i18n/format';
+import { spanishLead, spanishPhrase, type Place } from '../i18n/grammar';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import { documentTitle, type ErrorContent } from '../mountain-page/pageCopy';
 import { elevationUnit, type UnitSystem } from '../units/unitSystem';
@@ -22,9 +24,9 @@ export interface AtlasCopy {
 	/** The noun alone, spoken after a figure that is set apart on screen. */
 	mountainNoun: (count: number) => string;
 	browseRanges: string;
-	browseRangesIn: (continent: string) => string;
-	continentMountains: (continent: string) => string;
-	continentRanges: (continent: string) => string;
+	browseRangesIn: (continent: Continent) => string;
+	continentMountains: (continent: Continent) => string;
+	continentRanges: (continent: Continent) => string;
 	allContinents: string;
 	/** The way out of the flat list, which has no level above it but the continents themselves. */
 	browseByContinent: string;
@@ -32,6 +34,8 @@ export interface AtlasCopy {
 	continentsRestored: (clearedFilters: boolean) => string;
 	/** Spoken for the step of the trail that goes up one level, named by where it leads. */
 	backTo: (destination: string) => string;
+	/** As `backTo`, for a step named by a place rather than by a label. */
+	backToPlace: (place: Place) => string;
 	noContinentRanges: string;
 	subranges: string;
 	rangeMountains: string;
@@ -67,8 +71,8 @@ export interface AtlasCopy {
 	elevationClearedByUnits: string;
 	searchCountries: string;
 	searchRanges: string;
-	/** Spoken between a range found by searching and the ranges above it. */
-	withinTrail: string;
+	/** Spoken between a range found by searching and the ranges above it, led by the topmost one. */
+	withinTrail: (article?: RegionArticle) => string;
 	noCountriesMatch: (query: string) => string;
 	noRangesMatch: (query: string) => string;
 	/** Said, unseen, as a search narrows the list. */
@@ -81,6 +85,14 @@ export interface AtlasCopy {
 }
 
 const number = (locale: Locale, value: number) => INTEGER_FORMAT[locale].format(value);
+
+// Continent names come from CLDR, which gives no article; the one that takes it in a sentence is here.
+const SPANISH_CONTINENT_ARTICLES: Readonly<Partial<Record<string, RegionArticle>>> = { AN: 'la' };
+
+const spanishContinent = ({ code, name }: Continent): Place => ({
+	name,
+	article: SPANISH_CONTINENT_ARTICLES[code]
+});
 
 export const ATLAS_COPY: Catalog<AtlasCopy> = {
 	en: {
@@ -104,9 +116,9 @@ export const ATLAS_COPY: Catalog<AtlasCopy> = {
 		mountainCount: (count) => (count === 1 ? '1 mountain' : `${number('en', count)} mountains`),
 		mountainNoun: (count) => (count === 1 ? 'mountain' : 'mountains'),
 		browseRanges: 'Browse mountain ranges',
-		browseRangesIn: (continent) => `Browse mountain ranges in ${continent}`,
-		continentMountains: (continent) => `${continent} mountains`,
-		continentRanges: (continent) => `${continent} mountain ranges`,
+		browseRangesIn: ({ name }) => `Browse mountain ranges in ${name}`,
+		continentMountains: ({ name }) => `${name} mountains`,
+		continentRanges: ({ name }) => `${name} mountain ranges`,
 		allContinents: 'All continents',
 		browseByContinent: 'Browse by continent',
 		browseByContinentClearing: (clearsFilters) =>
@@ -114,6 +126,7 @@ export const ATLAS_COPY: Catalog<AtlasCopy> = {
 		continentsRestored: (clearedFilters) =>
 			clearedFilters ? 'Filters and sort cleared.' : 'Sort cleared.',
 		backTo: (destination) => `Back to ${destination}`,
+		backToPlace: ({ name }) => `Back to ${name}`,
 		noContinentRanges: 'No mountain ranges here match the current filters.',
 		subranges: 'Subranges',
 		rangeMountains: 'Mountains',
@@ -155,7 +168,7 @@ export const ATLAS_COPY: Catalog<AtlasCopy> = {
 		elevationClearedByUnits: 'Elevation filter cleared after changing units.',
 		searchCountries: 'Search countries',
 		searchRanges: 'Search mountain ranges',
-		withinTrail: ', in ',
+		withinTrail: () => ', in ',
 		noCountriesMatch: (query) => `No countries match “${query}”.`,
 		noRangesMatch: (query) => `No mountain ranges match “${query}”.`,
 		choicesFound: (count) => (count === 1 ? '1 result' : `${number('en', count)} results`),
@@ -195,9 +208,12 @@ export const ATLAS_COPY: Catalog<AtlasCopy> = {
 		mountainCount: (count) => (count === 1 ? '1 montaña' : `${number('es', count)} montañas`),
 		mountainNoun: (count) => (count === 1 ? 'montaña' : 'montañas'),
 		browseRanges: 'Explorar cordilleras',
-		browseRangesIn: (continent) => `Explorar cordilleras de ${continent}`,
-		continentMountains: (continent) => `Montañas de ${continent}`,
-		continentRanges: (continent) => `Cordilleras de ${continent}`,
+		browseRangesIn: (continent) =>
+			`Explorar cordilleras ${spanishPhrase('de', spanishContinent(continent))}`,
+		continentMountains: (continent) =>
+			`Montañas ${spanishPhrase('de', spanishContinent(continent))}`,
+		continentRanges: (continent) =>
+			`Cordilleras ${spanishPhrase('de', spanishContinent(continent))}`,
 		allContinents: 'Todos los continentes',
 		browseByContinent: 'Explorar por continente',
 		browseByContinentClearing: (clearsFilters) =>
@@ -208,6 +224,10 @@ export const ATLAS_COPY: Catalog<AtlasCopy> = {
 				: 'Se restableció el orden.',
 		// A colon, because the destination may be a name that would need an article after "a".
 		backTo: (destination) => `Volver a: ${destination}`,
+		backToPlace: (place) =>
+			place.article === undefined
+				? `Volver a: ${place.name}`
+				: `Volver ${spanishPhrase('a', place)}`,
 		noContinentRanges: 'Aquí ninguna cordillera coincide con los filtros actuales.',
 		subranges: 'Subcordilleras',
 		rangeMountains: 'Montañas',
@@ -261,7 +281,7 @@ export const ATLAS_COPY: Catalog<AtlasCopy> = {
 		elevationClearedByUnits: 'Se quitó el filtro de altitud al cambiar de unidades.',
 		searchCountries: 'Buscar países',
 		searchRanges: 'Buscar cordilleras',
-		withinTrail: ', en ',
+		withinTrail: (article) => `, ${spanishLead('en', article)} `,
 		noCountriesMatch: (query) => `Ningún país coincide con “${query}”.`,
 		noRangesMatch: (query) => `Ninguna cordillera coincide con “${query}”.`,
 		choicesFound: (count) => (count === 1 ? '1 resultado' : `${number('es', count)} resultados`),

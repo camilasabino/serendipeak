@@ -57,6 +57,17 @@ describe('MountainIndexStore', () => {
 		expect(getMountainIndex).not.toHaveBeenCalled();
 	});
 
+	it('asks for the index in its own language', async () => {
+		const getMountainIndex = vi.fn(async () => FOUND);
+		const spanish = new MountainIndexStore({ api: { getMountainIndex }, locale: 'es' });
+		const english = new MountainIndexStore({ api: { getMountainIndex } });
+
+		await spanish.request();
+		await english.request();
+
+		expect(getMountainIndex.mock.calls).toEqual([[{ locale: 'es' }], [{ locale: undefined }]]);
+	});
+
 	it('loads the index once and becomes ready', async () => {
 		const { store, getMountainIndex, states } = storeAnswering(FOUND);
 

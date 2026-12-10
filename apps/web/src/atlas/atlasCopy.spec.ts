@@ -84,6 +84,52 @@ describe('search copy', () => {
 	});
 });
 
+describe('places in atlas sentences', () => {
+	const europe = { code: 'EU', name: 'Europa' };
+	const antarctica = { code: 'AN', name: 'Antártida' };
+	const southAmerica = { code: 'SA', name: 'América del Sur' };
+
+	it('gives a Spanish continent the article its name takes', () => {
+		const copy = ATLAS_COPY.es;
+
+		expect(copy.continentMountains(southAmerica)).toBe('Montañas de América del Sur');
+		expect(copy.continentMountains(antarctica)).toBe('Montañas de la Antártida');
+		expect(copy.continentRanges(europe)).toBe('Cordilleras de Europa');
+		expect(copy.browseRangesIn(antarctica)).toBe('Explorar cordilleras de la Antártida');
+	});
+
+	it('leads back to a range by its article, or by a colon when its name has none', () => {
+		const copy = ATLAS_COPY.es;
+
+		expect(copy.backToPlace({ name: 'Himalaya', article: 'el' })).toBe('Volver al Himalaya');
+		expect(copy.backToPlace({ name: 'Andes', article: 'los' })).toBe('Volver a los Andes');
+		expect(copy.backToPlace({ name: 'Cordillera Blanca', article: 'la' })).toBe(
+			'Volver a la Cordillera Blanca'
+		);
+		expect(copy.backToPlace({ name: 'Pennine Alps' })).toBe('Volver a: Pennine Alps');
+	});
+
+	it('places a range found by searching within the article of the range above it', () => {
+		expect(ATLAS_COPY.es.withinTrail('los')).toBe(', en los ');
+		expect(ATLAS_COPY.es.withinTrail('el')).toBe(', en el ');
+		expect(ATLAS_COPY.es.withinTrail()).toBe(', en ');
+	});
+
+	it('keeps the English sentences as they were, whatever article a place carries', () => {
+		const copy = ATLAS_COPY.en;
+
+		expect(copy.continentMountains({ code: 'AN', name: 'Antarctica' })).toBe(
+			'Antarctica mountains'
+		);
+		expect(copy.continentRanges({ code: 'EU', name: 'Europe' })).toBe('Europe mountain ranges');
+		expect(copy.browseRangesIn({ code: 'EU', name: 'Europe' })).toBe(
+			'Browse mountain ranges in Europe'
+		);
+		expect(copy.backToPlace({ name: 'Andes', article: 'los' })).toBe('Back to Andes');
+		expect(copy.withinTrail('los')).toBe(', in ');
+	});
+});
+
 describe('Spanish atlas counts and notices', () => {
 	const { filterToggle, mountainCount, resultCount, selectedBandCount } = ATLAS_COPY.es;
 

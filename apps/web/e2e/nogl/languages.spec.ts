@@ -106,7 +106,7 @@ for (const [label, viewport] of VIEWPORTS) {
 			await expect(page).toHaveURL(/\/es\/atlas\?ref=e2e$/);
 			await expect(page.locator('html')).toHaveAttribute('lang', 'es');
 			await expect(atlasList(page, 'es').getByRole('heading', { level: 2 })).toHaveText(
-				'Montañas de Europe'
+				'Montañas de Europa'
 			);
 			await expect(topoButton(page, 'es')).toHaveAttribute('aria-pressed', 'true');
 			await expect(olympus('es')).toContainText(/2\s918 m/);

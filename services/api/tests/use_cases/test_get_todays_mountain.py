@@ -68,7 +68,7 @@ def test_a_new_date_persists_the_selected_active_mountain():
 
     assert daily.date == TODAY
     assert daily.mountain.slug == expected
-    assert discoveries.find_by_date(TODAY) == daily
+    assert discoveries.find_by_date(TODAY, "en") == daily
 
 
 def test_a_new_date_skips_the_mountains_of_the_previous_thirty_dates():
@@ -110,7 +110,7 @@ def test_no_active_mountain_raises_and_writes_nothing():
     with pytest.raises(NoEligibleMountains):
         get_todays_mountain(mountains, discoveries).execute()
 
-    assert discoveries.find_by_date(TODAY) is None
+    assert discoveries.find_by_date(TODAY, "en") is None
 
 
 class ConcurrentWinner:
@@ -120,15 +120,15 @@ class ConcurrentWinner:
         self._discoveries = discoveries
         self._winner = winner
 
-    def find_by_date(self, day):
-        return self._discoveries.find_by_date(day)
+    def find_by_date(self, day, locale):
+        return self._discoveries.find_by_date(day, locale)
 
     def list_recent(self, first, last):
         return self._discoveries.list_recent(first, last)
 
-    def insert_or_get(self, day, mountain_id):
-        self._discoveries.insert_or_get(day, self._winner.id)
-        return self._discoveries.insert_or_get(day, mountain_id)
+    def insert_or_get(self, day, mountain_id, locale):
+        self._discoveries.insert_or_get(day, self._winner.id, locale)
+        return self._discoveries.insert_or_get(day, mountain_id, locale)
 
 
 def test_the_persisted_winner_is_returned_when_it_differs_from_the_proposal():
@@ -140,7 +140,7 @@ def test_the_persisted_winner_is_returned_when_it_differs_from_the_proposal():
     daily = get_todays_mountain(mountains, ConcurrentWinner(discoveries, winner)).execute()
 
     assert daily == DailyMountain(date=TODAY, mountain=winner)
-    assert discoveries.find_by_date(TODAY) == daily
+    assert discoveries.find_by_date(TODAY, "en") == daily
 
 
 def test_the_date_is_read_once_from_the_clock():

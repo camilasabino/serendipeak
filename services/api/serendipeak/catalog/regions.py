@@ -46,6 +46,8 @@ class MountainRegion:
 class RegionRef:
     slug: str
     name: LocalizedText
+    # The article of the name in the one locale it was read for, when a public read asked for one.
+    article: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,8 +86,13 @@ def derive_region_slug(name: str) -> str:
     return slug
 
 
-def build_region_path(region_id: UUID, regions: Mapping[UUID, MountainRegion]) -> RegionPath:
-    """Walk from a region to its root and return the path, ancestors ordered root first.
+def build_region_path(
+    region_id: UUID,
+    regions: Mapping[UUID, MountainRegion],
+    articles: Mapping[UUID, str] | None = None,
+) -> RegionPath:
+    """Walk from a region to its root and return the path, ancestors ordered root first. articles
+    gives the article of each region name that takes one in the locale the names were read in.
 
     Raises UnknownRegion for an id, or a parent, that is not in regions and RegionCycle when the
     parents loop back, which the database never allows and a hand-built map could.
@@ -104,7 +111,11 @@ def build_region_path(region_id: UUID, regions: Mapping[UUID, MountainRegion]) -
         chain.append(region)
         current = region.parent_id
 
-    refs = [RegionRef(slug=region.slug, name=region.name) for region in chain]
+    articles = articles or {}
+    refs = [
+        RegionRef(slug=region.slug, name=region.name, article=articles.get(region.id))
+        for region in chain
+    ]
 
     return RegionPath(region=refs[0], ancestors=tuple(reversed(refs[1:])))
 

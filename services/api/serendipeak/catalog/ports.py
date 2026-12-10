@@ -26,13 +26,19 @@ from serendipeak.catalog.status_transitions import Gate, StatusTransition
 
 
 class MountainRepository(Protocol):
-    def find_public_by_slug(self, slug: str) -> Mountain | None:
+    """Public reads. Each takes the locale its reader asked for, one of PUBLIC_LOCALES: the
+    mountain's English texts and, for another locale, the published translation of that locale
+    in its slot of LocalizedText, never a working draft or any other locale's text. A region name
+    holds its translation in that locale, with its article; continent and country names hold
+    every language they are stored in."""
+
+    def find_public_by_slug(self, slug: str, locale: str) -> Mountain | None:
         """Return the active or inactive mountain whose slug equals slug exactly, with its image.
 
         Returns None for an unknown slug and for a draft mountain.
         """
 
-    def find_public_by_former_slug(self, slug: str) -> Mountain | None:
+    def find_public_by_former_slug(self, slug: str, locale: str) -> Mountain | None:
         """Return the active or inactive mountain that once had slug as its public slug, with its
         image, under its current slug.
 
@@ -46,10 +52,10 @@ class MountainRepository(Protocol):
         Returns an empty sequence when no mountain is active.
         """
 
-    def list_active_index(self) -> Sequence[MountainIndexEntry]:
+    def list_active_index(self, locale: str) -> Sequence[MountainIndexEntry]:
         """Return the index entry of every active mountain, with its continent, countries and
         region path, ordered by slug code points, in a number of queries that does not grow with
-        the catalog.
+        the catalog or depend on the locale.
 
         Returns an empty sequence when no mountain is active.
         """

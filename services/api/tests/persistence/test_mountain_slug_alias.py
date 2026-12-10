@@ -186,21 +186,21 @@ class TestResolution:
         repository = DjangoMountainRepository()
 
         for former in ("aconcagua", "second-peak"):
-            found = repository.find_public_by_former_slug(former)
+            found = repository.find_public_by_former_slug(former, "en")
             assert found is not None
             assert (found.id, found.slug) == (ACTIVE.mountain.id, "third-peak")
 
-        assert repository.find_public_by_slug("third-peak").id == ACTIVE.mountain.id
-        assert repository.find_public_by_slug("aconcagua") is None
+        assert repository.find_public_by_slug("third-peak", "en").id == ACTIVE.mountain.id
+        assert repository.find_public_by_slug("aconcagua", "en") is None
 
     def test_a_mountain_that_takes_its_slug_back_is_found_by_it_directly(self):
         rename(ACTIVE, "second-peak")
         rename(ACTIVE, "aconcagua")
         repository = DjangoMountainRepository()
 
-        assert repository.find_public_by_slug("aconcagua").id == ACTIVE.mountain.id
-        assert repository.find_public_by_former_slug("aconcagua") is None
-        assert repository.find_public_by_former_slug("second-peak").slug == "aconcagua"
+        assert repository.find_public_by_slug("aconcagua", "en").id == ACTIVE.mountain.id
+        assert repository.find_public_by_former_slug("aconcagua", "en") is None
+        assert repository.find_public_by_former_slug("second-peak", "en").slug == "aconcagua"
 
     def test_an_unlisted_mountain_still_resolves_but_never_a_draft(self):
         rename(UNLISTED, "renamed-old-peak")
@@ -215,14 +215,14 @@ class TestResolution:
         )
         repository = DjangoMountainRepository()
 
-        assert repository.find_public_by_former_slug("old-peak").slug == "renamed-old-peak"
-        assert repository.find_public_by_former_slug("aconcagua") is None
+        assert repository.find_public_by_former_slug("old-peak", "en").slug == "renamed-old-peak"
+        assert repository.find_public_by_former_slug("aconcagua", "en") is None
 
     def test_a_lookup_takes_the_queries_of_a_current_slug_lookup(self, django_assert_num_queries):
         rename(ACTIVE, "renamed-peak")
         repository = DjangoMountainRepository()
 
         with django_assert_num_queries(3):
-            assert repository.find_public_by_former_slug("aconcagua") is not None
+            assert repository.find_public_by_former_slug("aconcagua", "en") is not None
         with django_assert_num_queries(1):
-            assert repository.find_public_by_former_slug("unknown-peak") is None
+            assert repository.find_public_by_former_slug("unknown-peak", "en") is None

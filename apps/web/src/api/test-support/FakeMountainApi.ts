@@ -1,3 +1,4 @@
+import type { Locale } from '../../i18n/locales';
 import type {
 	DailyMountainResult,
 	MountainIndexResult,
@@ -21,20 +22,27 @@ export class FakeMountainApi implements MountainApi, MountainPreviewApi, Discove
 	readonly getMountainPreviewCalls: string[] = [];
 	getDailyMountainCalls = 0;
 	getMountainIndexCalls = 0;
-	readonly getMountainIndexOptions: ({ fresh?: boolean } | undefined)[] = [];
+	readonly getMountainIndexOptions: ({ fresh?: boolean; locale?: Locale } | undefined)[] = [];
+	/** The locale of every call that can take one, in call order. */
+	readonly locales: (Locale | undefined)[] = [];
 	readonly getRandomMountainCalls: (string | undefined)[] = [];
 	readonly getPastDiscoveriesCalls: (string | undefined)[] = [];
 
 	constructor(private readonly results: FakeMountainApiResults = {}) {}
 
-	async getMountain(slug: string): Promise<MountainResult> {
+	async getMountain(slug: string, locale?: Locale): Promise<MountainResult> {
 		this.getMountainCalls.push(slug);
+		this.locales.push(locale);
 		return this.results.mountain ?? { kind: 'unreachable' };
 	}
 
-	async getMountainIndex(options?: { fresh?: boolean }): Promise<MountainIndexResult> {
+	async getMountainIndex(options?: {
+		fresh?: boolean;
+		locale?: Locale;
+	}): Promise<MountainIndexResult> {
 		this.getMountainIndexCalls += 1;
 		this.getMountainIndexOptions.push(options);
+		this.locales.push(options?.locale);
 		return this.results.index ?? { kind: 'unreachable' };
 	}
 
@@ -43,18 +51,21 @@ export class FakeMountainApi implements MountainApi, MountainPreviewApi, Discove
 		return this.results.preview ?? { kind: 'unreachable' };
 	}
 
-	async getDailyMountain(): Promise<DailyMountainResult> {
+	async getDailyMountain(locale?: Locale): Promise<DailyMountainResult> {
 		this.getDailyMountainCalls += 1;
+		this.locales.push(locale);
 		return this.results.daily ?? { kind: 'unreachable' };
 	}
 
-	async getRandomMountain(exclude?: string): Promise<RandomMountainResult> {
+	async getRandomMountain(exclude?: string, locale?: Locale): Promise<RandomMountainResult> {
 		this.getRandomMountainCalls.push(exclude);
+		this.locales.push(locale);
 		return this.results.random ?? { kind: 'unreachable' };
 	}
 
-	async getPastDiscoveries(before?: string): Promise<PastDiscoveriesResult> {
+	async getPastDiscoveries(before?: string, locale?: Locale): Promise<PastDiscoveriesResult> {
 		this.getPastDiscoveriesCalls.push(before);
+		this.locales.push(locale);
 		return this.results.pastDiscoveries ?? { kind: 'unreachable' };
 	}
 }

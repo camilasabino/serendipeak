@@ -4,22 +4,24 @@ import {
 	isPitchInBounds,
 	isRangeInBounds
 } from './cameraBounds';
-import type {
-	ArchivedMountain,
-	CameraFraming,
-	Continent,
-	Coordinates,
-	Country,
-	DailyMountain,
-	Mountain,
-	MountainCamera,
-	MountainImage,
-	MountainIndexEntry,
-	MountainSources,
-	PastDiscoveriesPage,
-	PastDiscovery,
-	Region,
-	RegionReference
+import { isLocale } from '../i18n/locales';
+import {
+	REGION_ARTICLES,
+	type ArchivedMountain,
+	type CameraFraming,
+	type Continent,
+	type Coordinates,
+	type Country,
+	type DailyMountain,
+	type Mountain,
+	type MountainCamera,
+	type MountainImage,
+	type MountainIndexEntry,
+	type MountainSources,
+	type PastDiscoveriesPage,
+	type PastDiscovery,
+	type Region,
+	type RegionReference
 } from './contract';
 
 type JsonRecord = Record<string, unknown>;
@@ -147,8 +149,25 @@ function isCountry(value: unknown): value is Country {
 	);
 }
 
+const ARTICLES: ReadonlySet<unknown> = new Set(REGION_ARTICLES);
+const FALLBACK_FIELDS: ReadonlySet<unknown> = new Set(['summary', 'description']);
+
 function isRegionReference(value: unknown): value is RegionReference {
-	return isRecord(value) && isValidSlug(value.slug) && isNonEmptyString(value.name);
+	return (
+		isRecord(value) &&
+		isValidSlug(value.slug) &&
+		isNonEmptyString(value.name) &&
+		isOptional(value, 'article', (article) => ARTICLES.has(article))
+	);
+}
+
+function isListOf(value: unknown, isItem: (item: unknown) => boolean): boolean {
+	return Array.isArray(value) && value.length > 0 && value.every(isItem);
+}
+
+// What a document read in a named locale adds; a document read without one has none of it.
+function isLocalized(value: Record<string, unknown>): boolean {
+	return isOptional(value, 'contentLocale', isLocale);
 }
 
 function isRegion(value: unknown): value is Region {
@@ -184,7 +203,11 @@ export function isMountain(value: unknown): value is Mountain {
 		isOptional(value, 'description', isNonEmptyString) &&
 		isOptional(value, 'camera', isMountainCamera) &&
 		isOptional(value, 'primaryImage', isMountainImage) &&
-		isOptional(value, 'sources', isMountainSources)
+		isOptional(value, 'sources', isMountainSources) &&
+		isLocalized(value) &&
+		isOptional(value, 'fallbackFields', (fields) =>
+			isListOf(fields, (field) => FALLBACK_FIELDS.has(field))
+		)
 	);
 }
 
@@ -197,7 +220,9 @@ function isMountainIndexEntry(value: unknown): value is MountainIndexEntry {
 		isPositiveInteger(value.elevationMeters) &&
 		isContinent(value.continent) &&
 		areDistinctCountries(value.countries) &&
-		(value.region === null || isRegion(value.region))
+		(value.region === null || isRegion(value.region)) &&
+		isLocalized(value) &&
+		isOptional(value, 'searchNames', (names) => isListOf(names, isNonEmptyString))
 	);
 }
 
@@ -243,7 +268,8 @@ function isArchivedMountain(value: unknown): value is ArchivedMountain {
 		isValidSlug(value.slug) &&
 		isNonEmptyString(value.name) &&
 		isContinent(value.continent) &&
-		areDistinctCountries(value.countries)
+		areDistinctCountries(value.countries) &&
+		isLocalized(value)
 	);
 }
 

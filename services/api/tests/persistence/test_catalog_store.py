@@ -1,6 +1,7 @@
 import datetime
 import threading
 import time
+from dataclasses import replace
 
 import pytest
 from django.db import OperationalError, connection, connections, transaction
@@ -9,6 +10,7 @@ from serendipeak.catalog.bootstrap.catalog_snapshot import in_document_order
 from serendipeak.catalog.bootstrap.check_catalog import CheckCatalog
 from serendipeak.catalog.entities import MountainStatus
 from serendipeak.catalog.errors import CatalogAlreadyPopulated
+from serendipeak.catalog.regions import region_id_for_slug
 from serendipeak.errors import InfrastructureError
 from serendipeak.persistence.catalog_store import DjangoCatalogStore
 from serendipeak.persistence.errors import translate_database_errors
@@ -16,6 +18,7 @@ from serendipeak.persistence.models import (
     DailyDiscoveryRecord,
     MountainRecord,
     MountainRegionRecord,
+    MountainRegionTranslationRecord,
     MountainTranslationDraftRecord,
 )
 from tests.support.catalog import (
@@ -164,6 +167,22 @@ def test_snapshot_reads_published_translations_and_drafts_back_whatever_their_nu
         snapshot = DjangoCatalogStore().snapshot()
 
     assert in_document_order(snapshot) == in_document_order(catalog)
+
+
+@pytest.mark.django_db
+def test_a_region_article_is_stored_and_read_back_with_its_name():
+    catalog = varied_catalog()
+    [translation] = catalog.region_translations[region_id_for_slug("test-chain")]
+    catalog = replace(
+        catalog,
+        region_translations={
+            region_id_for_slug("test-chain"): (replace(translation, article="la"),)
+        },
+    )
+    DjangoCatalogStore().load(catalog)
+
+    assert in_document_order(DjangoCatalogStore().snapshot()) == in_document_order(catalog)
+    assert MountainRegionTranslationRecord.objects.get(locale="es").article == "la"
 
 
 @pytest.mark.django_db

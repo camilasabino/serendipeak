@@ -8,6 +8,7 @@ from serendipeak.catalog.errors import InvalidPreviewToken
 from serendipeak.catalog.get_mountain_by_slug import GetMountainBySlug
 from serendipeak.catalog.get_mountain_index import GetMountainIndex
 from serendipeak.catalog.get_mountain_preview import GetMountainPreview
+from serendipeak.catalog.localization import SOURCE_LOCALE
 from serendipeak.discovery.get_random_mountain import GetRandomMountain
 from serendipeak.discovery.get_todays_mountain import GetTodaysMountain
 from serendipeak.discovery.list_past_discoveries import ListPastDiscoveries
@@ -24,11 +25,34 @@ from serendipeak.httpapi.representations import (
 CALENDAR_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
+def _requested_locale(request) -> str | None:
+    """The locale the request names, as written, or None when it names none. Only the first value
+    counts, as for every repeated query parameter of this API; an empty one is named, and refused
+    by the use case like any other value outside the public locales."""
+    return next(iter(request.query_params.getlist("locale")), None)
+
+
+def _locale_of(requested: str | None) -> str:
+    return SOURCE_LOCALE if requested is None else requested
+
+
+def _localized(response: Response, requested: str | None) -> Response:
+    # The interface language the document was written for; contentLocale says, per mountain,
+    # which language its editorial text is actually in.
+    if requested is not None:
+        response["Content-Language"] = requested
+
+    return response
+
+
 class MountainIndexView(APIView):
     get_index: GetMountainIndex | None = None
 
     def get(self, request):
-        return Response(represent_mountain_index(self.get_index.execute()))
+        requested = _requested_locale(request)
+        entries = self.get_index.execute(_locale_of(requested))
+
+        return _localized(Response(represent_mountain_index(entries, requested)), requested)
 
 
 class MountainBySlugView(APIView):
@@ -36,11 +60,16 @@ class MountainBySlugView(APIView):
     media_base_url: str | None = None
 
     def get(self, request, slug):
-        mountain = self.get_mountain.execute(slug)
+        requested = _requested_locale(request)
+        mountain = self.get_mountain.execute(slug, _locale_of(requested))
 
-        return Response(represent_mountain(mountain, self.media_base_url))
+        return _localized(
+            Response(represent_mountain(mountain, self.media_base_url, requested)), requested
+        )
 
 
+# A preview reads the English draft only; a locale in its address is ignored, as any other unknown
+# parameter is.
 class MountainPreviewView(APIView):
     get_preview: GetMountainPreview | None = None
     media_base_url: str | None = None
@@ -64,9 +93,12 @@ class TodaysMountainView(APIView):
     media_base_url: str | None = None
 
     def get(self, request):
-        daily = self.get_todays_mountain.execute()
+        requested = _requested_locale(request)
+        daily = self.get_todays_mountain.execute(_locale_of(requested))
 
-        return Response(represent_daily_mountain(daily, self.media_base_url))
+        return _localized(
+            Response(represent_daily_mountain(daily, self.media_base_url, requested)), requested
+        )
 
 
 class RandomMountainView(APIView):
@@ -76,18 +108,23 @@ class RandomMountainView(APIView):
     def get(self, request):
         # Only the first exclude value counts, as in v1; QueryDict.get would return the last.
         exclude = next(iter(request.query_params.getlist("exclude")), "")
-        mountain = self.get_random_mountain.execute(exclude)
+        requested = _requested_locale(request)
+        mountain = self.get_random_mountain.execute(exclude, _locale_of(requested))
 
-        return Response(represent_mountain(mountain, self.media_base_url))
+        return _localized(
+            Response(represent_mountain(mountain, self.media_base_url, requested)), requested
+        )
 
 
 class PastDiscoveriesView(APIView):
     list_past_discoveries: ListPastDiscoveries | None = None
 
     def get(self, request):
-        page = self.list_past_discoveries.execute(_before(request))
+        before = _before(request)
+        requested = _requested_locale(request)
+        page = self.list_past_discoveries.execute(before, _locale_of(requested))
 
-        return Response(represent_past_discoveries(page))
+        return _localized(Response(represent_past_discoveries(page, requested)), requested)
 
 
 def _before(request) -> date | None:

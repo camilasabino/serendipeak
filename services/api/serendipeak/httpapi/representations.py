@@ -1,3 +1,12 @@
+"""The JSON documents of the public API.
+
+Every function takes the locale the request asked for, or None when it named none. None writes the
+v1 documents exactly, in English. A named locale writes each name and text in that locale where it
+has one and in English otherwise, and says which: `contentLocale` on every mountain document is
+the language of its editorial text, so English shown in place of a missing translation is never
+presented as the requested language.
+"""
+
 from collections.abc import Iterable
 
 from serendipeak.catalog.entities import (
@@ -8,6 +17,13 @@ from serendipeak.catalog.entities import (
     Mountain,
     MountainIndexEntry,
     PrimaryImage,
+)
+from serendipeak.catalog.geography import countries_in_locale_order
+from serendipeak.catalog.localization import (
+    SOURCE_LOCALE,
+    LocalizedText,
+    in_locale,
+    other_names,
 )
 from serendipeak.catalog.media.keys import public_url
 from serendipeak.catalog.regions import RegionPath, RegionRef
@@ -22,18 +38,22 @@ OSM_NODE_URL = "https://www.openstreetmap.org/node/{id}"
 WIKIDATA_URL = "https://www.wikidata.org/wiki/{id}"
 
 
-def represent_mountain(mountain: Mountain, media_base_url: str) -> dict[str, object]:
+def represent_mountain(
+    mountain: Mountain, media_base_url: str, locale: str | None = None
+) -> dict[str, object]:
     members = _present(
         {
             "id": str(mountain.id),
             "slug": mountain.slug,
-            "name": mountain.name.en,
+            "name": _name(mountain.name, locale),
+            **_content_locale(mountain.name, locale),
             "coordinates": _coordinates(mountain.coordinates),
             "elevationMeters": mountain.elevation_meters,
-            "continent": _continent(mountain.continent),
-            "countries": _countries(mountain.countries),
-            "summary": None if mountain.summary is None else mountain.summary.en,
-            "description": None if mountain.description is None else mountain.description.en,
+            "continent": _continent(mountain.continent, locale),
+            "countries": _countries(mountain.countries, locale),
+            "summary": _optional_text(mountain.summary, locale),
+            "description": _optional_text(mountain.description, locale),
+            "fallbackFields": _fallback_fields(mountain, locale),
             "camera": _camera(mountain.camera),
             "primaryImage": _primary_image(mountain.primary_image, media_base_url),
             "sources": _sources(mountain),
@@ -41,82 +61,143 @@ def represent_mountain(mountain: Mountain, media_base_url: str) -> dict[str, obj
     )
 
     # Always present, and null without a region, unlike every other member that has no value.
-    return {**members, "region": _region(mountain.region)}
+    return {**members, "region": _region(mountain.region, locale)}
 
 
-def represent_mountain_index(entries: Iterable[MountainIndexEntry]) -> dict[str, object]:
-    return {"mountains": [_index_entry(entry) for entry in entries]}
+def represent_mountain_index(
+    entries: Iterable[MountainIndexEntry], locale: str | None = None
+) -> dict[str, object]:
+    return {"mountains": [_index_entry(entry, locale) for entry in entries]}
 
 
-def _index_entry(entry: MountainIndexEntry) -> dict[str, object]:
-    # Every member is always present: none of them is optional, and region is null without one.
-    return {
+def _index_entry(entry: MountainIndexEntry, locale: str | None) -> dict[str, object]:
+    # Every v1 member is always present: none of them is optional, and region is null without
+    # one. A named locale adds contentLocale and, where they help, searchNames.
+    members = {
         "slug": entry.slug,
-        "name": entry.name.en,
+        "name": _name(entry.name, locale),
+        **_content_locale(entry.name, locale),
         "coordinates": _coordinates(entry.coordinates),
         "elevationMeters": entry.elevation_meters,
-        "continent": _continent(entry.continent),
-        "countries": _countries(entry.countries),
-        "region": _region(entry.region),
+        "continent": _continent(entry.continent, locale),
+        "countries": _countries(entry.countries, locale),
+        "region": _region(entry.region, locale),
     }
+    search_names = () if locale is None else other_names(entry.name, locale)
+    if search_names:
+        members["searchNames"] = list(search_names)
+
+    return members
+
+
+def _name(name: LocalizedText, locale: str | None) -> str:
+    return in_locale(name, locale or SOURCE_LOCALE).text
+
+
+def _content_locale(name: LocalizedText, locale: str | None) -> dict[str, str]:
+    # A published translation always has a name, so the name's language is the translation's.
+    if locale is None:
+        return {}
+
+    return {"contentLocale": in_locale(name, locale).locale}
+
+
+def _optional_text(text: LocalizedText | None, locale: str | None) -> str | None:
+    return None if text is None else in_locale(text, locale or SOURCE_LOCALE).text
+
+
+def _fallback_fields(mountain: Mountain, locale: str | None) -> list[str] | None:
+    """The texts served in English although the rest is translated: those the English gained
+    after the translation was published, until a newer translation is published."""
+    if locale is None or in_locale(mountain.name, locale).locale == SOURCE_LOCALE:
+        return None
+
+    fields = [
+        member
+        for member, text in (("summary", mountain.summary), ("description", mountain.description))
+        if text is not None and in_locale(text, locale).locale == SOURCE_LOCALE
+    ]
+
+    return fields or None
 
 
 def _coordinates(coordinates: Coordinates) -> dict[str, object]:
     return {"latitude": coordinates.latitude, "longitude": coordinates.longitude}
 
 
-def _continent(continent: Continent) -> dict[str, object]:
-    return {"code": continent.code, "name": continent.name.en}
+def _continent(continent: Continent, locale: str | None) -> dict[str, object]:
+    return {"code": continent.code, "name": _name(continent.name, locale)}
 
 
-def _countries(countries: Iterable[Country]) -> list[dict[str, object]]:
-    return [{"code": country.code, "name": country.name.en} for country in countries]
+def _countries(countries: Iterable[Country], locale: str | None) -> list[dict[str, object]]:
+    # Without a locale the order is the one the countries arrive in, the v1 order.
+    ordered = countries if locale is None else countries_in_locale_order(countries, locale)
+
+    return [{"code": country.code, "name": _name(country.name, locale)} for country in ordered]
 
 
-def _region(path: RegionPath | None) -> dict[str, object] | None:
+def _region(path: RegionPath | None, locale: str | None) -> dict[str, object] | None:
     if path is None:
         return None
 
     return {
-        **_region_ref(path.region),
-        "ancestors": [_region_ref(ancestor) for ancestor in path.ancestors],
+        **_region_ref(path.region, locale),
+        "ancestors": [_region_ref(ancestor, locale) for ancestor in path.ancestors],
     }
 
 
-def _region_ref(ref: RegionRef) -> dict[str, object]:
-    return {"slug": ref.slug, "name": ref.name.en}
+def _region_ref(ref: RegionRef, locale: str | None) -> dict[str, object]:
+    # A region without a name in the locale falls back to English silently: region names are
+    # complete before a language is released, not judged per page. The article belongs to the
+    # translated name, so it is given only with it.
+    if locale is None:
+        return {"slug": ref.slug, "name": ref.name.en}
+
+    shown = in_locale(ref.name, locale)
+    members = {"slug": ref.slug, "name": shown.text}
+    if ref.article is not None and shown.locale == locale:
+        members["article"] = ref.article
+
+    return members
 
 
-def represent_daily_mountain(daily: DailyMountain, media_base_url: str) -> dict[str, object]:
+def represent_daily_mountain(
+    daily: DailyMountain, media_base_url: str, locale: str | None = None
+) -> dict[str, object]:
     return {
         "date": daily.date.isoformat(),
-        "mountain": represent_mountain(daily.mountain, media_base_url),
+        "mountain": represent_mountain(daily.mountain, media_base_url, locale),
     }
 
 
-def represent_past_discoveries(page: PastDiscoveriesPage) -> dict[str, object]:
+def represent_past_discoveries(
+    page: PastDiscoveriesPage, locale: str | None = None
+) -> dict[str, object]:
     # Both members are always present: nextBefore is null on the oldest page.
     return {
-        "discoveries": [_past_discovery(discovery) for discovery in page.discoveries],
+        "discoveries": [_past_discovery(discovery, locale) for discovery in page.discoveries],
         "nextBefore": None if page.next_before is None else page.next_before.isoformat(),
     }
 
 
-def _past_discovery(discovery: PastDiscovery) -> dict[str, object]:
+def _past_discovery(discovery: PastDiscovery, locale: str | None) -> dict[str, object]:
     # mountain is null for a mountain no longer listed: the day is history, the mountain is not
     # promoted, and nothing else about it is served.
     return {
         "date": discovery.date.isoformat(),
-        "mountain": None if discovery.mountain is None else _archived_mountain(discovery.mountain),
+        "mountain": None
+        if discovery.mountain is None
+        else _archived_mountain(discovery.mountain, locale),
     }
 
 
-def _archived_mountain(mountain: ArchivedMountain) -> dict[str, object]:
+def _archived_mountain(mountain: ArchivedMountain, locale: str | None) -> dict[str, object]:
     return {
         "slug": mountain.slug,
-        "name": mountain.name,
-        "continent": _continent(mountain.continent),
-        "countries": _countries(mountain.countries),
+        "name": _name(mountain.name, locale),
+        **_content_locale(mountain.name, locale),
+        "continent": _continent(mountain.continent, locale),
+        "countries": _countries(mountain.countries, locale),
     }
 
 

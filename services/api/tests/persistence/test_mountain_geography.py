@@ -27,7 +27,7 @@ def test_reading_a_mountain_costs_two_queries_whatever_its_number_of_countries(
     load(catalog_mountain("many-lands", region=None, countries=countries(*ALL_CODES[:how_many])))
 
     with django_assert_num_queries(2):
-        found = DjangoMountainRepository().find_public_by_slug("many-lands")
+        found = DjangoMountainRepository().find_public_by_slug("many-lands", "en")
 
     assert len(found.countries) == how_many
 
@@ -36,7 +36,7 @@ def test_reading_a_mountain_joins_no_country_row_per_link():
     load(catalog_mountain("many-lands", region=None, countries=countries("AR", "CL", "BO")))
 
     with CaptureQueriesContext(connection) as queries:
-        DjangoMountainRepository().find_public_by_slug("many-lands")
+        DjangoMountainRepository().find_public_by_slug("many-lands", "en")
 
     first, second = (query["sql"] for query in queries.captured_queries)
     assert 'FROM "mountain"' in first and "mountain_country" not in first
@@ -52,10 +52,10 @@ def test_a_daily_mountain_carries_its_geography_in_two_queries(django_assert_num
     load(entry)
     day = datetime.date(2026, 10, 3)
     repository = DjangoDailyDiscoveryRepository()
-    repository.insert_or_get(day, entry.mountain.id)
+    repository.insert_or_get(day, entry.mountain.id, "en")
 
     with django_assert_num_queries(2):
-        daily = repository.find_by_date(day)
+        daily = repository.find_by_date(day, "en")
 
     assert isinstance(daily, DailyMountain)
     assert daily.mountain.continent.code == "AS"

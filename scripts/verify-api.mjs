@@ -14,16 +14,31 @@ const CONTINENT_CODES = new Set(["AF", "AN", "AS", "EU", "NA", "OC", "SA"]);
 const COUNTRY_CODE = /^[A-Z]{2}$/;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
+// Pinned samples, not a naming table: enough to tell that Spanish names are served at all, and
+// that South America is not given its CLDR name.
+const SPANISH_CONTINENT_SAMPLES = {
+  EU: "Europa",
+  NA: "América del Norte",
+  SA: "América del Sur",
+};
+const SPANISH_COUNTRY_SAMPLES = { CH: "Suiza", US: "Estados Unidos" };
+const REGION_ARTICLES = new Set(["el", "la", "los", "las"]);
+const EDITORIAL_FIELDS = ["summary", "description"];
+const UNSUPPORTED_LOCALES = ["pt", "ES", "es-AR", ""];
+
 const STATEFUL_TODAY_FLAG = "--include-stateful-today";
+const LOCALIZED_FLAG = "--localized-reads";
 const GEOGRAPHY_FLAG = "--geography";
 const GEOGRAPHY_SHA256_FLAG = "--geography-sha256";
 const USAGE = `usage: node scripts/verify-api.mjs <api-base-url> [${STATEFUL_TODAY_FLAG}]
-  [${GEOGRAPHY_FLAG} <file> ${GEOGRAPHY_SHA256_FLAG} <sha256>]
+  [${LOCALIZED_FLAG}] [${GEOGRAPHY_FLAG} <file> ${GEOGRAPHY_SHA256_FLAG} <sha256>]
 
 Read-only by default: GET /api/v1/mountains/today is NOT requested.
 ${STATEFUL_TODAY_FLAG}  also request today. On a new UTC date the API persists that
   date's discovery. Use it only against a disposable or test database, or when
   that mutation is intended.
+${LOCALIZED_FLAG}  also check the reads that name a locale. Needs an API that serves them; it
+  does not need any mountain to have a published translation.
 ${GEOGRAPHY_FLAG} and ${GEOGRAPHY_SHA256_FLAG}  also compare the continent, countries and region of
   the mountains the private geography input covers. The shapes are always checked; without
   the input the comparison of values is skipped, and the output says so.`;
@@ -42,7 +57,10 @@ for (let index = 0; index < rawArgs.length; index += 1) {
   }
 }
 const unknownFlags = args.filter(
-  (arg) => arg.startsWith("-") && arg !== STATEFUL_TODAY_FLAG,
+  (arg) =>
+    arg.startsWith("-") &&
+    arg !== STATEFUL_TODAY_FLAG &&
+    arg !== LOCALIZED_FLAG,
 );
 if (unknownFlags.length > 0) {
   console.error(`unknown option: ${unknownFlags.join(", ")}\n${USAGE}`);
@@ -58,6 +76,7 @@ if (
   process.exit(2);
 }
 const includeStatefulToday = args.includes(STATEFUL_TODAY_FLAG);
+const includeLocalized = args.includes(LOCALIZED_FLAG);
 const positional = args.filter((arg) => !arg.startsWith("-"));
 const baseUrl = (positional[0] ?? process.env.API_BASE_URL ?? "").replace(
   /\/+$/,
@@ -454,10 +473,283 @@ async function checkReadOnlyDiscovery() {
   );
 }
 
+// Everything a language must not change: identifiers, measurements and the geography's codes.
+function stableMembers(mountain) {
+  const region = mountain.region;
+  return canonicalJson({
+    id: mountain.id ?? null,
+    slug: mountain.slug,
+    coordinates: mountain.coordinates ?? null,
+    elevationMeters: mountain.elevationMeters ?? null,
+    camera: mountain.camera ?? null,
+    primaryImage: mountain.primaryImage ?? null,
+    sources: mountain.sources ?? null,
+    continent: mountain.continent?.code,
+    countries: (mountain.countries ?? []).map((country) => country.code).sort(),
+    region:
+      region === null || region === undefined
+        ? null
+        : [...(region.ancestors ?? []), region].map((ref) => ref.slug),
+  });
+}
+
+function regionRefs(mountain) {
+  const region = mountain.region;
+  return region ? [...(region.ancestors ?? []), region] : [];
+}
+
+function checkContentLanguage(scope, response, locale) {
+  const served = response.headers.get("content-language");
+  if (served !== locale) {
+    fail(scope, `Content-Language ${served}, want ${locale}`);
+  }
+}
+
+function checkNoStore(scope, response) {
+  if (!(response.headers.get("cache-control") ?? "").includes("no-store")) {
+    fail(scope, "Cache-Control is not no-store");
+  }
+}
+
+function checkUnlocalized(scope, response) {
+  if (response.headers.get("content-language") !== null) {
+    fail(scope, "Content-Language is served without a locale");
+  }
+  const body = JSON.stringify(response.body);
+  for (const member of ["contentLocale", "fallbackFields", "searchNames", "article"]) {
+    if (body.includes(`"${member}":`)) {
+      fail(scope, `${member} is served without a locale`);
+    }
+  }
+}
+
+// What holds for any mountain in any shape (document, index entry or archive entry), given the
+// same mountain as read without a locale.
+function checkLocalizedMountain(scope, served, english, locale) {
+  const contentLocale = served.contentLocale;
+  if (contentLocale !== "en" && contentLocale !== locale) {
+    fail(scope, `contentLocale ${JSON.stringify(contentLocale)}`);
+  }
+  if (stableMembers(served) !== stableMembers(english)) {
+    fail(scope, "an identifier, a measurement or a geography code differs from English");
+  }
+  if (contentLocale === "en" && served.name !== english.name) {
+    fail(scope, "an English contentLocale with a name other than the English one");
+  }
+  for (const ref of regionRefs(served)) {
+    if (ref.article !== undefined && (locale === "en" || !REGION_ARTICLES.has(ref.article))) {
+      fail(scope, `region ${ref.slug} has article ${JSON.stringify(ref.article)}`);
+    }
+  }
+  if (locale === "en") {
+    const names = (mountain) =>
+      canonicalJson([
+        mountain.name,
+        mountain.continent,
+        mountain.countries,
+        regionRefs(mountain),
+      ]);
+    if (names(served) !== names(english)) {
+      fail(scope, "English names differ from the ones served without a locale");
+    }
+    return;
+  }
+  const continent = served.continent ?? {};
+  const wantedContinent = SPANISH_CONTINENT_SAMPLES[continent.code];
+  if (wantedContinent !== undefined && continent.name !== wantedContinent) {
+    fail(scope, `continent ${continent.name}, want ${wantedContinent}`);
+  }
+  for (const country of served.countries ?? []) {
+    const wanted = SPANISH_COUNTRY_SAMPLES[country.code];
+    if (wanted !== undefined && country.name !== wanted) {
+      fail(scope, `country ${country.name}, want ${wanted}`);
+    }
+  }
+}
+
+function checkEditorialText(scope, served, english, locale) {
+  const fallback = served.fallbackFields;
+  if (fallback !== undefined) {
+    if (served.contentLocale === "en") {
+      fail(scope, "fallbackFields on a document that is English throughout");
+    }
+    if (
+      !Array.isArray(fallback) ||
+      fallback.length === 0 ||
+      !fallback.every((field) => EDITORIAL_FIELDS.includes(field))
+    ) {
+      fail(scope, `fallbackFields ${JSON.stringify(fallback)}`);
+      return;
+    }
+  }
+  for (const field of EDITORIAL_FIELDS) {
+    if ((served[field] === undefined) !== (english[field] === undefined)) {
+      fail(scope, `${field} is present in one language only`);
+    }
+    const inEnglish =
+      locale === "en" || served.contentLocale === "en" || fallback?.includes(field);
+    if (inEnglish && served[field] !== english[field]) {
+      fail(scope, `${field} is said to be English and is not the English text`);
+    }
+  }
+}
+
+async function checkLocalizedDocuments(locale) {
+  for (const frozen of snapshot.mountains) {
+    const path = `/api/v1/mountains/${encodeURIComponent(frozen.slug)}`;
+    const scope = `GET ${path}?locale=${locale}`;
+    const english = await get(path);
+    const response = await get(`${path}?locale=${locale}`);
+    if (response.status !== 200 || english.status !== 200) {
+      fail(scope, `status ${response.status}, want 200`);
+      continue;
+    }
+    checkUnlocalized(`GET ${path}`, english);
+    checkContentLanguage(scope, response, locale);
+    checkLocalizedMountain(scope, response.body, english.body, locale);
+    checkEditorialText(scope, response.body, english.body, locale);
+  }
+}
+
+async function checkLocalizedIndex(locale) {
+  const scope = `GET /api/v1/mountains?locale=${locale}`;
+  const english = await get("/api/v1/mountains");
+  const response = await get(`/api/v1/mountains?locale=${locale}`);
+  if (response.status !== 200 || english.status !== 200) {
+    fail(scope, `status ${response.status}, want 200`);
+    return;
+  }
+  checkUnlocalized("GET /api/v1/mountains", english);
+  checkContentLanguage(scope, response, locale);
+  const bySlug = new Map(english.body.mountains.map((entry) => [entry.slug, entry]));
+  const served = response.body.mountains;
+  const slugs = served.map((entry) => entry.slug);
+  if (
+    new Set(slugs).size !== slugs.length ||
+    slugs.length !== bySlug.size ||
+    !slugs.every((slug) => bySlug.has(slug))
+  ) {
+    fail(scope, "does not list each mountain of the English index exactly once");
+    return;
+  }
+  for (const entry of served) {
+    const source = bySlug.get(entry.slug);
+    const entryScope = `${scope} [${entry.slug}]`;
+    checkLocalizedMountain(entryScope, entry, source, locale);
+    const wanted = entry.name === source.name ? undefined : [source.name];
+    if (JSON.stringify(entry.searchNames) !== JSON.stringify(wanted)) {
+      fail(entryScope, `searchNames ${JSON.stringify(entry.searchNames)}`);
+    }
+  }
+}
+
+async function checkLocalizedArchive(locale) {
+  const scope = `GET /api/v1/discoveries?locale=${locale}`;
+  const english = await get("/api/v1/discoveries");
+  const response = await get(`/api/v1/discoveries?locale=${locale}`);
+  if (response.status !== 200 || english.status !== 200) {
+    fail(scope, `status ${response.status}, want 200`);
+    return;
+  }
+  checkUnlocalized("GET /api/v1/discoveries", english);
+  checkContentLanguage(scope, response, locale);
+  const days = (page) =>
+    JSON.stringify([
+      page.discoveries.map((day) => [day.date, day.mountain?.slug ?? null]),
+      page.nextBefore,
+    ]);
+  if (days(response.body) !== days(english.body)) {
+    fail(scope, "the days or their mountains differ from English");
+    return;
+  }
+  response.body.discoveries.forEach((day, index) => {
+    if (day.mountain !== null) {
+      checkLocalizedMountain(
+        `${scope} [${day.date}]`,
+        day.mountain,
+        english.body.discoveries[index].mountain,
+        locale,
+      );
+    }
+  });
+}
+
+async function checkLocalizedDiscovery(locale) {
+  const scope = `GET /api/v1/mountains/random?locale=${locale}`;
+  const response = await get(`/api/v1/mountains/random?exclude=aconcagua&locale=${locale}`);
+  if (response.status !== 200 || typeof response.body?.contentLocale !== "string") {
+    fail(scope, `status ${response.status} or no contentLocale`);
+    return;
+  }
+  checkContentLanguage(scope, response, locale);
+  checkNoStore(scope, response);
+  const english = await get(`/api/v1/mountains/${encodeURIComponent(response.body.slug)}`);
+  checkLocalizedMountain(scope, response.body, english.body, locale);
+  checkEditorialText(scope, response.body, english.body, locale);
+}
+
+async function checkUnsupportedLocales() {
+  const paths = [
+    "/api/v1/mountains",
+    "/api/v1/mountains/aconcagua",
+    "/api/v1/mountains/random",
+    "/api/v1/discoveries",
+  ];
+  // An API that ignored the locale would store the day's discovery, so today is asked only
+  // when that is allowed.
+  if (includeStatefulToday) {
+    paths.push("/api/v1/mountains/today");
+  }
+  for (const path of paths) {
+    for (const locale of UNSUPPORTED_LOCALES) {
+      const scope = `GET ${path}?locale=${locale}`;
+      const response = await get(`${path}?locale=${encodeURIComponent(locale)}`);
+      checkErrorEnvelope(scope, response, 400, "UNSUPPORTED_LOCALE");
+      checkNoStore(scope, response);
+    }
+  }
+}
+
+async function checkStatefulLocalizedToday() {
+  const english = await get("/api/v1/mountains/today");
+  for (const locale of ["en", "es"]) {
+    const scope = `GET /api/v1/mountains/today?locale=${locale}`;
+    const response = await get(`/api/v1/mountains/today?locale=${locale}`);
+    if (response.status !== 200 || english.status !== 200) {
+      fail(scope, `status ${response.status}, want 200`);
+      continue;
+    }
+    checkContentLanguage(scope, response, locale);
+    checkNoStore(scope, response);
+    if (response.body.date !== english.body.date) {
+      fail(scope, `date ${response.body.date}, want ${english.body.date}`);
+      continue;
+    }
+    checkLocalizedMountain(scope, response.body.mountain, english.body.mountain, locale);
+    checkEditorialText(scope, response.body.mountain, english.body.mountain, locale);
+  }
+}
+
+async function checkLocalizedReads() {
+  for (const locale of ["en", "es"]) {
+    await checkLocalizedDocuments(locale);
+    await checkLocalizedIndex(locale);
+    await checkLocalizedArchive(locale);
+    await checkLocalizedDiscovery(locale);
+  }
+  await checkUnsupportedLocales();
+}
+
 await checkCatalog();
 await checkReadOnlyDiscovery();
 if (includeStatefulToday) {
   await checkStatefulToday();
+}
+if (includeLocalized) {
+  await checkLocalizedReads();
+  if (includeStatefulToday) {
+    await checkStatefulLocalizedToday();
+  }
 }
 
 const geographyNote =
@@ -480,6 +772,11 @@ console.log(
   `${baseUrl} serves the ${snapshot.mountains.length} v1 mountains, the random contract, and the error envelope (read-only checks).`,
 );
 console.log(geographyNote);
+console.log(
+  includeLocalized
+    ? "localized reads: explicit English and Spanish, fallback metadata and refused locales verified."
+    : `localized reads: skipped; pass ${LOCALIZED_FLAG} to include them.`,
+);
 console.log(
   includeStatefulToday
     ? "stateful check: GET /api/v1/mountains/today requested and verified (may have persisted the current UTC date)."

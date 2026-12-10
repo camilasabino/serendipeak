@@ -15,32 +15,41 @@ from serendipeak.persistence.mapping import (
     to_mountain,
     to_mountain_index_entry,
     with_geography,
+    with_published_translation,
 )
 from serendipeak.persistence.models import MountainRecord
 
 _PUBLIC_STATUS_VALUES = sorted(status.value for status in PUBLIC_STATUSES)
 
 
+def _public_mountains(locale: str):
+    return with_published_translation(
+        with_geography(MountainRecord.objects.select_related("image")), locale
+    )
+
+
 class DjangoMountainRepository:
-    def find_public_by_slug(self, slug: str) -> Mountain | None:
+    def find_public_by_slug(self, slug: str, locale: str) -> Mountain | None:
         with translate_database_errors():
             record = (
-                with_geography(MountainRecord.objects.select_related("image"))
+                _public_mountains(locale)
                 .filter(slug=slug, status__in=_PUBLIC_STATUS_VALUES)
                 .first()
             )
+            mountain = None if record is None else to_mountain(record, locale=locale)
 
-        return None if record is None else to_mountain(record)
+        return mountain
 
-    def find_public_by_former_slug(self, slug: str) -> Mountain | None:
+    def find_public_by_former_slug(self, slug: str, locale: str) -> Mountain | None:
         with translate_database_errors():
             record = (
-                with_geography(MountainRecord.objects.select_related("image"))
+                _public_mountains(locale)
                 .filter(former_slugs__slug=slug, status__in=_PUBLIC_STATUS_VALUES)
                 .first()
             )
+            mountain = None if record is None else to_mountain(record, locale=locale)
 
-        return None if record is None else to_mountain(record)
+        return mountain
 
     def list_active_candidates(self) -> Sequence[CandidateMountain]:
         with translate_database_errors():
@@ -53,16 +62,20 @@ class DjangoMountainRepository:
 
         return tuple(CandidateMountain(id=mountain_id, slug=slug) for mountain_id, slug in rows)
 
-    def list_active_index(self) -> Sequence[MountainIndexEntry]:
+    def list_active_index(self, locale: str) -> Sequence[MountainIndexEntry]:
         with translate_database_errors():
             records = list(
-                with_geography(MountainRecord.objects.filter(status=MountainStatus.ACTIVE.value))
-                # Only the columns an entry maps: editorial texts and camera are never read here.
+                with_published_translation(
+                    with_geography(
+                        MountainRecord.objects.filter(status=MountainStatus.ACTIVE.value)
+                    ),
+                    locale,
+                )
+                # Only the columns an entry maps: editorial texts and camera are never read here,
+                # and neither are the per-language columns, which may hold a working draft.
                 .only(
                     "slug",
                     "name_en",
-                    "name_es",
-                    "name_pt",
                     "location",
                     "elevation_meters",
                     "region_id",
@@ -70,6 +83,6 @@ class DjangoMountainRepository:
                 )
                 .order_by(Collate("slug", "C"))
             )
-            paths = load_region_paths(records)
+            paths = load_region_paths(records, locale)
 
-        return tuple(to_mountain_index_entry(record, paths) for record in records)
+        return tuple(to_mountain_index_entry(record, paths, locale) for record in records)

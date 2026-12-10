@@ -220,7 +220,7 @@ def test_a_move_in_flight_does_not_block_the_daily_discovery_of_its_mountain(edi
 
     def discover():
         try:
-            return DjangoDailyDiscoveryRepository().insert_or_get(day, INACTIVE.mountain.id)
+            return DjangoDailyDiscoveryRepository().insert_or_get(day, INACTIVE.mountain.id, "en")
         finally:
             connection.close()
 

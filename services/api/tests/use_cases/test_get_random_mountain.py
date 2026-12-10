@@ -104,7 +104,7 @@ def test_an_index_outside_the_candidates_is_rejected(index):
 
 def test_a_mountain_that_stops_being_public_during_selection_is_rejected():
     class VanishingRepository(InMemoryMountainRepository):
-        def find_public_by_slug(self, slug):
+        def find_public_by_slug(self, slug, locale):
             return None
 
     use_case = GetRandomMountain(VanishingRepository(ACTIVE), RecordingPickIndex(0))

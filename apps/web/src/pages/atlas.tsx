@@ -9,7 +9,7 @@ import { withLanguages } from '../i18n/withLanguages';
 import { applyPageLoad } from '../mountain-page/applyPageLoad';
 
 export const getServerSideProps = withLanguages<AtlasPageProps>(async ({ res, query, locale }) => {
-	const load = await loadAtlasPage(createServerMountainApi());
+	const load = await loadAtlasPage(createServerMountainApi(), localeOf(locale));
 	const destination = legacyRedirect(
 		query,
 		load.model.kind === 'atlas' ? load.model.mountains : undefined

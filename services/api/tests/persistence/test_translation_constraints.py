@@ -159,6 +159,9 @@ def test_a_mountain_has_at_most_one_of_each_per_locale(mountain, make, constrain
         ("mountain_region_translation_locale_valid", {"locale": "fr"}),
         ("mountain_region_translation_name_not_blank", {"name": ""}),
         ("mountain_region_translation_name_source_not_blank", {"name_source": " "}),
+        ("mountain_region_translation_article_valid", {"article": "El"}),
+        ("mountain_region_translation_article_valid", {"article": ""}),
+        ("mountain_region_translation_article_valid", {"article": "the"}),
     ],
 )
 def test_rejects_invalid_region_translations(region, constraint, overrides):
@@ -167,6 +170,15 @@ def test_rejects_invalid_region_translations(region, constraint, overrides):
     error = insert_error(MountainRegionTranslationRecord(**fields))
 
     assert error.constraint_name == constraint
+
+
+@pytest.mark.parametrize("article", [None, "el", "la", "los", "las"])
+def test_a_region_name_takes_a_spanish_definite_article_or_none(region, article):
+    MountainRegionTranslationRecord.objects.create(
+        region=region, locale="es", name="Andes", article=article
+    )
+
+    assert MountainRegionTranslationRecord.objects.get(region=region).article == article
 
 
 def test_a_region_has_one_translation_per_locale(region):

@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n/locales';
 import type {
 	DailyMountainResult,
 	MountainIndexResult,
@@ -6,12 +7,17 @@ import type {
 	RandomMountainResult
 } from './contract';
 
+/**
+ * The mountain API. A `locale` asks for names and texts in that language where the catalog has them
+ * published, English otherwise, and each document then says which (`contentLocale`). Without one,
+ * or with the default language, the answer is the English one every earlier client received.
+ */
 export interface MountainApi {
-	getMountain(slug: string): Promise<MountainResult>;
+	getMountain(slug: string, locale?: Locale): Promise<MountainResult>;
 	// `fresh` skips every HTTP cache for a server-side consumer that must not publish a stale answer.
-	getMountainIndex(options?: { fresh?: boolean }): Promise<MountainIndexResult>;
-	getDailyMountain(): Promise<DailyMountainResult>;
-	getRandomMountain(exclude?: string): Promise<RandomMountainResult>;
+	getMountainIndex(options?: { fresh?: boolean; locale?: Locale }): Promise<MountainIndexResult>;
+	getDailyMountain(locale?: Locale): Promise<DailyMountainResult>;
+	getRandomMountain(exclude?: string, locale?: Locale): Promise<RandomMountainResult>;
 }
 
 // Kept apart from MountainApi: only the server reads a preview, so the browser-side API never
@@ -24,5 +30,5 @@ export interface MountainPreviewApi {
 // fetches it.
 export interface DiscoveryArchiveApi {
 	/** `before` is an exclusive cursor, a YYYY-MM-DD date; omitted, the newest page is read. */
-	getPastDiscoveries(before?: string): Promise<PastDiscoveriesResult>;
+	getPastDiscoveries(before?: string, locale?: Locale): Promise<PastDiscoveriesResult>;
 }

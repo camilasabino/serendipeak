@@ -9,7 +9,10 @@ from serendipeak.catalog.regions import (
 
 
 def region_ref(name):
-    return RegionRef(slug=derive_region_slug(name), name=LocalizedText(en=name))
+    """name is the English name, or a LocalizedText with the name in other languages too."""
+    text = name if isinstance(name, LocalizedText) else LocalizedText(en=name)
+
+    return RegionRef(slug=derive_region_slug(text.en), name=text)
 
 
 def region_path(*names):

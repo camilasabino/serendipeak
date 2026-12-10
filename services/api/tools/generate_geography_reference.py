@@ -52,8 +52,9 @@ CONTAINMENT_ROOTS = {
 }
 # CLDR places Antarctica in "Outlying Oceania"; it is the one continent override.
 CONTINENT_OVERRIDES = {"AQ": "AN"}
-# Name overrides: (code, language, CLDR value, chosen value, reason). None of the CLDR values has
-# been rejected by the owner, so the list is empty and every name is CLDR's.
+# Name overrides: (code, language, CLDR value, chosen value, reason). The list is empty, so the
+# reference data holds CLDR's names; the application's editorial exceptions are applied on reading,
+# in serendipeak/catalog/geography.py.
 NAME_OVERRIDES: tuple[tuple[str, str, str, str, str], ...] = ()
 
 CONTINENT_MIGRATION = "0015_continent_reference.py"

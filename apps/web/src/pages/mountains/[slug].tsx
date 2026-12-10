@@ -22,16 +22,18 @@ export const getServerSideProps = withLanguages<MountainPageProps>(
 		}
 
 		const api = createServerMountainApi();
+		const pageLocale = localeOf(locale);
+		// A draft preview is read in English only, whatever the page's language.
 		const load = preview
 			? await loadMountainPreviewPage(api, slug, parsePreviewGrant(previewData))
-			: await loadMountainPage(api, slug);
+			: await loadMountainPage(api, slug, pageLocale);
 
 		if (isPermanentRedirect(load)) {
-			return applyPermanentRedirect(res, load, localeOf(locale));
+			return applyPermanentRedirect(res, load, pageLocale);
 		}
 
 		const { props } = applyPageLoad(res, load);
-		const nearby = await loadNearbyFor(api, props.model, localeOf(locale));
+		const nearby = await loadNearbyFor(api, props.model, pageLocale);
 
 		return { props: { ...props, nearby, siteOrigin: siteOriginProp() } };
 	}

@@ -70,12 +70,13 @@ export function AtlasControls({ browse, store, mountains, choice }: AtlasControl
 	);
 	const ranges = useMemo<ChoiceOption[]>(
 		() =>
-			options.ranges.map(({ slug, name, depth, ancestors, count }) => ({
+			options.ranges.map(({ slug, name, depth, ancestors, rootArticle, count }) => ({
 				value: slug,
 				label: name,
 				count,
 				depth,
-				trail: ancestors
+				trail: ancestors,
+				trailArticle: rootArticle
 			})),
 		[options.ranges]
 	);

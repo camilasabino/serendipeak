@@ -70,6 +70,13 @@
 	color: color-mix(in srgb, var(--sp-copper) 50%, transparent);
 }
 
+/* A plain note, quieter than the lede it precedes: the texts are still worth reading. */
+.untranslated {
+	margin: 1.25rem 0 0;
+	font: 400 0.875rem / 1.45 var(--sp-face-ui);
+	color: var(--sp-text-muted);
+}
+
 .lede {
 	margin: 1.5rem 0 0;
 	font: 400 1.25rem / 1.4 var(--sp-face-ui);

@@ -65,7 +65,7 @@ def test_a_former_slug_of_a_draft_is_not_found():
 
 def test_a_malformed_slug_is_not_looked_up_as_a_former_slug():
     class Repository:
-        def find_public_by_slug(self, slug):
+        def find_public_by_slug(self, slug, locale):
             raise AssertionError("queried")
 
         find_public_by_former_slug = find_public_by_slug

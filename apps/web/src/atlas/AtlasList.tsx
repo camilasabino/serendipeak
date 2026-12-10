@@ -106,16 +106,15 @@ export function AtlasList({
 		// one, and else at the atlas; then each range above this one, to which it can climb directly.
 		const first: TrailStep = origin
 			? {
-					label: origin.ranges
-						? copy.continentRanges(origin.name)
-						: copy.continentMountains(origin.name),
+					label: origin.ranges ? copy.continentRanges(origin) : copy.continentMountains(origin),
 					onSelect: () => ranges.browseContinent({ code: origin.code, ranges: origin.ranges })
 				}
 			: { label: ranges.atlasLabel, onSelect: () => ranges.choose(null) };
 		steps = [
 			first,
-			...trail.slice(0, -1).map(({ slug, name }) => ({
+			...trail.slice(0, -1).map(({ slug, name, article }) => ({
 				label: name,
+				accessibleLabel: copy.backToPlace({ name, article }),
 				onSelect: () => ranges.choose(slug)
 			}))
 		];
@@ -128,16 +127,16 @@ export function AtlasList({
 			</RangeView>
 		);
 	} else if (ranges && continent?.showRanges) {
-		heading = copy.continentRanges(continent.name);
+		heading = copy.continentRanges(continent);
 		steps = [
 			{
-				label: copy.continentMountains(continent.name),
+				label: copy.continentMountains(continent),
 				onSelect: () => ranges.browseContinent({ code: continent.code, ranges: false })
 			}
 		];
 		body = <ContinentRangesView ranges={continent.ranges} onChoose={ranges.choose} />;
 	} else if (ranges && continent) {
-		heading = copy.continentMountains(continent.name);
+		heading = copy.continentMountains(continent);
 		meta = copy.mountainCount(continent.mountains.length);
 		steps = [{ label: ranges.atlasLabel, onSelect: () => ranges.browseContinent(null) }];
 		body = (

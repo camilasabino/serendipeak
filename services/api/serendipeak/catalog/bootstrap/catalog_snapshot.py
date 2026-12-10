@@ -96,6 +96,8 @@ _MOUNTAIN_TRANSLATION_KEYS = {"published", "draft"}
 _PUBLISHED_TRANSLATION_KEYS = _TRANSLATION_TEXT_KEYS | {"published_at"}
 _TRANSLATION_DRAFT_KEYS = _TRANSLATION_TEXT_KEYS | {"created_at", "updated_at"}
 _REGION_TRANSLATION_KEYS = {"name", "name_source"}
+# Written only for a name that takes an article, so a catalog without any exports as it always did.
+_REGION_TRANSLATION_WITH_ARTICLE_KEYS = _REGION_TRANSLATION_KEYS | {"article"}
 _CAMERA_KEYS = {"heading_degrees", "pitch_degrees", "range_meters", "framing"}
 _FRAMING_KEYS = {"x", "y"}
 _IMAGE_KEYS = {
@@ -348,10 +350,18 @@ def _region_content(
         "name": region.name.en,
         "wikidata_id": region.wikidata_id,
         "translations": {
-            translation.locale: {"name": translation.name, "name_source": translation.name_source}
+            translation.locale: _region_translation_content(translation)
             for translation in translations
         },
     }
+
+
+def _region_translation_content(translation: MountainRegionTranslation) -> dict:
+    content = {"name": translation.name, "name_source": translation.name_source}
+    if translation.article is not None:
+        content["article"] = translation.article
+
+    return content
 
 
 def _mountain_content(entry: CatalogMountain) -> dict:
@@ -655,13 +665,22 @@ def _translation_text(fields, label):
 
 
 def _region_translation(locale, raw, label):
-    fields = _object(raw, _REGION_TRANSLATION_KEYS, label)
-
-    return MountainRegionTranslation(
-        locale=locale,
-        name=_text(fields["name"], f"{label} name"),
-        name_source=_optional(_text, fields["name_source"], f"{label} name_source"),
+    keys = (
+        _REGION_TRANSLATION_WITH_ARTICLE_KEYS
+        if isinstance(raw, Mapping) and "article" in raw
+        else _REGION_TRANSLATION_KEYS
     )
+    fields = _object(raw, keys, label)
+    article = _text(fields["article"], f"{label} article") if "article" in fields else None
+    try:
+        return MountainRegionTranslation(
+            locale=locale,
+            name=_text(fields["name"], f"{label} name"),
+            name_source=_optional(_text, fields["name_source"], f"{label} name_source"),
+            article=article,
+        )
+    except ValueError as error:
+        raise InvalidCatalogSnapshot(f"{label}: {error}") from error
 
 
 def _camera(raw, label):

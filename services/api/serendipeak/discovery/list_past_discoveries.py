@@ -1,6 +1,7 @@
 from datetime import date
 
 from serendipeak.catalog.entities import MountainStatus
+from serendipeak.catalog.localization import SOURCE_LOCALE, require_public_locale
 from serendipeak.discovery.clock import Clock
 from serendipeak.discovery.entities import ArchivedDiscovery, PastDiscoveriesPage, PastDiscovery
 from serendipeak.discovery.ports import DiscoveryArchiveReader
@@ -20,12 +21,16 @@ class ListPastDiscoveries:
         self._archive = archive
         self._clock = clock
 
-    def execute(self, before: date | None = None) -> PastDiscoveriesPage:
+    def execute(
+        self, before: date | None = None, locale: str = SOURCE_LOCALE
+    ) -> PastDiscoveriesPage:
+        """Raises UnsupportedLocale."""
+        require_public_locale(locale)
         today = self._clock.today()
         until = today if before is None else min(before, today)
 
         # One row beyond the page tells whether an older page exists without a count query.
-        rows = self._archive.list_before(until, PAGE_SIZE + 1)
+        rows = self._archive.list_before(until, PAGE_SIZE + 1, locale)
         page = rows[:PAGE_SIZE]
         has_older = len(rows) > PAGE_SIZE
 

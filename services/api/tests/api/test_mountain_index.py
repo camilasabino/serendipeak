@@ -202,7 +202,7 @@ def test_the_existing_mountain_endpoints_keep_their_routes_and_caching(catalog, 
 
 
 class FailingIndex:
-    def execute(self):
+    def execute(self, locale="en"):
         raise InfrastructureError("the database operation failed on secret-host")
 
 

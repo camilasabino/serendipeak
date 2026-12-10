@@ -149,7 +149,7 @@ def test_photograph_media_round_trips_through_the_catalog_store_and_repository()
     DjangoCatalogStore().load(catalog_of(entry))
 
     snapshot = DjangoCatalogStore().snapshot()
-    found = DjangoMountainRepository().find_public_by_slug("aconcagua")
+    found = DjangoMountainRepository().find_public_by_slug("aconcagua", "en")
 
     assert snapshot.mountains == (entry,)
     assert found.primary_image.media == media

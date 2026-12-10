@@ -11,7 +11,7 @@ import { MountainApiProvider } from '../api/MountainApiContext';
 import { AtlasReturn } from '../atlas/AtlasReturn';
 import { AtlasReturnProvider } from '../atlas/AtlasReturnContext';
 import { LocaleProvider } from '../i18n/LocaleContext';
-import { localeOf } from '../i18n/locales';
+import { LOCALES, localeOf, type Locale } from '../i18n/locales';
 import { ImagePreloaderProvider } from '../media/ImagePreloaderContext';
 import { ImagePreloader } from '../media/preload';
 import { MountainIndexProvider } from '../mountain-index/MountainIndexContext';
@@ -29,7 +29,13 @@ export default function App({ Component, pageProps, router }: AppProps) {
 	const [api] = useState(createBrowserMountainApi);
 	const [preloader] = useState(() => new ImagePreloader());
 	const [coordinator] = useState(() => new TransitionCoordinator());
-	const [mountainIndex] = useState(() => new MountainIndexStore({ api }));
+	const [mountainIndexes] = useState(
+		() =>
+			Object.fromEntries(
+				LOCALES.map((locale) => [locale, new MountainIndexStore({ api, locale })])
+			) as Record<Locale, MountainIndexStore>
+	);
+	const locale = localeOf(router.locale);
 	const [atlasReturn] = useState(() => new AtlasReturn());
 	const [unitPreference] = useState(() => new UnitPreferenceStore(browserPreferenceStorage()));
 
@@ -37,11 +43,11 @@ export default function App({ Component, pageProps, router }: AppProps) {
 	useEffect(() => atlasReturn.bind(Router), [atlasReturn]);
 
 	return (
-		<LocaleProvider value={localeOf(router.locale)}>
+		<LocaleProvider value={locale}>
 			<MountainApiProvider value={api}>
 				<ImagePreloaderProvider value={preloader}>
 					<TransitionCoordinatorProvider value={coordinator}>
-						<MountainIndexProvider value={mountainIndex}>
+						<MountainIndexProvider value={mountainIndexes[locale]}>
 							<UnitPreferenceProvider value={unitPreference}>
 								<AtlasReturnProvider value={atlasReturn}>
 									<AppFrame

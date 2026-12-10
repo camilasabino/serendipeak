@@ -3,7 +3,7 @@ import uuid
 from functools import cache
 
 from serendipeak.catalog.entities import Continent, Country
-from serendipeak.catalog.geography import GeographyReference
+from serendipeak.catalog.geography import GeographyReference, continent_name
 from serendipeak.catalog.geography_input import (
     GEOGRAPHY_FORMAT,
     GEOGRAPHY_FORMAT_VERSION,
@@ -19,13 +19,15 @@ COUNTRY_MIGRATION = "serendipeak.persistence.migrations.0016_country_reference"
 
 @cache
 def reference() -> GeographyReference:
-    """The reference data as the migrations load it, read from their own constants."""
+    """The reference data as the application reads it, from the migrations' own constants."""
     continents = importlib.import_module(CONTINENT_MIGRATION).CONTINENTS
     countries = importlib.import_module(COUNTRY_MIGRATION).COUNTRIES
 
     return GeographyReference(
         continents={
-            code: Continent(code=code, name=LocalizedText(en=en, es=es, pt=pt))
+            code: Continent(
+                code=code, name=continent_name(code, LocalizedText(en=en, es=es, pt=pt))
+            )
             for code, en, es, pt in continents
         },
         countries={
@@ -61,10 +63,8 @@ def restore_reference_data(connection=None):
     data = reference()
     ContinentRecord.objects.using(connection.alias).bulk_create(
         (
-            ContinentRecord(
-                code=item.code, name_en=item.name.en, name_es=item.name.es, name_pt=item.name.pt
-            )
-            for item in data.continents.values()
+            ContinentRecord(code=code, name_en=en, name_es=es, name_pt=pt)
+            for code, en, es, pt in importlib.import_module(CONTINENT_MIGRATION).CONTINENTS
         ),
         ignore_conflicts=True,
     )

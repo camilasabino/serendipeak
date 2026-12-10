@@ -291,15 +291,13 @@ function ChoiceList({
 							>
 								<path d="m4.5 10.5 3.5 3.5 7.5-8" />
 							</svg>
-							<span className={styles.optionText}>
-								<span className={styles.optionName}>{row.label}</span>
-								{searching && row.trail.length > 0 && (
-									<span className={styles.optionTrail}>
-										<span className={popup.hidden}>{copy.withinTrail}</span>
-										{row.trail.join(' › ')}
-									</span>
-								)}
-							</span>
+							<OptionText
+								label={row.label}
+								within={
+									searching && row.trail.length > 0 ? copy.withinTrail(row.trailArticle) : undefined
+								}
+								trail={row.trail.join(' › ')}
+							/>
 							{!isAny && (
 								<span className={styles.optionCount}>
 									{INTEGER_FORMAT[locale].format(row.count)}
@@ -323,5 +321,29 @@ function ChoiceList({
 					: ''}
 			</span>
 		</>
+	);
+}
+
+function OptionText({ label, within, trail }: { label: string; within?: string; trail: string }) {
+	if (within === undefined) {
+		return (
+			<span className={styles.optionText}>
+				<span className={styles.optionName}>{label}</span>
+			</span>
+		);
+	}
+
+	// One text for the accessible name: browsers put a space between separate boxes, which would
+	// land before the comma.
+	return (
+		<span className={styles.optionText}>
+			<span className={popup.hidden}>{`${label}${within}${trail}`}</span>
+			<span className={styles.optionName} aria-hidden="true">
+				{label}
+			</span>
+			<span className={styles.optionTrail} aria-hidden="true">
+				{trail}
+			</span>
+		</span>
 	);
 }

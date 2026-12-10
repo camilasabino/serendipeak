@@ -16,6 +16,7 @@ import {
 } from './format';
 import { googleMapsUrl } from './googleMaps';
 import { MOUNTAIN_HEADING_ID } from './focusMountainHeading';
+import { editorialLanguage, untranslatedText } from './contentLanguage';
 import { INFO_COPY } from './infoCopy';
 import styles from './MountainInfoPanel.module.css';
 
@@ -35,6 +36,12 @@ export function MountainInfoPanel({ mountain, plate, action, related }: Mountain
 	const locale = useLocale();
 	const copy = INFO_COPY[locale];
 	const formattedCoordinates = formatCoordinates(coordinates, locale);
+	const untranslated = untranslatedText(mountain, locale);
+	// Marks a text written in another language than the page's, so it is read aloud in its own.
+	const langOf = (field: 'summary' | 'description') => {
+		const language = editorialLanguage(mountain, field);
+		return language === locale ? undefined : language;
+	};
 
 	return (
 		<>
@@ -46,8 +53,15 @@ export function MountainInfoPanel({ mountain, plate, action, related }: Mountain
 				<PlaceLine parts={formatPlaceParts(continent, countries, region, locale)} />
 			</div>
 			<section aria-labelledby={MOUNTAIN_HEADING_ID} className={styles.body}>
+				{untranslated !== 'none' && (
+					<p className={styles.untranslated}>{copy.untranslated[untranslated]}</p>
+				)}
 				{plate}
-				{summary && <p className={styles.lede}>{summary}</p>}
+				{summary && (
+					<p className={styles.lede} lang={langOf('summary')}>
+						{summary}
+					</p>
+				)}
 				<Facts>
 					{region && <Fact term={copy.region}>{formatRegionPath(region)}</Fact>}
 					{countryNames.length > 0 && (
@@ -65,7 +79,9 @@ export function MountainInfoPanel({ mountain, plate, action, related }: Mountain
 						</ExternalLink>
 					</Fact>
 				</Facts>
-				{description && <Description key={mountain.slug} text={description} />}
+				{description && (
+					<Description key={mountain.slug} text={description} lang={langOf('description')} />
+				)}
 				{action && <div className={styles.action}>{action}</div>}
 				{related}
 			</section>
@@ -73,7 +89,7 @@ export function MountainInfoPanel({ mountain, plate, action, related }: Mountain
 	);
 }
 
-function Description({ text }: { text: string }) {
+function Description({ text, lang }: { text: string; lang: string | undefined }) {
 	const [first, ...rest] = splitParagraphs(text);
 	const [expanded, setExpanded] = useState(false);
 	const moreId = useId();
@@ -92,10 +108,10 @@ function Description({ text }: { text: string }) {
 
 	return (
 		<div className={styles.description}>
-			<p>{first}</p>
+			<p lang={lang}>{first}</p>
 			{rest.length > 0 && (
 				<>
-					<div id={moreId} hidden={!expanded} className={styles.more}>
+					<div id={moreId} hidden={!expanded} className={styles.more} lang={lang}>
 						{rest.map((paragraph, index) => (
 							<p key={index}>{paragraph}</p>
 						))}

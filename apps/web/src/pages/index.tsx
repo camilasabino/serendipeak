@@ -9,10 +9,11 @@ import { loadNearbyFor } from '../nearby/loadNearbyMountains';
 
 export const getServerSideProps = withLanguages<MountainPageProps>(async ({ res, locale }) => {
 	const api = createServerMountainApi();
-	const load = await loadDailyPage(api);
+	const pageLocale = localeOf(locale);
+	const load = await loadDailyPage(api, pageLocale);
 
 	const { props } = applyPageLoad(res, load);
-	const nearby = await loadNearbyFor(api, props.model, localeOf(locale));
+	const nearby = await loadNearbyFor(api, props.model, pageLocale);
 
 	return { props: { ...props, nearby, siteOrigin: siteOriginProp() } };
 });

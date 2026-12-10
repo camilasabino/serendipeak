@@ -1,5 +1,6 @@
 import type { MountainIndexEntry, MountainIndexResult } from '../api/contract';
 import type { MountainApi } from '../api/MountainApi';
+import type { Locale } from '../i18n/locales';
 
 export type IndexFailure = 'unreachable' | 'api-error';
 
@@ -14,6 +15,8 @@ export const INDEX_MAX_AGE_MS = 5 * 60_000;
 
 export interface MountainIndexStoreOptions {
 	api: Pick<MountainApi, 'getMountainIndex'>;
+	/** The language the index's names are read in; omitted, the default one. */
+	locale?: Locale;
 	now?: () => number;
 	maxAgeMs?: number;
 	onError?: (error: unknown) => void;
@@ -26,8 +29,9 @@ function reportUnexpectedError(error: unknown): void {
 	console.error('The mountain index could not be loaded', error);
 }
 
-// One per app, shared by every consumer. It loads the index only when a consumer asks (search
-// opening) or hands it one (a page rendered with the index), never on an ordinary page load.
+// One per app and language, shared by every consumer of that language. It loads the index only
+// when a consumer asks (search opening) or hands it one (a page rendered with the index), never on
+// an ordinary page load. Names differ by language, so an index never serves another language.
 export class MountainIndexStore {
 	private snapshot: MountainIndexState = IDLE;
 	private loadedAt = 0;
@@ -105,7 +109,7 @@ export class MountainIndexStore {
 
 	private async fetchIndex(): Promise<MountainIndexResult> {
 		try {
-			return await this.options.api.getMountainIndex();
+			return await this.options.api.getMountainIndex({ locale: this.options.locale });
 		} catch (error) {
 			this.onError(error);
 			return { kind: 'api-error', status: 0 };

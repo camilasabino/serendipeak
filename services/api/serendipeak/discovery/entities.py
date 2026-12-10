@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from serendipeak.catalog.entities import Continent, Country, Mountain, MountainStatus
+from serendipeak.catalog.localization import LocalizedText
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,7 +39,7 @@ class ArchivedMountain:
     """The part of a discovered mountain the public archive can show, as the mountain is now."""
 
     slug: str
-    name: str
+    name: LocalizedText
     status: MountainStatus
     continent: Continent
     countries: tuple[Country, ...]

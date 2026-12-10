@@ -21,7 +21,7 @@ function ContinentRangesEntry({
 		<button
 			type="button"
 			className={styles.entry}
-			aria-label={copy.browseRangesIn(continent.name)}
+			aria-label={copy.browseRangesIn(continent)}
 			onClick={onBrowse}
 		>
 			<span className={styles.entryLabel}>{copy.browseRanges}</span>

@@ -1,4 +1,4 @@
-import type { MountainIndexEntry } from '../api/contract';
+import type { MountainIndexEntry, RegionArticle } from '../api/contract';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import type { RangeOption } from './atlasFilter';
 import { byName } from './atlasSort';
@@ -7,6 +7,7 @@ import type { ContinentBrowse } from './AtlasViewStore';
 export interface RangeCrumb {
 	slug: string;
 	name: string;
+	article?: RegionArticle;
 }
 
 /** Where the reader stands in the range tree: the way down to it, itself, and what lies directly below. */
@@ -35,7 +36,7 @@ export function rangePlace(ranges: readonly RangeOption[], slug: string): RangeP
 		at !== undefined;
 		at = bySlug.get(at.parent ?? '')
 	) {
-		trail.unshift({ slug: at.slug, name: at.name });
+		trail.unshift({ slug: at.slug, name: at.name, article: at.article });
 	}
 
 	return { trail, range, subranges: ranges.filter((option) => option.parent === slug) };

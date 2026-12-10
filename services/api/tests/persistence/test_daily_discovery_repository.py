@@ -45,7 +45,7 @@ def test_a_date_lookup_joins_the_mountain_image_and_continent_and_reads_countrie
     found,
 ):
     with django_assert_num_queries(3 if found else 1) as captured:
-        daily = repository.find_by_date(day)
+        daily = repository.find_by_date(day, "en")
 
     assert (daily is not None) is found
     sql = captured.captured_queries[0]["sql"]
@@ -76,7 +76,7 @@ def test_insert_or_get_is_an_insert_that_ignores_conflicts_and_a_re_read(
     mountain,
 ):
     with django_assert_num_queries(4) as captured:
-        repository.insert_or_get(day, mountain.mountain.id)
+        repository.insert_or_get(day, mountain.mountain.id, "en")
 
     insert, re_read, countries, ancestors = (query["sql"] for query in captured.captured_queries)
     assert insert.startswith('INSERT INTO "daily_discovery"')
@@ -87,7 +87,7 @@ def test_insert_or_get_is_an_insert_that_ignores_conflicts_and_a_re_read(
 
 
 def test_the_insert_lets_the_database_set_the_creation_time(repository):
-    repository.insert_or_get(NEXT_DAY, DENALI.mountain.id)
+    repository.insert_or_get(NEXT_DAY, DENALI.mountain.id, "en")
 
     assert DailyDiscoveryRecord.objects.get(date=NEXT_DAY).created_at is not None
 
@@ -95,7 +95,7 @@ def test_the_insert_lets_the_database_set_the_creation_time(repository):
 def test_a_conflicting_insert_keeps_the_stored_row(repository):
     stored = DailyDiscoveryRecord.objects.get(date=DAY)
 
-    repository.insert_or_get(DAY, DENALI.mountain.id)
+    repository.insert_or_get(DAY, DENALI.mountain.id, "en")
 
     assert DailyDiscoveryRecord.objects.get(date=DAY).mountain_id == stored.mountain_id
     assert DailyDiscoveryRecord.objects.get(date=DAY).created_at == stored.created_at
@@ -106,7 +106,7 @@ def test_an_unknown_mountain_fails_at_the_commit_of_the_insert_and_keeps_nothing
     repository = arrange()
 
     with pytest.raises(InfrastructureError) as raised:
-        repository.insert_or_get(NEXT_DAY, uuid.uuid4())
+        repository.insert_or_get(NEXT_DAY, uuid.uuid4(), "en")
 
     cause = raised.value.__cause__
     assert isinstance(cause, IntegrityError)
@@ -117,7 +117,7 @@ def test_an_unknown_mountain_fails_at_the_commit_of_the_insert_and_keeps_nothing
 def test_inside_a_transaction_an_unknown_mountain_is_never_returned(repository):
     with pytest.raises(IntegrityError), transaction.atomic():
         with pytest.raises(InfrastructureError):
-            repository.insert_or_get(NEXT_DAY, uuid.uuid4())
+            repository.insert_or_get(NEXT_DAY, uuid.uuid4(), "en")
         connection.check_constraints()
 
     assert not DailyDiscoveryRecord.objects.filter(date=NEXT_DAY).exists()
@@ -126,9 +126,9 @@ def test_inside_a_transaction_an_unknown_mountain_is_never_returned(repository):
 @pytest.mark.parametrize(
     "operation",
     [
-        lambda repository: repository.find_by_date(DAY),
+        lambda repository: repository.find_by_date(DAY, "en"),
         lambda repository: repository.list_recent(DAY, DAY),
-        lambda repository: repository.insert_or_get(NEXT_DAY, DENALI.mountain.id),
+        lambda repository: repository.insert_or_get(NEXT_DAY, DENALI.mountain.id, "en"),
     ],
     ids=["find_by_date", "list_recent", "insert_or_get"],
 )

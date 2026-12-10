@@ -92,6 +92,38 @@ describe('HttpMountainApi requests', () => {
 		);
 	});
 
+	it('names a language other than the default in each public read', async () => {
+		const fetch = stubFetch(async (input) =>
+			jsonResponse(String(input).includes('/today') ? daily : mountain)
+		);
+		const api = new HttpMountainApi({ baseUrl: BASE_URL, fetch });
+
+		await api.getMountain('aconcagua', 'es');
+		await api.getDailyMountain('es');
+		await api.getRandomMountain(undefined, 'es');
+		await api.getRandomMountain('a&b', 'es');
+
+		expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
+			'http://api.test/api/v1/mountains/aconcagua?locale=es',
+			'http://api.test/api/v1/mountains/today?locale=es',
+			'http://api.test/api/v1/mountains/random?locale=es',
+			'http://api.test/api/v1/mountains/random?exclude=a%26b&locale=es'
+		]);
+	});
+
+	it('leaves the default language out of the URL, so English requests stay as they were', async () => {
+		const fetch = serving(mountain);
+		const api = new HttpMountainApi({ baseUrl: BASE_URL, fetch });
+
+		await api.getMountain('aconcagua', 'en');
+		await api.getRandomMountain('k2', 'en');
+
+		expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
+			'http://api.test/api/v1/mountains/aconcagua',
+			'http://api.test/api/v1/mountains/random?exclude=k2'
+		]);
+	});
+
 	it('leaves the permalink request cache mode to the caller', async () => {
 		const fetch = serving(mountain);
 

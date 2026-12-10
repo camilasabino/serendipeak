@@ -32,14 +32,14 @@ def test_a_page_is_read_in_two_queries_whatever_its_size(count, django_assert_nu
     load(count)
 
     with django_assert_num_queries(2):
-        listed = DjangoDiscoveryArchiveReader().list_before(DAY, 31)
+        listed = DjangoDiscoveryArchiveReader().list_before(DAY, 31, "en")
 
     assert len(listed) == min(count, 31)
 
 
 def test_an_empty_archive_is_one_query(django_assert_num_queries):
     with django_assert_num_queries(1):
-        assert DjangoDiscoveryArchiveReader().list_before(DAY, 31) == ()
+        assert DjangoDiscoveryArchiveReader().list_before(DAY, 31, "en") == ()
 
 
 def test_it_reads_the_date_key_backwards_and_only_the_columns_it_shows(
@@ -48,7 +48,7 @@ def test_it_reads_the_date_key_backwards_and_only_the_columns_it_shows(
     load(3)
 
     with django_assert_num_queries(2) as captured:
-        DjangoDiscoveryArchiveReader().list_before(DAY, 31)
+        DjangoDiscoveryArchiveReader().list_before(DAY, 31, "en")
 
     page_sql = captured.captured_queries[0]["sql"]
     assert '"daily_discovery"."date" <' in page_sql
@@ -62,7 +62,7 @@ def test_it_reads_the_date_key_backwards_and_only_the_columns_it_shows(
 def test_countries_of_a_shared_summit_come_back_in_name_order():
     load(2)
 
-    fitz_roy = DjangoDiscoveryArchiveReader().list_before(DAY, 31)[0].mountain
+    fitz_roy = DjangoDiscoveryArchiveReader().list_before(DAY, 31, "en")[0].mountain
 
     assert [country.code for country in fitz_roy.countries] == ["AR", "CL"]
 
@@ -72,4 +72,4 @@ def test_database_errors_become_infrastructure_errors():
         cursor.execute('ALTER TABLE "daily_discovery" RENAME TO "daily_discovery_unavailable"')
 
     with pytest.raises(InfrastructureError):
-        DjangoDiscoveryArchiveReader().list_before(DAY, 31)
+        DjangoDiscoveryArchiveReader().list_before(DAY, 31, "en")

@@ -1,5 +1,6 @@
 import { isValidSlug } from '../api/schema';
 import type { MountainApi } from '../api/MountainApi';
+import type { Locale } from '../i18n/locales';
 import { mountainHref } from '../explore/navigate';
 import {
 	failedLoad,
@@ -14,13 +15,14 @@ import type { MountainPageModel } from './applyPageLoad';
 // endpoint path, and `today` would persist the day's discovery as a side effect.
 export async function loadMountainPage(
 	api: MountainApi,
-	slug: string
+	slug: string,
+	locale?: Locale
 ): Promise<PageLoad<MountainPageModel> | PermanentRedirect> {
 	if (!isValidSlug(slug)) {
 		return failedLoad('not-found');
 	}
 
-	const result = await api.getMountain(slug);
+	const result = await api.getMountain(slug, locale);
 	if (result.kind === 'found') {
 		// The API answers a slug a mountain used to have with the mountain under its current slug,
 		// so a different slug in the answer is the address having moved. The slug was validated by
