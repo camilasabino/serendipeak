@@ -12,14 +12,13 @@ from serendipeak.catalog.region_changes import (
     RegionSlugTaken,
 )
 from serendipeak.errors import InfrastructureError
-from serendipeak.persistence.mapping import region_record
-from serendipeak.persistence.models import MountainRegionRecord
+from serendipeak.persistence.models import MountainRegionRecord, MountainRegionTranslationRecord
 from serendipeak.persistence.mountain_region_store import (
     STRUCTURE_LOCK_KEY,
     DjangoMountainRegionStore,
 )
 from tests.support.migrations import applied_head, latest_head, migrate_to, migrate_to_latest
-from tests.support.records import mountain_record
+from tests.support.records import mountain_record, save_region
 from tests.support.region_taxonomy import TAXONOMY, id_of
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -30,7 +29,7 @@ STORE = DjangoMountainRegionStore()
 @pytest.fixture(autouse=True)
 def taxonomy():
     for entry in TAXONOMY:
-        region_record(entry).save(force_insert=True)
+        save_region(entry)
     mountain_record(slug="glacier-peak", region_id=id_of("glacier-group")).save()
 
 
@@ -93,14 +92,14 @@ class TestQueryCounts:
     def test_create_under_a_parent_takes_eight_statements(self):
         assert len(statements(lambda: STORE.create(new(parent="andes")))) == 8
 
-    def test_update_takes_nine_statements(self):
-        assert len(statements(lambda: STORE.update(id_of("annapurna"), named("Massif")))) == 9
+    def test_update_takes_ten_statements(self):
+        assert len(statements(lambda: STORE.update(id_of("annapurna"), named("Massif")))) == 10
 
     def test_move_takes_eleven_statements(self):
         assert len(statements(lambda: STORE.move(id_of("annapurna"), id_of("andes")))) == 11
 
-    def test_delete_takes_thirteen_statements(self):
-        assert len(statements(lambda: STORE.delete(id_of("lone-range")))) == 13
+    def test_delete_takes_fifteen_statements(self):
+        assert len(statements(lambda: STORE.delete(id_of("lone-range")))) == 15
 
     def test_a_deep_tree_costs_the_same_as_a_shallow_one(self):
         parent = id_of("glacier-group")
@@ -226,3 +225,109 @@ class TestRollback:
 
         assert parents()["annapurna"] == "himalayas"
         assert MountainRegionRecord.objects.get(slug="lone-range").name_en == "Lone Range"
+
+
+def stored_translations(slug):
+    return {
+        row.locale: (row.name, row.name_source)
+        for row in MountainRegionTranslationRecord.objects.filter(region__slug=slug)
+    }
+
+
+def columns(slug):
+    record = MountainRegionRecord.objects.get(slug=slug)
+
+    return (record.name_es, record.name_pt)
+
+
+def renamed(en, es=None, pt=None):
+    return MountainRegionUpdate(name=LocalizedText(en=en, es=es, pt=pt))
+
+
+class TestTranslations:
+    """The other names are written to the translation rows and to the columns that mirror them,
+    in the same transaction."""
+
+    def test_a_new_region_stores_its_other_names_reviewed_against_its_english_name(self):
+        STORE.create(
+            NewMountainRegion(
+                slug="alps", name=LocalizedText(en="Alps", es="Alpes", pt="Alpes"), parent_id=None
+            )
+        )
+
+        assert stored_translations("alps") == {"es": ("Alpes", "Alps"), "pt": ("Alpes", "Alps")}
+        assert columns("alps") == ("Alpes", "Alpes")
+
+    def test_renaming_only_the_english_keeps_the_source_so_the_translation_needs_review(self):
+        STORE.create(
+            NewMountainRegion(
+                slug="alps", name=LocalizedText(en="Alps", es="Alpes"), parent_id=None
+            )
+        )
+
+        STORE.update(id_of_slug("alps"), renamed("European Alps", es="Alpes"))
+
+        assert stored_translations("alps") == {"es": ("Alpes", "Alps")}
+
+    def test_changing_a_name_records_the_english_it_was_written_against(self):
+        STORE.create(
+            NewMountainRegion(
+                slug="alps", name=LocalizedText(en="Alps", es="Alpes"), parent_id=None
+            )
+        )
+
+        STORE.update(id_of_slug("alps"), renamed("European Alps", es="Los Alpes", pt="Alpes"))
+
+        assert stored_translations("alps") == {
+            "es": ("Los Alpes", "European Alps"),
+            "pt": ("Alpes", "European Alps"),
+        }
+        assert columns("alps") == ("Los Alpes", "Alpes")
+
+    def test_removing_a_name_removes_its_translation_and_its_column(self):
+        STORE.create(
+            NewMountainRegion(
+                slug="alps", name=LocalizedText(en="Alps", es="Alpes", pt="Alpes"), parent_id=None
+            )
+        )
+
+        STORE.update(id_of_slug("alps"), renamed("Alps", pt="Alpes"))
+
+        assert stored_translations("alps") == {"pt": ("Alpes", "Alps")}
+        assert columns("alps") == (None, "Alpes")
+
+    def test_a_legacy_translation_left_unchanged_stays_never_reviewed(self):
+        STORE.create(NewMountainRegion(slug="alps", name=LocalizedText(en="Alps"), parent_id=None))
+        MountainRegionRecord.objects.filter(slug="alps").update(name_es="Alpes")
+        MountainRegionTranslationRecord.objects.create(
+            region_id=id_of_slug("alps"), locale="es", name="Alpes"
+        )
+
+        STORE.update(id_of_slug("alps"), renamed("Alps", es="Alpes", pt="Alpes"))
+
+        assert stored_translations("alps") == {"es": ("Alpes", None), "pt": ("Alpes", "Alps")}
+
+    def test_deleting_a_region_deletes_its_translations(self):
+        STORE.create(
+            NewMountainRegion(
+                slug="alps", name=LocalizedText(en="Alps", es="Alpes"), parent_id=None
+            )
+        )
+
+        STORE.delete(id_of_slug("alps"))
+
+        assert not MountainRegionTranslationRecord.objects.exists()
+
+    def test_a_refused_deletion_keeps_the_translations(self):
+        MountainRegionTranslationRecord.objects.create(
+            region_id=id_of("glacier-group"), locale="es", name="Grupo glaciar"
+        )
+
+        with pytest.raises(RegionInUse):
+            STORE.delete(id_of("glacier-group"))
+
+        assert stored_translations("glacier-group") == {"es": ("Grupo glaciar", None)}
+
+
+def id_of_slug(slug):
+    return MountainRegionRecord.objects.get(slug=slug).id

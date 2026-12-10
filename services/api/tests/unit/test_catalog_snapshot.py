@@ -16,8 +16,14 @@ from serendipeak.catalog.bootstrap.catalog_snapshot import (
 from serendipeak.catalog.bootstrap.ports import CatalogSnapshot
 from serendipeak.catalog.canonical_json import content_sha256
 from serendipeak.catalog.errors import InvalidCatalogSnapshot
+from serendipeak.catalog.localization import LocalizedText
+from serendipeak.catalog.translations import (
+    MountainTranslationDraft,
+    MountainTranslationText,
+    mirrored_texts,
+)
 from tests.support.geography import reference
-from tests.support.snapshots import varied_catalog
+from tests.support.snapshots import varied_catalog, version_two_content
 
 
 def sealed(content, version=SNAPSHOT_FORMAT_VERSION):
@@ -54,6 +60,7 @@ def test_the_document_does_not_depend_on_the_order_the_catalog_lists_things_in()
         mountains=tuple(reversed(catalog.mountains)),
         discoveries=tuple(reversed(catalog.discoveries)),
         regions=tuple(reversed(catalog.regions)),
+        region_translations=catalog.region_translations,
     )
 
     assert snapshot_document(shuffled) == snapshot_document(catalog)
@@ -114,8 +121,8 @@ def test_the_expected_checksum_must_be_a_lowercase_digest(expected):
     [
         {"format": "serendipeak.geography"},
         {"version": 0},
-        {"version": 3},
-        {"version": "2"},
+        {"version": 4},
+        {"version": "3"},
         {"extra": 1},
     ],
 )
@@ -234,15 +241,83 @@ def mutate(path_to, change):
             "missing keys",
         ),
         (
-            "description that is not a text object",
-            lambda content: content["mountains"][0].update(description="Plain."),
-            "must be an object",
+            "description that is not text",
+            lambda content: content["mountains"][0].update(description={"en": "Plain."}),
+            "must be a string",
         ),
         (
-            "description without English",
-            lambda content: content["mountains"][0].update(
-                description={"en": None, "es": "Hola.", "pt": None}
+            "translated description without English",
+            lambda content: tall_of(content).update(description=None),
+            "the es translation has a description the English lacks",
+        ),
+        (
+            "translated summary without English",
+            lambda content: tall_of(content).update(summary=None),
+            "the es translation has a summary the English lacks",
+        ),
+        (
+            "translation in a locale that is not stored",
+            lambda content: tall_of(content)["translations"].update(
+                fr=tall_of(content)["translations"]["pt"]
             ),
+            r"unknown locales \['fr'\]",
+        ),
+        (
+            "translation in the source locale",
+            lambda content: tall_of(content)["translations"].update(
+                en=tall_of(content)["translations"]["pt"]
+            ),
+            r"unknown locales \['en'\]",
+        ),
+        (
+            "locale with neither a published translation nor a draft",
+            lambda content: tall_of(content)["translations"]["es"].update(
+                published=None, draft=None
+            ),
+            "neither a published translation nor a draft",
+        ),
+        (
+            "published translation without a name",
+            lambda content: tall_of(content)["translations"]["es"]["published"].update(name=None),
+            "a published translation cannot lack a name",
+        ),
+        (
+            "published text without its source",
+            lambda content: tall_of(content)["translations"]["es"]["published"].update(
+                summary_source=None
+            ),
+            "cannot lack the summary source",
+        ),
+        (
+            "published translation without a publication date",
+            lambda content: tall_of(content)["translations"]["es"]["published"].update(
+                published_at=None
+            ),
+            "published_at must be a string",
+        ),
+        (
+            "empty draft",
+            lambda content: tall_of(content)["translations"]["pt"]["draft"].update(name=None),
+            "a translation draft must hold some text",
+        ),
+        (
+            "draft with a missing member",
+            lambda content: tall_of(content)["translations"]["es"]["draft"].pop("name_source"),
+            "missing keys",
+        ),
+        (
+            "translation with a status member",
+            lambda content: tall_of(content)["translations"]["es"].update(status="published"),
+            "unexpected keys",
+        ),
+        (
+            "translations that are not an object",
+            lambda content: tall_of(content).update(translations=[]),
+            "translations must be an object",
+        ),
+        (
+            "region translation with a missing name",
+            lambda content: content["regions"][0]["translations"]["es"].update(name=None),
             "must be a string",
         ),
         (
@@ -290,9 +365,9 @@ def mutate(path_to, change):
             "not a Wikidata id",
         ),
         (
-            "text that is not an object",
-            lambda content: content["mountains"][0].update(name="Tall Peak"),
-            "must be an object",
+            "name that is not text",
+            lambda content: content["mountains"][0].update(name={"en": "Tall Peak"}),
+            "must be a string",
         ),
         (
             "mountains that are not a list",
@@ -349,14 +424,91 @@ def test_the_document_is_the_current_version_and_carries_every_description():
     document = snapshot_document(varied_catalog())
     mountains = {raw["slug"]: raw for raw in document["content"]["mountains"]}
 
-    assert document["version"] == SNAPSHOT_FORMAT_VERSION == 2
-    assert mountains["tall-peak"]["description"] == {
-        "en": "The first paragraph.\n\nThe second, with a soft\nbreak.",
-        "es": "El primer p\u00e1rrafo.\n\nEl segundo.",
-        "pt": None,
-    }
+    assert document["version"] == SNAPSHOT_FORMAT_VERSION == 3
+    assert mountains["tall-peak"]["description"] == (
+        "The first paragraph.\n\nThe second, with a soft\nbreak."
+    )
     assert mountains["draft-peak"]["description"] is None
     assert set(raw["description"] is None for raw in mountains.values()) == {True, False}
+
+
+def test_english_stays_on_the_entity_and_each_locale_holds_its_published_text_and_draft():
+    content = content_of()
+    tall = tall_of(content)
+    chain = next(raw for raw in content["regions"] if raw["slug"] == "test-chain")
+
+    assert (tall["name"], tall["summary"]) == ("Tall Peak", "A tall peak.")
+    assert tall["translations"] == {
+        "es": {
+            "published": {
+                "name": "Pico Alto",
+                "summary": "Un pico alto.",
+                "description": "El primer p\u00e1rrafo.\n\nEl segundo.",
+                "name_source": "Tall Peak",
+                "summary_source": "A tall peak.",
+                "description_source": "The first paragraph.",
+                "published_at": "2026-11-02T09:30:00+00:00",
+            },
+            "draft": {
+                "name": "Pico Alto",
+                "summary": "Un pico muy alto.",
+                "description": "El primer p\u00e1rrafo.\n\nEl segundo.",
+                "name_source": "Tall Peak",
+                "summary_source": "A tall peak.",
+                "description_source": "The first paragraph.",
+                "created_at": "2026-11-20T08:00:00+00:00",
+                "updated_at": "2026-11-21T18:45:00+00:00",
+            },
+        },
+        "pt": {
+            "published": None,
+            "draft": {
+                "name": "Pico Alto",
+                "summary": None,
+                "description": None,
+                "name_source": None,
+                "summary_source": None,
+                "description_source": None,
+                "created_at": "2026-10-02T02:55:52.889902+00:00",
+                "updated_at": "2026-10-12T17:59:25.645765+00:00",
+            },
+        },
+    }
+    assert chain["name"] == "Test Chain"
+    assert chain["translations"] == {"es": {"name": "Cadena Prueba", "name_source": None}}
+    assert all(raw["translations"] == {} for raw in content["mountains"] if raw is not tall)
+
+
+def test_a_read_mountain_keeps_both_and_its_other_language_texts_are_the_published_ones():
+    tall = next(
+        entry for entry in parsed(content_of()).mountains if entry.mountain.slug == "tall-peak"
+    )
+
+    assert tall.mountain.name == LocalizedText(en="Tall Peak", es="Pico Alto", pt="Pico Alto")
+    assert tall.mountain.summary == LocalizedText(en="A tall peak.", es="Un pico alto.")
+    assert [translation.locale for translation in tall.translations] == ["es"]
+    assert [draft.locale for draft in tall.translation_drafts] == ["es", "pt"]
+    assert tall.translation_drafts[0].text.summary == "Un pico muy alto."
+
+
+def test_a_draft_behind_a_published_translation_may_keep_a_text_the_english_lost():
+    content = content_of()
+    tall = tall_of(content)
+    tall["summary"] = None
+    tall["translations"]["es"]["published"].update(summary=None, summary_source=None)
+
+    read = next(entry for entry in parsed(content).mountains if entry.mountain.slug == "tall-peak")
+
+    assert read.mountain.summary is None
+    assert read.translation_drafts[0].text.summary == "Un pico muy alto."
+
+
+def test_the_summary_counts_published_translations_drafts_and_region_names_by_locale():
+    summary = summarize_catalog(varied_catalog())
+
+    assert dict(summary.published_translations) == {"es": 1}
+    assert dict(summary.translation_drafts) == {"es": 1, "pt": 1}
+    assert dict(summary.region_translations) == {"es": 1}
 
 
 def test_the_paragraph_breaks_of_a_description_survive_a_trip_through_json_text():
@@ -371,13 +523,87 @@ def test_the_paragraph_breaks_of_a_description_survive_a_trip_through_json_text(
     assert parsed(content) == in_document_order(catalog)
 
 
+def tall_of(content):
+    return next(raw for raw in content["mountains"] if raw["slug"] == "tall-peak")
+
+
 def legacy_document(catalog=None):
     """A document as the exporter wrote it before the description existed."""
-    content = content_of(catalog)
+    content = version_two_content(catalog)
     for raw in content["mountains"]:
         del raw["description"]
 
     return sealed(content, version=1)
+
+
+def as_legacy_drafts(catalog):
+    """The catalog as a legacy version reads it: the text its columns held in each locale a draft
+    never reviewed, dated like the mountain's last update, and nothing published."""
+    entries = []
+    for entry in in_document_order(catalog).mountains:
+        mirrored = mirrored_texts(entry.translations, entry.translation_drafts)
+        drafts = tuple(
+            MountainTranslationDraft(
+                locale=locale,
+                text=MountainTranslationText(
+                    name=text.name, summary=text.summary, description=text.description
+                ),
+                created_at=entry.updated_at,
+                updated_at=entry.updated_at,
+            )
+            for locale, text in sorted(mirrored.items())
+        )
+        entries.append(replace(entry, translations=(), translation_drafts=drafts))
+
+    return replace(
+        in_document_order(catalog),
+        mountains=tuple(entries),
+        region_translations={
+            region_id: tuple(replace(translation, name_source=None) for translation in translations)
+            for region_id, translations in catalog.region_translations.items()
+        },
+    )
+
+
+def test_a_version_two_snapshot_is_read_with_its_texts_as_drafts_and_nothing_published():
+    catalog = varied_catalog()
+    document = sealed(version_two_content(catalog), version=2)
+
+    catalog_read = parsed(verified_snapshot_content(document, document["content_sha256"]))
+
+    assert catalog_read == as_legacy_drafts(catalog)
+    assert not any(entry.translations for entry in catalog_read.mountains)
+    tall = next(entry for entry in catalog_read.mountains if entry.mountain.slug == "tall-peak")
+    assert tall.mountain.name == LocalizedText(en="Tall Peak", es="Pico Alto", pt="Pico Alto")
+    assert tall.translation_drafts[0].text.summary == "Un pico alto."
+
+
+def test_a_legacy_translation_without_a_name_is_kept_without_one():
+    content = version_two_content()
+    tall_of(content)["name"]["pt"] = None
+    tall_of(content)["summary"]["pt"] = "Um pico alto."
+    document = sealed(content, version=2)
+
+    tall = next(
+        entry
+        for entry in parsed(
+            verified_snapshot_content(document, document["content_sha256"])
+        ).mountains
+        if entry.mountain.slug == "tall-peak"
+    )
+
+    portuguese = next(draft for draft in tall.translation_drafts if draft.locale == "pt")
+    assert (portuguese.text.name, portuguese.text.summary) == (None, "Um pico alto.")
+    assert tall.mountain.name.pt is None
+
+
+def test_a_legacy_text_without_english_is_refused():
+    content = version_two_content()
+    tall_of(content)["description"]["en"] = None
+    document = sealed(content, version=2)
+
+    with pytest.raises(InvalidCatalogSnapshot, match="description en must be a string"):
+        verified_snapshot_content(document, document["content_sha256"])
 
 
 def test_a_version_one_snapshot_is_still_readable_and_has_no_descriptions():
@@ -388,18 +614,27 @@ def test_a_version_one_snapshot_is_still_readable_and_has_no_descriptions():
     catalog_read = parsed(content)
 
     assert all(entry.mountain.description is None for entry in catalog_read.mountains)
-    assert catalog_read == in_document_order(
-        replace(
-            catalog,
-            mountains=tuple(
-                with_description(entry, None) for entry in in_document_order(catalog).mountains
-            ),
-        )
+    expected = as_legacy_drafts(catalog)
+    assert catalog_read == replace(
+        expected,
+        mountains=tuple(without_description(entry) for entry in expected.mountains),
     )
 
 
-def with_description(entry, description):
-    return replace(entry, mountain=replace(entry.mountain, description=description))
+def without_description(entry):
+    """The entry as version 1 has it: no description in English or in any draft, and no draft
+    that held nothing else."""
+    drafts = []
+    for draft in entry.translation_drafts:
+        text = replace(draft.text, description=None)
+        if any((text.name, text.summary)):
+            drafts.append(replace(draft, text=text))
+
+    return replace(
+        entry,
+        mountain=replace(entry.mountain, description=None),
+        translation_drafts=tuple(drafts),
+    )
 
 
 def test_the_checksum_of_a_version_one_snapshot_is_judged_on_its_own_content():

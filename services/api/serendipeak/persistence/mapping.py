@@ -23,6 +23,13 @@ from serendipeak.catalog.entities import (
 from serendipeak.catalog.geography import GeographyReference
 from serendipeak.catalog.localization import LocalizedText
 from serendipeak.catalog.regions import MountainRegion, RegionPath, build_region_path
+from serendipeak.catalog.translations import (
+    MountainRegionTranslation,
+    MountainTranslation,
+    MountainTranslationDraft,
+    MountainTranslationText,
+    mirrored_texts,
+)
 from serendipeak.discovery.entities import ArchivedDiscovery, ArchivedMountain, DailyMountain
 from serendipeak.persistence.models import (
     ContinentRecord,
@@ -32,7 +39,22 @@ from serendipeak.persistence.models import (
     MountainImageRecord,
     MountainRecord,
     MountainRegionRecord,
+    MountainRegionTranslationRecord,
+    MountainTranslationDraftRecord,
+    MountainTranslationRecord,
     UserRecord,
+)
+
+# The languages that still have columns on the mountain and the region, kept equal to the
+# mirrored translations of those locales until the columns are dropped.
+COLUMN_LOCALES = ("es", "pt")
+TEXT_COLUMNS = (
+    "name",
+    "summary",
+    "description",
+    "name_source",
+    "summary_source",
+    "description_source",
 )
 
 
@@ -179,15 +201,92 @@ def to_region(record: MountainRegionRecord) -> MountainRegion:
     )
 
 
-def region_record(region: MountainRegion) -> MountainRegionRecord:
+def region_record(
+    region: MountainRegion, translations: Iterable[MountainRegionTranslation]
+) -> MountainRegionRecord:
+    """The per-language names come from the translations, not from region.name."""
     return MountainRegionRecord(
         id=region.id,
         slug=region.slug,
         parent_id=region.parent_id,
         name_en=region.name.en,
-        name_es=region.name.es,
-        name_pt=region.name.pt,
+        **translated_columns(
+            {translation.locale: translation for translation in translations}, ("name",)
+        ),
         wikidata_id=region.wikidata_id,
+    )
+
+
+def translated_columns(texts: Mapping[str, object], fields: Iterable[str]) -> dict[str, str | None]:
+    """The per-language columns that mirror texts, keyed by locale: null for a locale without
+    one."""
+    return {
+        f"{field}_{locale}": None if locale not in texts else getattr(texts[locale], field)
+        for field in fields
+        for locale in COLUMN_LOCALES
+    }
+
+
+def _translation_text(record) -> MountainTranslationText:
+    return MountainTranslationText(**{column: getattr(record, column) for column in TEXT_COLUMNS})
+
+
+def _text_columns(text: MountainTranslationText) -> dict[str, str | None]:
+    return {column: getattr(text, column) for column in TEXT_COLUMNS}
+
+
+def to_mountain_translation(record: MountainTranslationRecord) -> MountainTranslation:
+    return MountainTranslation(
+        locale=record.locale, text=_translation_text(record), published_at=record.published_at
+    )
+
+
+def mountain_translation_record(
+    mountain_id: UUID, translation: MountainTranslation
+) -> MountainTranslationRecord:
+    return MountainTranslationRecord(
+        mountain_id=mountain_id,
+        locale=translation.locale,
+        **_text_columns(translation.text),
+        published_at=translation.published_at,
+    )
+
+
+def to_translation_draft(record: MountainTranslationDraftRecord) -> MountainTranslationDraft:
+    return MountainTranslationDraft(
+        locale=record.locale,
+        text=_translation_text(record),
+        created_at=record.created_at,
+        updated_at=record.updated_at,
+    )
+
+
+def translation_draft_record(
+    mountain_id: UUID, draft: MountainTranslationDraft
+) -> MountainTranslationDraftRecord:
+    return MountainTranslationDraftRecord(
+        mountain_id=mountain_id,
+        locale=draft.locale,
+        **_text_columns(draft.text),
+        created_at=draft.created_at,
+        updated_at=draft.updated_at,
+    )
+
+
+def to_region_translation(record: MountainRegionTranslationRecord) -> MountainRegionTranslation:
+    return MountainRegionTranslation(
+        locale=record.locale, name=record.name, name_source=record.name_source
+    )
+
+
+def region_translation_record(
+    region_id: UUID, translation: MountainRegionTranslation
+) -> MountainRegionTranslationRecord:
+    return MountainRegionTranslationRecord(
+        region_id=region_id,
+        locale=translation.locale,
+        name=translation.name,
+        name_source=translation.name_source,
     )
 
 
@@ -246,12 +345,17 @@ def to_archived_discovery(record: DailyDiscoveryRecord) -> ArchivedDiscovery:
 
 
 def to_catalog_mountain(
-    record: MountainRecord, region_paths: Mapping[UUID, RegionPath]
+    record: MountainRecord,
+    region_paths: Mapping[UUID, RegionPath],
+    translations: tuple[MountainTranslation, ...] = (),
+    translation_drafts: tuple[MountainTranslationDraft, ...] = (),
 ) -> CatalogMountain:
     return CatalogMountain(
         mountain=to_mountain(record, region_paths),
         created_at=record.created_at,
         updated_at=record.updated_at,
+        translations=translations,
+        translation_drafts=translation_drafts,
     )
 
 
@@ -264,25 +368,25 @@ def to_catalog_discovery(record: DailyDiscoveryRecord) -> CatalogDiscovery:
 
 
 def mountain_record(entry: CatalogMountain, region_ids: Mapping[str, UUID]) -> MountainRecord:
-    """region_ids maps the slug of each region the mountains may point at to its id."""
+    """region_ids maps the slug of each region the mountains may point at to its id. The
+    per-language columns mirror the entry's translations (mirrored_texts), not the mountain's
+    texts."""
     mountain = entry.mountain
 
     return MountainRecord(
         id=mountain.id,
         slug=mountain.slug,
         name_en=mountain.name.en,
-        name_es=mountain.name.es,
-        name_pt=mountain.name.pt,
         location=to_point(mountain.coordinates),
         elevation_meters=mountain.elevation_meters,
         continent_id=mountain.continent.code,
         region_id=None if mountain.region is None else region_ids[mountain.region.region.slug],
         summary_en=None if mountain.summary is None else mountain.summary.en,
-        summary_es=None if mountain.summary is None else mountain.summary.es,
-        summary_pt=None if mountain.summary is None else mountain.summary.pt,
         description_en=None if mountain.description is None else mountain.description.en,
-        description_es=None if mountain.description is None else mountain.description.es,
-        description_pt=None if mountain.description is None else mountain.description.pt,
+        **translated_columns(
+            mirrored_texts(entry.translations, entry.translation_drafts),
+            ("name", "summary", "description"),
+        ),
         **camera_columns(mountain.camera),
         osm_node_id=mountain.osm_node_id,
         wikidata_id=mountain.wikidata_id,

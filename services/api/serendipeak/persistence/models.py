@@ -25,6 +25,7 @@ from serendipeak.catalog.media import keys
 from serendipeak.catalog.media.keys import MEDIA_KEY_PATTERN, SHA256_PATTERN
 from serendipeak.catalog.public_link import PUBLIC_LINK_PATTERN
 from serendipeak.catalog.slug import RESERVED_SLUGS, SLUG_PATTERN
+from serendipeak.catalog.translations import TRANSLATION_LOCALES
 
 # Plain strings keep the deconstructed constraints equal to the migration.
 MOUNTAIN_STATUSES = tuple(status.value for status in MountainStatus)
@@ -523,6 +524,161 @@ class MountainImageRecord(models.Model):
             return f"SHA-256 {self.original_sha256[:12]}"
 
         return "photograph"
+
+
+def _source_exactly_with_text(field):
+    return Q(**{f"{field}__isnull": True, f"{field}_source__isnull": True}) | Q(
+        **{f"{field}__isnull": False, f"{field}_source__isnull": False}
+    )
+
+
+class MountainTranslationRecord(models.Model):
+    """The published translation of a mountain in one locale. Its rules hold on their own,
+    whatever the working draft beside it holds. The per-language columns of the mountain mirror
+    it, written in the same transaction, until they are dropped."""
+
+    pk = models.CompositePrimaryKey("mountain_id", "locale")
+    # The primary key leads with the mountain, so the foreign key needs no index of its own.
+    mountain = models.ForeignKey(
+        MountainRecord, on_delete=models.PROTECT, related_name="translations", db_index=False
+    )
+    locale = models.TextField()
+    name = models.TextField()
+    summary = models.TextField(null=True)
+    description = models.TextField(null=True)
+    name_source = models.TextField()
+    summary_source = models.TextField(null=True)
+    description_source = models.TextField(null=True)
+    published_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "mountain_translation"
+        constraints = [
+            CheckConstraint(
+                condition=Q(locale__in=TRANSLATION_LOCALES),
+                name="mountain_translation_locale_valid",
+            ),
+            CheckConstraint(
+                condition=_has_text("name"), name="mountain_translation_name_not_blank"
+            ),
+            CheckConstraint(
+                condition=_absent_or_has_text("summary"),
+                name="mountain_translation_summary_not_blank",
+            ),
+            CheckConstraint(
+                condition=_absent_or_has_text("description"),
+                name="mountain_translation_description_not_blank",
+            ),
+            CheckConstraint(
+                condition=_has_text("name_source"),
+                name="mountain_translation_name_source_not_blank",
+            ),
+            CheckConstraint(
+                condition=_absent_or_has_text("summary_source"),
+                name="mountain_translation_summary_source_not_blank",
+            ),
+            CheckConstraint(
+                condition=_absent_or_has_text("description_source"),
+                name="mountain_translation_description_source_not_blank",
+            ),
+            CheckConstraint(
+                condition=_source_exactly_with_text("summary"),
+                name="mountain_translation_summary_reviewed",
+            ),
+            CheckConstraint(
+                condition=_source_exactly_with_text("description"),
+                name="mountain_translation_description_reviewed",
+            ),
+        ]
+
+    def __str__(self):
+        return f"published {self.locale} translation"
+
+
+class MountainTranslationDraftRecord(models.Model):
+    """The private working copy of a mountain's translation in one locale. Nothing public reads
+    it; it reaches the mountain's per-language columns only while no published translation of its
+    locale exists."""
+
+    pk = models.CompositePrimaryKey("mountain_id", "locale")
+    mountain = models.ForeignKey(
+        MountainRecord,
+        on_delete=models.PROTECT,
+        related_name="translation_drafts",
+        db_index=False,
+    )
+    locale = models.TextField()
+    name = models.TextField(null=True)
+    summary = models.TextField(null=True)
+    description = models.TextField(null=True)
+    name_source = models.TextField(null=True)
+    summary_source = models.TextField(null=True)
+    description_source = models.TextField(null=True)
+    created_at = models.DateTimeField(db_default=Now())
+    updated_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        db_table = "mountain_translation_draft"
+        constraints = [
+            CheckConstraint(
+                condition=Q(locale__in=TRANSLATION_LOCALES),
+                name="mountain_translation_draft_locale_valid",
+            ),
+            *(
+                CheckConstraint(
+                    condition=_absent_or_has_text(field),
+                    name=f"mountain_translation_draft_{field}_not_blank",
+                )
+                for field in (
+                    "name",
+                    "summary",
+                    "description",
+                    "name_source",
+                    "summary_source",
+                    "description_source",
+                )
+            ),
+            CheckConstraint(
+                condition=Q(name__isnull=False)
+                | Q(summary__isnull=False)
+                | Q(description__isnull=False),
+                name="mountain_translation_draft_not_empty",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.locale} translation draft"
+
+
+class MountainRegionTranslationRecord(models.Model):
+    """The name of a region in one locale, mirrored like the mountain translations."""
+
+    pk = models.CompositePrimaryKey("region_id", "locale")
+    region = models.ForeignKey(
+        MountainRegionRecord, on_delete=models.PROTECT, related_name="translations", db_index=False
+    )
+    locale = models.TextField()
+    name = models.TextField()
+    name_source = models.TextField(null=True)
+
+    class Meta:
+        db_table = "mountain_region_translation"
+        constraints = [
+            CheckConstraint(
+                condition=Q(locale__in=TRANSLATION_LOCALES),
+                name="mountain_region_translation_locale_valid",
+            ),
+            CheckConstraint(
+                condition=_has_text("name"), name="mountain_region_translation_name_not_blank"
+            ),
+            CheckConstraint(
+                condition=_absent_or_has_text("name_source"),
+                name="mountain_region_translation_name_source_not_blank",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.locale} translation"
 
 
 class DailyDiscoveryRecord(models.Model):

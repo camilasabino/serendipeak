@@ -464,6 +464,37 @@ Every deploy of `api` runs `python manage.py migrate --noinput` as the pre-deplo
 
 **Mountain description and the summary limit.** The migration that adds `description_en`, `description_es` and `description_pt` is additive: three nullable columns and checks that every existing row satisfies, with no row rewritten, so the previous version keeps working against the new schema (it neither reads nor writes them). The API release serves a `description` member only for a mountain that has one, and the web parser ignores members it does not know, so the web release can go out before or after the API one; until both are live a description simply does not show. Deploy the API before anyone writes a description in the Studio, and take a dump first. The summary limit changed from 200 to 130 characters without touching data: stored summaries are never truncated or rewritten, a longer one stays valid, editable and publishable until an editor shortens it (the Studio flags it, and `check_catalog` lists the slugs). Catalog snapshots exported after the API release are version 2; version 1 files still load and verify, but the previous version cannot read a version 2 file, so after a rollback of the image restore from the dump taken before the release, not from a snapshot made after it. Run the export (including `db:refresh`) only against a database that has applied the migration.
 
+**Editorial translations.** The migration that creates `mountain_translation` (published translations), `mountain_translation_draft` (private working drafts) and `mountain_region_translation` is additive: it copies every non-null Spanish and Portuguese column of a mountain into a `mountain_translation_draft` row that was never reviewed (never into `mountain_translation`, so nothing is published by the migration), and every non-null region name into a `mountain_region_translation` row that was never reviewed, under a `SHARE` lock that holds writes to those two tables for the moment of the copy, and leaves the columns as they are. The API serves the same responses before and after. Before deploying, take a dump and run the read-only audit below against production through the operator tunnel (a read-only session), so the counts of the copy are known; production may hold Spanish region names written in the Studio even where a local copy has none:
+
+```sql
+SELECT count(*) FILTER (WHERE name_es IS NOT NULL) AS name_es,
+       count(*) FILTER (WHERE name_pt IS NOT NULL) AS name_pt,
+       count(*) FILTER (WHERE summary_es IS NOT NULL) AS summary_es,
+       count(*) FILTER (WHERE summary_pt IS NOT NULL) AS summary_pt,
+       count(*) FILTER (WHERE description_es IS NOT NULL) AS description_es,
+       count(*) FILTER (WHERE description_pt IS NOT NULL) AS description_pt,
+       count(*) FILTER (WHERE name_es IS NULL AND name_pt IS NULL
+                        AND (summary_es IS NOT NULL OR summary_pt IS NOT NULL
+                             OR description_es IS NOT NULL OR description_pt IS NOT NULL))
+         AS text_without_name
+FROM mountain;
+SELECT count(*) FILTER (WHERE name_es IS NOT NULL) AS name_es,
+       count(*) FILTER (WHERE name_pt IS NOT NULL) AS name_pt
+FROM mountain_region;
+```
+
+After the deploy, the same counts by locale appear on the `Translations:` line of `export_catalog_snapshot` (as mountain drafts, with no published mountain translation), and `SELECT locale, count(*) FROM mountain_translation_draft GROUP BY locale` (and the same for regions) must match them. While the previous version runs against the new schema (between `migrate` and the new version going live, or after a rollback of the image) it keeps reading and writing only the columns, so: do not edit region names in the Studio then, because such an edit would not reach the rows; and deleting a draft mountain or a region that has a translation or a translation draft fails until the new version is live, because the rows protect their owner. The new version writes the rows and the columns together. The columns mirror, per mountain and locale, the published translation when there is one and the draft otherwise, so editing a working draft never changes them while a published translation exists; they are a compatibility copy and are never the source of a published text. If region names were edited in such a window, the rows lag behind the columns, and nothing that reads the columns notices: list the differences with the query below, set each listed row's `name` to its column (with `name_source` null, or delete the row when the column is null) by hand, and only then export or reverse.
+
+```sql
+SELECT r.slug, l.locale
+FROM mountain_region r
+CROSS JOIN (VALUES ('es'), ('pt')) AS l(locale)
+LEFT JOIN mountain_region_translation t ON t.region_id = r.id AND t.locale = l.locale
+WHERE CASE l.locale WHEN 'es' THEN r.name_es ELSE r.name_pt END IS DISTINCT FROM t.name;
+```
+
+Catalog snapshots exported after the release are version 3, which carries per mountain and locale the published translation and the working draft separately, with their review sources and dates; versions 1 and 2 still load and verify, their Spanish and Portuguese texts read as drafts never reviewed, but the previous version cannot read version 3, so after a rollback restore from the dump, or from a snapshot exported by the previous version just before the deploy. Run the export, including `db:refresh`, which runs the local code against production, only when the database it reads has applied the migration. Reversing the migration refuses, naming the rows, while a working draft differs from the published translation beside it (its text is in no column) or while any column disagrees with the row it mirrors, and otherwise drops the three tables with the publication state, the review sources and the dates in them: roll forward instead. Dropping the columns is a later, separate migration, after the audit and a comparison of columns and rows in production.
+
 **Topographic map (web).** The **Topo** view is already deployed. Whether an independent developer qualifies for the Maptoolkit Community License's small-organisation tier (see the README's [Topographic map provider](../README.md#topographic-map-provider)) has not been confirmed with Maptoolkit and remains open; settle it, and do not treat the view as approved, until Maptoolkit answers. Changes that touch the map must keep meeting the terms listed there, in particular the always-visible attribution and no static map imagery. The map needs no new environment variable or build argument. After each deploy that touches the map, open a mountain page with **Topo** active and check that the Maptoolkit logo and the full attribution line are visible, and read the console for blocked origins (see [Web security headers](#web-security-headers)).
 
 A healthy `api` deploy shows every pending migration applied, then Gunicorn listening on `[::]:$PORT`, then the health check passing (`/healthz` answers 200 from the host `healthcheck.railway.app` over plain HTTP, which is exempt from the HTTPS redirect).

@@ -3,9 +3,8 @@ from dataclasses import dataclass, replace
 
 from django.urls import resolve, reverse
 
-from serendipeak.persistence.mapping import region_record
 from serendipeak.persistence.models import MountainRecord, MountainRegionRecord
-from tests.support.records import mountain_record
+from tests.support.records import mountain_record, save_region
 from tests.support.region_taxonomy import TAXONOMY, id_of
 
 LIST_URL = reverse("studio:region_list")
@@ -29,9 +28,10 @@ def delete_url(slug):
 
 
 def seed(regions=TAXONOMY, mountains=()):
-    """Save the regions, parents first, and the mountains as (slug, region slug, status)."""
+    """Save the regions, parents first, as the Studio creates them, and the mountains as (slug,
+    region slug, status)."""
     for entry in regions:
-        region_record(entry).save(force_insert=True)
+        save_region(entry)
     for slug, region, status in mountains:
         mountain_record(
             slug=slug,

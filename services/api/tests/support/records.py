@@ -3,7 +3,23 @@ from django.db import IntegrityError, transaction
 
 from serendipeak.catalog.country_aliases import legacy_name_of_code
 from serendipeak.catalog.regions import region_id_for_slug
-from serendipeak.persistence.models import MountainImageRecord, MountainRecord
+from serendipeak.catalog.translations import region_translations_after
+from serendipeak.persistence.mapping import region_record, region_translation_record
+from serendipeak.persistence.models import (
+    MountainImageRecord,
+    MountainRecord,
+    MountainRegionTranslationRecord,
+)
+
+
+def save_region(region):
+    """Insert the region as the Studio creates it: its other names become translations
+    reviewed against its English name, mirrored in its columns."""
+    translations = region_translations_after((), region.name)
+    region_record(region, translations).save(force_insert=True)
+    MountainRegionTranslationRecord.objects.bulk_create(
+        region_translation_record(region.id, translation) for translation in translations
+    )
 
 
 def mountain_record(**overrides):

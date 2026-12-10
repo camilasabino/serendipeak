@@ -23,12 +23,22 @@ from serendipeak.catalog.entities import (
     PrimaryImage,
 )
 from serendipeak.catalog.localization import LocalizedText
+from serendipeak.catalog.translations import (
+    MountainRegionTranslation,
+    MountainTranslation,
+    MountainTranslationDraft,
+    MountainTranslationText,
+    TranslatedField,
+    mirrored_field,
+    mirrored_texts,
+)
 from tests.support.contract_fixtures import load_fixture, load_frozen_catalog
 from tests.support.geography import continent, countries, country
 from tests.support.regions import region_path, regions_of
 
 CREATED_AT = datetime.datetime(2026, 10, 2, 2, 55, 52, 889902, tzinfo=datetime.UTC)
 UPDATED_AT = datetime.datetime(2026, 10, 12, 17, 59, 25, 645765, tzinfo=datetime.UTC)
+PUBLISHED_AT = datetime.datetime(2026, 11, 2, 9, 30, tzinfo=datetime.UTC)
 FIRST_DISCOVERY_DAY = datetime.date(2026, 10, 5)
 DISCOVERY_COUNT = 8
 # The v1 documents that describe one mountain completely. The rest of the catalog is derived
@@ -106,11 +116,29 @@ def index_entry_of(mountain_):
 
 
 def catalog_mountain(slug="aconcagua", **overrides):
+    """Texts given in other languages become translation drafts never reviewed, as the columns
+    that held them were migrated."""
+    mountain_ = mountain(slug, **overrides)
+
     return CatalogMountain(
-        mountain=mountain(slug, **overrides),
+        mountain=mountain_,
         created_at=CREATED_AT,
         updated_at=UPDATED_AT,
+        translation_drafts=_legacy_drafts(mountain_),
     )
+
+
+def _legacy_drafts(mountain_):
+    drafts = []
+    for locale in ("es", "pt"):
+        texts = {}
+        for member in ("name", "summary", "description"):
+            text = getattr(mountain_, member)
+            texts[member] = None if text is None else getattr(text, locale)
+        if any(value is not None for value in texts.values()):
+            drafts.append(translation_draft(locale, **texts))
+
+    return tuple(drafts)
 
 
 def mountain_without_media(slug="aconcagua", **overrides):
@@ -129,15 +157,75 @@ def catalog_discovery(day, entry):
 
 
 def catalog_of(*mountains, discoveries=()):
+    """Region names given in other languages become translations never reviewed."""
     regions = regions_of(*(entry.mountain.region for entry in mountains))
+    region_translations = {
+        region.id: translations
+        for region in regions
+        if (
+            translations := tuple(
+                MountainRegionTranslation(locale=locale, name=name, name_source=None)
+                for locale in ("es", "pt")
+                if (name := getattr(region.name, locale)) is not None
+            )
+        )
+    }
 
     return CatalogSnapshot(
-        mountains=tuple(mountains), discoveries=tuple(discoveries), regions=regions
+        mountains=tuple(mountains),
+        discoveries=tuple(discoveries),
+        regions=regions,
+        region_translations=region_translations,
     )
 
 
 def with_mountain(entry, **overrides):
     return replace(entry, mountain=replace(entry.mountain, **overrides))
+
+
+def translation_draft(locale="es", created_at=CREATED_AT, updated_at=UPDATED_AT, **text):
+    """A working draft; by default of a name alone, never reviewed."""
+    text = {"name": "Montaña", **text}
+
+    return MountainTranslationDraft(
+        locale=locale,
+        text=MountainTranslationText(**text),
+        created_at=created_at,
+        updated_at=updated_at,
+    )
+
+
+def published_translation(locale="es", published_at=PUBLISHED_AT, **text):
+    """A published translation; by default of a name alone, reviewed against "Mountain"."""
+    text = {"name": "Montaña", "name_source": "Mountain", **text}
+
+    return MountainTranslation(
+        locale=locale, text=MountainTranslationText(**text), published_at=published_at
+    )
+
+
+def with_translations(entry, translations=(), drafts=()):
+    """The entry with these published translations and drafts, and its mountain's
+    other-language texts the mirrored ones, as a store reads it back."""
+    mountain_ = entry.mountain
+    mirrored = mirrored_texts(translations, drafts)
+
+    def english(text):
+        return None if text is None else text.en
+
+    return replace(
+        entry,
+        translations=tuple(sorted(translations, key=lambda translation: translation.locale)),
+        translation_drafts=tuple(sorted(drafts, key=lambda draft: draft.locale)),
+        mountain=replace(
+            mountain_,
+            name=mirrored_field(mountain_.name.en, mirrored, TranslatedField.NAME),
+            summary=mirrored_field(english(mountain_.summary), mirrored, TranslatedField.SUMMARY),
+            description=mirrored_field(
+                english(mountain_.description), mirrored, TranslatedField.DESCRIPTION
+            ),
+        ),
+    )
 
 
 def media_of(slug):

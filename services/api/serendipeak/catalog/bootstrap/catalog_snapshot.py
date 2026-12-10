@@ -2,7 +2,7 @@ import math
 import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from uuid import UUID
 
@@ -26,7 +26,6 @@ from serendipeak.catalog.entities import (
 )
 from serendipeak.catalog.errors import InvalidCatalogSnapshot
 from serendipeak.catalog.geography import GeographyReference
-from serendipeak.catalog.localization import LocalizedText
 from serendipeak.catalog.regions import (
     MountainRegion,
     RegionCycle,
@@ -34,20 +33,35 @@ from serendipeak.catalog.regions import (
     build_region_path,
 )
 from serendipeak.catalog.slug import is_valid_slug
+from serendipeak.catalog.translations import (
+    TRANSLATION_LOCALES,
+    MountainRegionTranslation,
+    MountainTranslation,
+    MountainTranslationDraft,
+    MountainTranslationText,
+    TranslatedField,
+    mirrored_field,
+    mirrored_texts,
+    region_name_text,
+)
 
 SNAPSHOT_FORMAT = "serendipeak.catalog-snapshot"
-SNAPSHOT_FORMAT_VERSION = 2
-# Version 1 predates the mountain description. It stays readable, because backups made under it
-# must remain restorable: its mountains are read as having no description.
-_LEGACY_SNAPSHOT_FORMAT_VERSIONS = (1,)
+SNAPSHOT_FORMAT_VERSION = 3
+# Older versions stay readable, because backups made under them must remain restorable. Version 1
+# predates the mountain description: its mountains are read as having none. Versions 1 and 2 keep
+# every name and text as an object of English, Spanish and Portuguese: the other two languages
+# are read as translation drafts never reviewed, dated like the mountain's last update, and never
+# as published translations.
+_LEGACY_SNAPSHOT_FORMAT_VERSIONS = (1, 2)
 
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _WIKIDATA_ID = re.compile(WIKIDATA_ID_PATTERN)
 
 _DOCUMENT_KEYS = {"format", "version", "content_sha256", "content"}
 _CONTENT_KEYS = {"regions", "mountains", "daily_discoveries"}
-_REGION_KEYS = {"id", "slug", "parent", "name", "wikidata_id"}
-_LEGACY_MOUNTAIN_KEYS = {
+_LEGACY_REGION_KEYS = {"id", "slug", "parent", "name", "wikidata_id"}
+_REGION_KEYS = _LEGACY_REGION_KEYS | {"translations"}
+_V1_MOUNTAIN_KEYS = {
     "id",
     "slug",
     "name",
@@ -66,8 +80,22 @@ _LEGACY_MOUNTAIN_KEYS = {
     "created_at",
     "updated_at",
 }
-_MOUNTAIN_KEYS = _LEGACY_MOUNTAIN_KEYS | {"description"}
-_TEXT_KEYS = {"en", "es", "pt"}
+_V2_MOUNTAIN_KEYS = _V1_MOUNTAIN_KEYS | {"description"}
+_MOUNTAIN_KEYS = _V2_MOUNTAIN_KEYS | {"translations"}
+_LEGACY_TEXT_LOCALES = ("es", "pt")
+_LEGACY_TEXT_KEYS = {"en", *_LEGACY_TEXT_LOCALES}
+_TRANSLATION_TEXT_KEYS = {
+    "name",
+    "summary",
+    "description",
+    "name_source",
+    "summary_source",
+    "description_source",
+}
+_MOUNTAIN_TRANSLATION_KEYS = {"published", "draft"}
+_PUBLISHED_TRANSLATION_KEYS = _TRANSLATION_TEXT_KEYS | {"published_at"}
+_TRANSLATION_DRAFT_KEYS = _TRANSLATION_TEXT_KEYS | {"created_at", "updated_at"}
+_REGION_TRANSLATION_KEYS = {"name", "name_source"}
 _CAMERA_KEYS = {"heading_degrees", "pitch_degrees", "range_meters", "framing"}
 _FRAMING_KEYS = {"x", "y"}
 _IMAGE_KEYS = {
@@ -94,11 +122,26 @@ class CatalogSummary:
     photographs: int
     photographs_with_media: int
     daily_discoveries: int
+    # Translations by locale.
+    published_translations: Mapping[str, int] = field(default_factory=dict)
+    translation_drafts: Mapping[str, int] = field(default_factory=dict)
+    region_translations: Mapping[str, int] = field(default_factory=dict)
 
 
 def summarize_catalog(catalog: CatalogSnapshot) -> CatalogSummary:
     mountains = [entry.mountain for entry in catalog.mountains]
     images = [mountain.primary_image for mountain in mountains if mountain.primary_image]
+    published_locales = Counter(
+        translation.locale for entry in catalog.mountains for translation in entry.translations
+    )
+    draft_locales = Counter(
+        draft.locale for entry in catalog.mountains for draft in entry.translation_drafts
+    )
+    region_locales = Counter(
+        translation.locale
+        for translations in catalog.region_translations.values()
+        for translation in translations
+    )
 
     return CatalogSummary(
         mountains=len(mountains),
@@ -112,6 +155,9 @@ def summarize_catalog(catalog: CatalogSnapshot) -> CatalogSummary:
         photographs=len(images),
         photographs_with_media=sum(image.media is not None for image in images),
         daily_discoveries=len(catalog.discoveries),
+        published_translations=dict(sorted(published_locales.items())),
+        translation_drafts=dict(sorted(draft_locales.items())),
+        region_translations=dict(sorted(region_locales.items())),
     )
 
 
@@ -120,6 +166,7 @@ def in_document_order(catalog: CatalogSnapshot) -> CatalogSnapshot:
         mountains=tuple(sorted(catalog.mountains, key=lambda entry: entry.mountain.slug)),
         discoveries=tuple(sorted(catalog.discoveries, key=lambda discovery: discovery.date)),
         regions=tuple(sorted(catalog.regions, key=lambda region: region.slug)),
+        region_translations=catalog.region_translations,
     )
 
 
@@ -129,7 +176,7 @@ def snapshot_document(catalog: CatalogSnapshot) -> dict:
     regions = {region.id: region for region in catalog.regions}
     content = {
         "regions": [
-            _region_content(region, regions)
+            _region_content(region, regions, catalog.region_translations.get(region.id, ()))
             for region in sorted(catalog.regions, key=lambda region: region.slug)
         ],
         "mountains": [
@@ -187,16 +234,79 @@ def verified_snapshot_content(document: object, expected_sha256: str) -> Mapping
             f"the snapshot has checksum {digest}, not the expected {expected_sha256}"
         )
 
-    return content if version == SNAPSHOT_FORMAT_VERSION else _from_legacy_version(content)
+    return content if version == SNAPSHOT_FORMAT_VERSION else _from_legacy_version(content, version)
 
 
-def _from_legacy_version(content: Mapping) -> Mapping:
+def _from_legacy_version(content: Mapping, version: int) -> Mapping:
     mountains = [
-        {**_object(raw, _LEGACY_MOUNTAIN_KEYS, f"content.mountains[{index}]"), "description": None}
+        (f"content.mountains[{index}]", raw)
         for index, raw in enumerate(_list(content["mountains"], "content.mountains"))
     ]
+    if version == 1:
+        mountains = [
+            (label, {**_object(raw, _V1_MOUNTAIN_KEYS, label), "description": None})
+            for label, raw in mountains
+        ]
 
-    return {**content, "mountains": mountains}
+    return {
+        **content,
+        "regions": [
+            _region_from_legacy(raw, f"content.regions[{index}]")
+            for index, raw in enumerate(_list(content["regions"], "content.regions"))
+        ],
+        "mountains": [_mountain_from_legacy(raw, label) for label, raw in mountains],
+    }
+
+
+def _region_from_legacy(raw, label):
+    fields = _object(raw, _LEGACY_REGION_KEYS, label)
+    name = _object(fields["name"], _LEGACY_TEXT_KEYS, f"{label} name")
+
+    return {
+        **fields,
+        "name": name["en"],
+        "translations": {
+            locale: {"name": name[locale], "name_source": None}
+            for locale in _LEGACY_TEXT_LOCALES
+            if name[locale] is not None
+        },
+    }
+
+
+def _mountain_from_legacy(raw, label):
+    fields = _object(raw, _V2_MOUNTAIN_KEYS, label)
+    texts = {
+        member: None
+        if fields[member] is None and member != "name"
+        else _object(fields[member], _LEGACY_TEXT_KEYS, f"{label} {member}")
+        for member in ("name", "summary", "description")
+    }
+
+    translations = {}
+    for locale in _LEGACY_TEXT_LOCALES:
+        values = {member: None if text is None else text[locale] for member, text in texts.items()}
+        if all(value is None for value in values.values()):
+            continue
+        translations[locale] = {
+            "published": None,
+            "draft": {
+                **values,
+                "name_source": None,
+                "summary_source": None,
+                "description_source": None,
+                "created_at": fields["updated_at"],
+                "updated_at": fields["updated_at"],
+            },
+        }
+
+    return {
+        **fields,
+        **{
+            member: None if text is None else _text(text["en"], f"{label} {member} en")
+            for member, text in texts.items()
+        },
+        "translations": translations,
+    }
 
 
 def catalog_from_snapshot_content(
@@ -204,7 +314,7 @@ def catalog_from_snapshot_content(
 ) -> CatalogSnapshot:
     """Resolve the continent and country codes against the reference data, which the snapshot
     does not carry, and build the catalog. A code the reference lacks is refused."""
-    regions = _regions(_list(content["regions"], "content.regions"))
+    regions, region_translations = _regions(_list(content["regions"], "content.regions"))
     region_ids = {region.slug: region.id for region in regions.values()}
     mountains = tuple(
         _mountain(raw, f"content.mountains[{index}]", reference, regions, region_ids)
@@ -222,16 +332,25 @@ def catalog_from_snapshot_content(
         mountains=mountains,
         discoveries=discoveries,
         regions=tuple(sorted(regions.values(), key=lambda region: region.slug)),
+        region_translations=region_translations,
     )
 
 
-def _region_content(region: MountainRegion, regions: Mapping[UUID, MountainRegion]) -> dict:
+def _region_content(
+    region: MountainRegion,
+    regions: Mapping[UUID, MountainRegion],
+    translations: Sequence[MountainRegionTranslation],
+) -> dict:
     return {
         "id": str(region.id),
         "slug": region.slug,
         "parent": None if region.parent_id is None else regions[region.parent_id].slug,
-        "name": _text_content(region.name),
+        "name": region.name.en,
         "wikidata_id": region.wikidata_id,
+        "translations": {
+            translation.locale: {"name": translation.name, "name_source": translation.name_source}
+            for translation in translations
+        },
     }
 
 
@@ -241,7 +360,7 @@ def _mountain_content(entry: CatalogMountain) -> dict:
     return {
         "id": str(mountain.id),
         "slug": mountain.slug,
-        "name": _text_content(mountain.name),
+        "name": mountain.name.en,
         "status": mountain.status.value,
         "latitude": mountain.coordinates.latitude,
         "longitude": mountain.coordinates.longitude,
@@ -249,21 +368,45 @@ def _mountain_content(entry: CatalogMountain) -> dict:
         "continent": mountain.continent.code,
         "countries": sorted(country.code for country in mountain.countries),
         "region": None if mountain.region is None else mountain.region.region.slug,
-        "summary": None if mountain.summary is None else _text_content(mountain.summary),
-        "description": None
-        if mountain.description is None
-        else _text_content(mountain.description),
+        "summary": None if mountain.summary is None else mountain.summary.en,
+        "description": None if mountain.description is None else mountain.description.en,
         "camera": None if mountain.camera is None else _camera_content(mountain.camera),
         "osm_node_id": mountain.osm_node_id,
         "wikidata_id": mountain.wikidata_id,
         "image": None if mountain.primary_image is None else _image_content(mountain.primary_image),
         "created_at": _timestamp_content(entry.created_at),
         "updated_at": _timestamp_content(entry.updated_at),
+        "translations": _mountain_translations_content(entry),
     }
 
 
-def _text_content(text: LocalizedText) -> dict:
-    return {"en": text.en, "es": text.es, "pt": text.pt}
+def _mountain_translations_content(entry: CatalogMountain) -> dict:
+    published = {translation.locale: translation for translation in entry.translations}
+    drafts = {draft.locale: draft for draft in entry.translation_drafts}
+
+    return {
+        locale: {
+            "published": None
+            if locale not in published
+            else {
+                **_translation_text_content(published[locale].text),
+                "published_at": _timestamp_content(published[locale].published_at),
+            },
+            "draft": None
+            if locale not in drafts
+            else {
+                **_translation_text_content(drafts[locale].text),
+                "created_at": _timestamp_content(drafts[locale].created_at),
+                "updated_at": _timestamp_content(drafts[locale].updated_at),
+            },
+        }
+        for locale in TRANSLATION_LOCALES
+        if locale in published or locale in drafts
+    }
+
+
+def _translation_text_content(text: MountainTranslationText) -> dict:
+    return {key: getattr(text, key) for key in sorted(_TRANSLATION_TEXT_KEYS)}
 
 
 def _camera_content(camera: CanonicalCamera) -> dict:
@@ -304,7 +447,9 @@ def _timestamp_content(value: datetime) -> str:
     return value.astimezone(UTC).isoformat()
 
 
-def _regions(raw_regions: Sequence) -> dict[UUID, MountainRegion]:
+def _regions(
+    raw_regions: Sequence,
+) -> tuple[dict[UUID, MountainRegion], dict[UUID, tuple[MountainRegionTranslation, ...]]]:
     parsed = [
         (_object(raw, _REGION_KEYS, f"content.regions[{index}]"), f"content.regions[{index}]")
         for index, raw in enumerate(raw_regions)
@@ -318,6 +463,7 @@ def _regions(raw_regions: Sequence) -> dict[UUID, MountainRegion]:
 
     id_of = {_text(fields["slug"], label): _uuid(fields["id"], label) for fields, label in parsed}
     regions = {}
+    translations = {}
     for fields, label in parsed:
         slug = _text(fields["slug"], f"{label} slug")
         if not is_valid_slug(slug):
@@ -326,14 +472,21 @@ def _regions(raw_regions: Sequence) -> dict[UUID, MountainRegion]:
         if parent is not None and parent not in id_of:
             raise InvalidCatalogSnapshot(f"region {slug!r} has the unknown parent {parent!r}")
         wikidata_id = _wikidata_id(fields["wikidata_id"], f"region {slug!r}")
+        region_translations = _translations(
+            fields["translations"], f"region {slug!r}", _region_translation
+        )
         region = MountainRegion(
             id=id_of[slug],
             slug=slug,
-            name=_localized(fields["name"], f"region {slug!r} name"),
+            name=region_name_text(
+                _text(fields["name"], f"region {slug!r} name"), region_translations
+            ),
             parent_id=None if parent is None else id_of[parent],
             wikidata_id=wikidata_id,
         )
         regions[region.id] = region
+        if region_translations:
+            translations[region.id] = region_translations
 
     for region_id in regions:
         try:
@@ -341,7 +494,7 @@ def _regions(raw_regions: Sequence) -> dict[UUID, MountainRegion]:
         except RegionCycle as error:
             raise InvalidCatalogSnapshot(str(error)) from error
 
-    return regions
+    return regions, translations
 
 
 def _mountain(raw, label, reference, regions, region_ids):
@@ -388,10 +541,30 @@ def _mountain(raw, label, reference, regions, region_ids):
         except (RegionCycle, UnknownRegion) as error:
             raise InvalidCatalogSnapshot(str(error)) from error
 
+    pairs = _translations(fields["translations"], label, _mountain_translation)
+    translations = tuple(published for published, _ in pairs if published is not None)
+    drafts = tuple(draft for _, draft in pairs if draft is not None)
+    mirrored = mirrored_texts(translations, drafts)
+    english = {
+        TranslatedField.NAME: _text(fields["name"], f"{label} name"),
+        TranslatedField.SUMMARY: _optional(_text, fields["summary"], f"{label} summary"),
+        TranslatedField.DESCRIPTION: _optional(
+            _text, fields["description"], f"{label} description"
+        ),
+    }
+    # The rule the per-language columns hold the mirrored text to. A draft behind a published
+    # translation is not mirrored, so it may still hold a text whose English was removed.
+    for member, text in english.items():
+        for locale, mirrored_text in mirrored.items():
+            if text is None and getattr(mirrored_text, member.value) is not None:
+                raise InvalidCatalogSnapshot(
+                    f"{label}: the {locale} translation has a {member} the English lacks"
+                )
+
     mountain = Mountain(
         id=_uuid(fields["id"], f"{label} id"),
         slug=slug,
-        name=_localized(fields["name"], f"{label} name"),
+        name=mirrored_field(english[TranslatedField.NAME], mirrored, TranslatedField.NAME),
         status=status,
         coordinates=Coordinates(latitude=latitude, longitude=longitude),
         elevation_meters=_integer(fields["elevation_meters"], f"{label} elevation_meters"),
@@ -403,8 +576,10 @@ def _mountain(raw, label, reference, regions, region_ids):
             )
         ),
         region=region,
-        summary=_optional(_localized, fields["summary"], f"{label} summary"),
-        description=_optional(_localized, fields["description"], f"{label} description"),
+        summary=mirrored_field(english[TranslatedField.SUMMARY], mirrored, TranslatedField.SUMMARY),
+        description=mirrored_field(
+            english[TranslatedField.DESCRIPTION], mirrored, TranslatedField.DESCRIPTION
+        ),
         camera=_optional(_camera, fields["camera"], f"{label} camera"),
         primary_image=_optional(_image, fields["image"], f"{label} image"),
         osm_node_id=_optional(_integer, fields["osm_node_id"], f"{label} osm_node_id"),
@@ -415,16 +590,77 @@ def _mountain(raw, label, reference, regions, region_ids):
         mountain=mountain,
         created_at=_timestamp(fields["created_at"], f"{label} created_at"),
         updated_at=_timestamp(fields["updated_at"], f"{label} updated_at"),
+        translations=translations,
+        translation_drafts=drafts,
     )
 
 
-def _localized(raw, label):
-    fields = _object(raw, _TEXT_KEYS, label)
+def _translations(raw, label, parse):
+    """The translations of an object keyed by locale, in locale order."""
+    if not isinstance(raw, Mapping):
+        raise InvalidCatalogSnapshot(f"{label} translations must be an object")
+    unknown = sorted(set(raw) - set(TRANSLATION_LOCALES))
+    if unknown:
+        raise InvalidCatalogSnapshot(f"{label}: translations in unknown locales {unknown}")
 
-    return LocalizedText(
-        en=_text(fields["en"], f"{label} en"),
-        es=_optional(_text, fields["es"], f"{label} es"),
-        pt=_optional(_text, fields["pt"], f"{label} pt"),
+    return tuple(
+        parse(locale, raw[locale], f"{label} {locale} translation")
+        for locale in TRANSLATION_LOCALES
+        if locale in raw
+    )
+
+
+def _mountain_translation(locale, raw, label):
+    """The published translation and the draft of one locale; at least one of the two."""
+    fields = _object(raw, _MOUNTAIN_TRANSLATION_KEYS, label)
+    if fields["published"] is None and fields["draft"] is None:
+        raise InvalidCatalogSnapshot(f"{label} has neither a published translation nor a draft")
+    published = fields["published"]
+    draft = fields["draft"]
+
+    return (
+        None if published is None else _published_translation(locale, published, label),
+        None if draft is None else _translation_draft(locale, draft, f"{label} draft"),
+    )
+
+
+def _published_translation(locale, raw, label):
+    label = f"{label} published"
+    fields = _object(raw, _PUBLISHED_TRANSLATION_KEYS, label)
+    text = _translation_text(fields, label)
+    published_at = _timestamp(fields["published_at"], f"{label} published_at")
+    try:
+        return MountainTranslation(locale=locale, text=text, published_at=published_at)
+    except ValueError as error:
+        raise InvalidCatalogSnapshot(f"{label}: {error}") from error
+
+
+def _translation_draft(locale, raw, label):
+    fields = _object(raw, _TRANSLATION_DRAFT_KEYS, label)
+    text = _translation_text(fields, label)
+    created_at = _timestamp(fields["created_at"], f"{label} created_at")
+    updated_at = _timestamp(fields["updated_at"], f"{label} updated_at")
+    try:
+        return MountainTranslationDraft(
+            locale=locale, text=text, created_at=created_at, updated_at=updated_at
+        )
+    except ValueError as error:
+        raise InvalidCatalogSnapshot(f"{label}: {error}") from error
+
+
+def _translation_text(fields, label):
+    return MountainTranslationText(
+        **{key: _optional(_text, fields[key], f"{label} {key}") for key in _TRANSLATION_TEXT_KEYS}
+    )
+
+
+def _region_translation(locale, raw, label):
+    fields = _object(raw, _REGION_TRANSLATION_KEYS, label)
+
+    return MountainRegionTranslation(
+        locale=locale,
+        name=_text(fields["name"], f"{label} name"),
+        name_source=_optional(_text, fields["name_source"], f"{label} name_source"),
     )
 
 

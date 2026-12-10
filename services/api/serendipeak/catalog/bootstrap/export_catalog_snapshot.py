@@ -58,7 +58,17 @@ class ExportCatalogSnapshot:
         discoveries = catalog.discoveries if include_discoveries else ()
         _require_closed(mountains, regions, discoveries, catalog)
 
-        exported = CatalogSnapshot(mountains=mountains, discoveries=discoveries, regions=regions)
+        kept_regions = {region.id for region in regions}
+        exported = CatalogSnapshot(
+            mountains=mountains,
+            discoveries=discoveries,
+            regions=regions,
+            region_translations={
+                region_id: translations
+                for region_id, translations in catalog.region_translations.items()
+                if region_id in kept_regions
+            },
+        )
         document = snapshot_document(exported)
 
         rebuilt = catalog_from_snapshot_content(document["content"], self._reference.read())

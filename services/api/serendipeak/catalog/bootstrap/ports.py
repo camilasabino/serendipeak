@@ -1,5 +1,5 @@
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
@@ -8,13 +8,24 @@ from serendipeak.catalog.entities import Mountain
 from serendipeak.catalog.geography import GeographyReference
 from serendipeak.catalog.geography_input import BackfillPlan, GeographyInput, StoredGeography
 from serendipeak.catalog.regions import MountainRegion
+from serendipeak.catalog.translations import (
+    MountainRegionTranslation,
+    MountainTranslation,
+    MountainTranslationDraft,
+)
 
 
 @dataclass(frozen=True, slots=True)
 class CatalogMountain:
+    """A mountain with its published translations and its translation drafts, each in locale
+    order. The Spanish and Portuguese texts of the mountain itself are the mirrored ones
+    (mirrored_texts), which is what a store writes to its columns."""
+
     mountain: Mountain
     created_at: datetime
     updated_at: datetime
+    translations: tuple[MountainTranslation, ...] = ()
+    translation_drafts: tuple[MountainTranslationDraft, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,9 +37,15 @@ class CatalogDiscovery:
 
 @dataclass(frozen=True, slots=True)
 class CatalogSnapshot:
+    """region_translations maps the id of every region that has a translation to its
+    translations in locale order; as for mountains, they decide the region's other names."""
+
     mountains: tuple[CatalogMountain, ...]
     discoveries: tuple[CatalogDiscovery, ...]
     regions: tuple[MountainRegion, ...] = ()
+    region_translations: Mapping[UUID, tuple[MountainRegionTranslation, ...]] = field(
+        default_factory=dict
+    )
 
 
 class CatalogStore(Protocol):

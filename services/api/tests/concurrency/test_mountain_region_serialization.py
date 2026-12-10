@@ -15,7 +15,6 @@ from serendipeak.catalog.region_changes import (
 )
 from serendipeak.catalog.regions import MountainRegion, UnknownRegion
 from serendipeak.errors import ApplicationError
-from serendipeak.persistence.mapping import region_record
 from serendipeak.persistence.models import MountainRecord, MountainRegionRecord
 from serendipeak.persistence.mountain_region_store import DjangoMountainRegionStore
 from tests.support.concurrency import (
@@ -24,7 +23,7 @@ from tests.support.concurrency import (
     run_while_a_change_holds_the_lock,
     wait_until,
 )
-from tests.support.records import mountain_record
+from tests.support.records import mountain_record, save_region
 from tests.support.region_taxonomy import TAXONOMY, id_of, region
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -35,7 +34,7 @@ STORE = DjangoMountainRegionStore()
 @pytest.fixture(autouse=True)
 def taxonomy():
     for entry in (*TAXONOMY, region("zeta-range"), region("eta-range")):
-        region_record(entry).save(force_insert=True)
+        save_region(entry)
     mountain_record(slug="glacier-peak", region_id=id_of("glacier-group")).save()
 
 

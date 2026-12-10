@@ -15,6 +15,8 @@ from tests.support.catalog import (
     fixture_catalog,
     index_entry_of,
     primary_image,
+    translation_draft,
+    with_translations,
 )
 from tests.support.fakes import InMemoryMountainRepository
 from tests.support.geography import continent, countries
@@ -228,8 +230,9 @@ def test_the_index_keeps_geography_and_regions_as_stored(repository_holding):
 
 
 def test_the_index_keeps_the_localized_names(repository_holding):
-    named = catalog_mountain(
-        "cerro-peak", name=LocalizedText(en="Cerro Peak", es="Cerro Pico", pt=None)
+    named = with_translations(
+        catalog_mountain("cerro-peak", name=LocalizedText(en="Cerro Peak")),
+        drafts=(translation_draft("es", name="Cerro Pico"),),
     )
 
     [entry] = repository_holding(named).list_active_index()

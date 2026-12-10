@@ -14,6 +14,8 @@ from serendipeak.persistence.models import (
     MountainImageRecord,
     MountainRecord,
     MountainRegionRecord,
+    MountainTranslationDraftRecord,
+    MountainTranslationRecord,
 )
 from tests.support.catalog import catalog_mountain, catalog_of
 from tests.support.regions import region_path
@@ -49,6 +51,29 @@ def test_the_mountain_its_photograph_row_and_its_country_links_are_deleted_toget
     store.delete_draft(ID)
 
     assert rows_of(ID) == (0, 0, 0)
+
+
+def test_the_translations_and_drafts_of_the_mountain_are_deleted_and_those_of_others_kept(
+    store,
+):
+    for entry in (DRAFT, OTHER_DRAFT):
+        MountainTranslationRecord.objects.create(
+            mountain_id=entry.mountain.id,
+            locale="es",
+            name="Pico",
+            name_source="Peak",
+            published_at=entry.updated_at,
+        )
+        MountainTranslationDraftRecord.objects.create(
+            mountain_id=entry.mountain.id, locale="es", name="Pico editado"
+        )
+
+    store.delete_draft(ID)
+
+    for model in (MountainTranslationRecord, MountainTranslationDraftRecord):
+        assert list(model.objects.values_list("mountain_id", flat=True)) == [
+            OTHER_DRAFT.mountain.id
+        ]
 
 
 def test_the_other_mountains_their_photographs_and_links_are_kept(store):
@@ -104,10 +129,10 @@ def test_a_refusal_rolls_back_only_the_deletion_inside_a_callers_transaction(sto
     assert rows_of(ACTIVE.mountain.id)[0] == 1
 
 
-def test_a_deletion_is_a_lock_two_dependent_deletes_the_orms_five_protect_reads_and_the_delete(
+def test_a_deletion_is_a_lock_four_dependent_deletes_the_orms_seven_protect_reads_and_the_delete(
     store, django_assert_num_queries
 ):
-    with django_assert_num_queries(15) as captured:
+    with django_assert_num_queries(19) as captured:
         store.delete_draft(ID)
 
     statements = [query["sql"] for query in captured.captured_queries]
@@ -115,6 +140,8 @@ def test_a_deletion_is_a_lock_two_dependent_deletes_the_orms_five_protect_reads_
     assert [sql.split(" ")[2] for sql in statements if sql.startswith("DELETE")] == [
         '"mountain_country"',
         '"mountain_image"',
+        '"mountain_translation"',
+        '"mountain_translation_draft"',
         '"mountain"',
     ]
     assert [sql for sql in statements if sql.startswith("SET CONSTRAINTS")] == [

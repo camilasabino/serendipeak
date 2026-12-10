@@ -249,7 +249,8 @@ class MountainUpdateStore(Protocol):
 
 class DraftMountainDeletionStore(Protocol):
     def delete_draft(self, mountain_id: UUID) -> None:
-        """Delete the mountain with its photograph record and country links, atomically.
+        """Delete the mountain with its photograph record, country links, published translations
+        and translation drafts, atomically.
 
         The mountain is locked first and its status is judged under that lock, so a concurrent
         publication either finishes before the check or finds the mountain gone. The stored
@@ -267,7 +268,9 @@ class MountainRegionStore(Protocol):
     it raises. None of them reassigns a child region or a mountain."""
 
     def create(self, region: NewMountainRegion) -> MountainRegion:
-        """Store region with a new id and return it as stored.
+        """Store region with a new id and return it as stored. Each name in another language is
+        stored as a translation reviewed against the English name beside it
+        (region_translations_after).
 
         Raises UnknownRegion for a parent that does not exist, RegionSlugTaken, RegionNameTaken
         for a sibling that has the English name, ignoring case (roots are exempt), and
@@ -278,7 +281,8 @@ class MountainRegionStore(Protocol):
         """Replace the names and the Wikidata item of the region and return it as stored.
 
         The id, the slug and the parent never change. A region whose state already equals
-        update is not written.
+        update is not written. The translations follow region_translations_after: an unchanged
+        name keeps the English it was reviewed against.
 
         Raises UnknownRegion, RegionNameTaken and RegionWikidataTaken, in that order.
         """
@@ -295,7 +299,7 @@ class MountainRegionStore(Protocol):
         """
 
     def delete(self, region_id: UUID) -> None:
-        """Delete the region.
+        """Delete the region and its translations.
 
         Raises UnknownRegion and RegionInUse, with the number of its child regions and
         mountains, when either exists. Nothing is moved or cascaded.

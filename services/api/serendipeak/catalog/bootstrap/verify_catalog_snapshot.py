@@ -1,5 +1,6 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, fields
+from uuid import UUID
 
 from serendipeak.catalog.bootstrap.catalog_snapshot import (
     CatalogSummary,
@@ -15,6 +16,7 @@ from serendipeak.catalog.bootstrap.ports import (
 )
 from serendipeak.catalog.entities import Mountain
 from serendipeak.catalog.regions import MountainRegion
+from serendipeak.catalog.translations import MountainRegionTranslation
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +52,9 @@ class VerifyCatalogSnapshot:
             stored=summarize_catalog(stored),
             mismatches=(
                 *_region_mismatches(expected.regions, stored.regions),
+                *_region_translation_mismatches(
+                    expected.regions, expected.region_translations, stored.region_translations
+                ),
                 *_mountain_mismatches(expected.mountains, stored.mountains),
                 *(
                     _discovery_mismatches(expected.discoveries, stored.discoveries)
@@ -79,6 +84,19 @@ def _region_mismatches(
     )
 
     return mismatches
+
+
+def _region_translation_mismatches(
+    regions: Sequence[MountainRegion],
+    expected: Mapping[UUID, tuple[MountainRegionTranslation, ...]],
+    actual: Mapping[UUID, tuple[MountainRegionTranslation, ...]],
+) -> list[str]:
+    """Only the regions of the snapshot: one that is missing or extra is reported already."""
+    return [
+        f"region {region.slug} ({region.id}) differs in translations"
+        for region in regions
+        if expected.get(region.id, ()) != actual.get(region.id, ())
+    ]
 
 
 def _mountain_mismatches(
@@ -111,7 +129,7 @@ def _differing_fields(expected: CatalogMountain, actual: CatalogMountain) -> lis
     ]
     entry_fields = [
         name
-        for name in ("created_at", "updated_at")
+        for name in ("created_at", "updated_at", "translations", "translation_drafts")
         if getattr(expected, name) != getattr(actual, name)
     ]
 

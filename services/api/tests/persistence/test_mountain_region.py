@@ -378,7 +378,7 @@ class TestReading:
             )
         )
 
-        with django_assert_num_queries(4):
+        with django_assert_num_queries(7):
             snapshot = DjangoCatalogStore().snapshot()
 
         assert len(snapshot.mountains) == 20

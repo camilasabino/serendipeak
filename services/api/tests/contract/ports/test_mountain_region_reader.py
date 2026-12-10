@@ -1,10 +1,9 @@
 import pytest
 
 from serendipeak.catalog.entities import MountainStatus
-from serendipeak.persistence.mapping import region_record
 from serendipeak.persistence.mountain_region_reader import DjangoMountainRegionReader
 from tests.support.fakes import InMemoryMountainRegionReader
-from tests.support.records import mountain_record
+from tests.support.records import mountain_record, save_region
 from tests.support.region_taxonomy import TAXONOMY, id_of, region_mountain
 
 pytestmark = pytest.mark.django_db
@@ -31,7 +30,7 @@ def reader_holding(request):
 
         request.getfixturevalue("db")
         for entry in regions:
-            region_record(entry).save(force_insert=True)
+            save_region(entry)
         for slug, region, status in mountains:
             mountain_record(slug=slug, region_id=id_of(region), status=status.value).save()
 

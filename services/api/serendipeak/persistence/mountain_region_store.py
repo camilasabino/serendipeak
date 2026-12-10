@@ -6,6 +6,7 @@ from django.db import IntegrityError, connection, transaction
 from django.db.models import Value
 from django.db.models.functions import Lower
 
+from serendipeak.catalog.localization import LocalizedText
 from serendipeak.catalog.region_changes import (
     MountainRegionUpdate,
     NewMountainRegion,
@@ -16,10 +17,19 @@ from serendipeak.catalog.region_changes import (
     RegionWouldDescendFromItself,
 )
 from serendipeak.catalog.regions import MountainRegion, UnknownRegion
+from serendipeak.catalog.translations import region_translations_after
 from serendipeak.errors import ApplicationError, InfrastructureError
 from serendipeak.persistence.errors import translate_database_errors
-from serendipeak.persistence.mapping import to_region
-from serendipeak.persistence.models import MountainRecord, MountainRegionRecord
+from serendipeak.persistence.mapping import (
+    region_translation_record,
+    to_region,
+    to_region_translation,
+)
+from serendipeak.persistence.models import (
+    MountainRecord,
+    MountainRegionRecord,
+    MountainRegionTranslationRecord,
+)
 
 # The key the cycle trigger of migration 0019 takes; tests keep the two equal.
 STRUCTURE_LOCK_KEY = 4737260011
@@ -137,6 +147,8 @@ class DjangoMountainRegionStore:
                     raise
                 raise refusal from error
 
+            _save_translations(record.id, region.name, new=True)
+
             return to_region(record)
 
     def update(self, region_id: UUID, update: MountainRegionUpdate) -> MountainRegion:
@@ -160,6 +172,8 @@ class DjangoMountainRegionStore:
                 if refusal is None:
                     raise
                 raise refusal from error
+
+            _save_translations(region_id, update.name)
 
             return to_region(MountainRegionRecord.objects.get(pk=region_id))
 
@@ -195,6 +209,7 @@ class DjangoMountainRegionStore:
                 # A savepoint, so the dependents can be counted after a refusal. The foreign
                 # keys are PROTECT, and deferred in the database, so the check runs here.
                 with transaction.atomic():
+                    MountainRegionTranslationRecord.objects.filter(region_id=region_id).delete()
                     MountainRegionRecord.objects.filter(pk=region_id).delete()
                     connection.check_constraints()
             except IntegrityError as error:
@@ -203,6 +218,24 @@ class DjangoMountainRegionStore:
                 if children or mountains:
                     raise RegionInUse(region_id, children, mountains) from error
                 raise
+
+
+def _save_translations(region_id: UUID, name: LocalizedText, *, new: bool = False) -> None:
+    """Bring the translation rows in line with the per-language names just written to the
+    region's columns, under the same lock: a row whose name is unchanged is left as it is. A new
+    region has no rows to read."""
+    rows = MountainRegionTranslationRecord.objects.filter(region_id=region_id)
+    stored = [] if new else [to_region_translation(record) for record in rows]
+    after = region_translations_after(stored, name)
+
+    replaced = {translation.locale for translation in stored if translation not in after}
+    if replaced:
+        rows.filter(locale__in=replaced).delete()
+    written = [translation for translation in after if translation not in stored]
+    if written:
+        MountainRegionTranslationRecord.objects.bulk_create(
+            region_translation_record(region_id, translation) for translation in written
+        )
 
 
 def _descends_from(region_id: UUID, ancestor_id: UUID) -> bool:

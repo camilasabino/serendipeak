@@ -127,12 +127,14 @@ class InMemoryCatalogStore:
         self._mountains = {}
         self._discoveries = {}
         self._regions = ()
+        self._region_translations = {}
 
     def load(self, catalog: CatalogSnapshot):
         if self._mountains:
             raise CatalogAlreadyPopulated()
 
         self._regions = catalog.regions
+        self._region_translations = dict(catalog.region_translations)
         self._mountains.update((entry.mountain.id, entry) for entry in catalog.mountains)
         self._discoveries.update((discovery.date, discovery) for discovery in catalog.discoveries)
 
@@ -143,6 +145,7 @@ class InMemoryCatalogStore:
             ),
             discoveries=tuple(sorted(self._discoveries.values(), key=lambda item: item.date)),
             regions=self._regions,
+            region_translations=self._region_translations,
         )
 
     def replace(self, entry):

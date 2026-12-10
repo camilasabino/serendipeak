@@ -14,11 +14,11 @@ from serendipeak.catalog.region_changes import (
     RegionWouldDescendFromItself,
 )
 from serendipeak.catalog.regions import UnknownRegion
-from serendipeak.persistence.mapping import region_record, to_region
+from serendipeak.persistence.mapping import to_region
 from serendipeak.persistence.models import MountainRecord, MountainRegionRecord
 from serendipeak.persistence.mountain_region_store import DjangoMountainRegionStore
 from tests.support.fakes import InMemoryMountainRegionStore
-from tests.support.records import mountain_record
+from tests.support.records import mountain_record, save_region
 from tests.support.region_taxonomy import MOUNTAIN_REGION_SLUGS, TAXONOMY, id_of, region
 
 pytestmark = pytest.mark.django_db
@@ -39,7 +39,7 @@ def arranged(request):
 
     request.getfixturevalue("db")
     for entry in TAXONOMY:
-        region_record(entry).save(force_insert=True)
+        save_region(entry)
     for index, region_id in enumerate(mountain_region_ids):
         mountain_record(slug=f"mountain-{index}", region_id=region_id).save()
 
@@ -362,7 +362,7 @@ class TestDelete:
 
 def test_the_django_mountains_keep_their_region_after_a_refused_deletion(db):
     for entry in TAXONOMY:
-        region_record(entry).save(force_insert=True)
+        save_region(entry)
     mountain_record(slug="mountain-on-glacier", region_id=id_of("glacier-group")).save()
 
     with pytest.raises(RegionInUse):

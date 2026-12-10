@@ -5,13 +5,19 @@ import time
 import pytest
 from django.db import OperationalError, connection, connections, transaction
 
+from serendipeak.catalog.bootstrap.catalog_snapshot import in_document_order
 from serendipeak.catalog.bootstrap.check_catalog import CheckCatalog
 from serendipeak.catalog.entities import MountainStatus
 from serendipeak.catalog.errors import CatalogAlreadyPopulated
 from serendipeak.errors import InfrastructureError
 from serendipeak.persistence.catalog_store import DjangoCatalogStore
 from serendipeak.persistence.errors import translate_database_errors
-from serendipeak.persistence.models import DailyDiscoveryRecord, MountainRecord
+from serendipeak.persistence.models import (
+    DailyDiscoveryRecord,
+    MountainRecord,
+    MountainRegionRecord,
+    MountainTranslationDraftRecord,
+)
 from tests.support.catalog import (
     catalog_discovery,
     catalog_mountain,
@@ -20,6 +26,7 @@ from tests.support.catalog import (
     fixture_catalog_with_media,
     primary_image,
 )
+from tests.support.snapshots import varied_catalog
 
 DAY = datetime.date(2026, 10, 3)
 LOCK_WAIT_TIMEOUT_SECONDS = 10
@@ -75,7 +82,7 @@ def test_a_refused_load_writes_nothing_and_rolls_back(django_assert_num_queries)
 
 
 @pytest.mark.django_db
-def test_snapshot_is_four_queries_whatever_the_images_countries_and_regions_of_the_mountains(
+def test_snapshot_is_seven_queries_whatever_the_images_countries_and_regions_of_the_mountains(
     django_assert_num_queries,
 ):
     committed = fixture_catalog()
@@ -89,7 +96,7 @@ def test_snapshot_is_four_queries_whatever_the_images_countries_and_regions_of_t
     )
     DjangoCatalogStore().load(catalog)
 
-    with django_assert_num_queries(4):
+    with django_assert_num_queries(7):
         snapshot = DjangoCatalogStore().snapshot()
 
     assert (len(snapshot.mountains), len(snapshot.discoveries)) == (74, 8)
@@ -98,14 +105,65 @@ def test_snapshot_is_four_queries_whatever_the_images_countries_and_regions_of_t
 
 
 @pytest.mark.django_db
-def test_check_catalog_reads_the_catalog_in_four_queries(django_assert_num_queries):
+def test_check_catalog_reads_the_catalog_in_seven_queries(django_assert_num_queries):
     store = DjangoCatalogStore()
     store.load(fixture_catalog_with_media())
 
-    with django_assert_num_queries(4):
+    with django_assert_num_queries(7):
         report = CheckCatalog(store).execute()
 
     assert (report.checked, report.violations) == (73, ())
+
+
+@pytest.mark.django_db(transaction=True)
+def test_translations_load_in_one_insert_per_table_beside_the_columns_they_mirror(
+    django_assert_num_queries,
+):
+    catalog = varied_catalog()
+
+    with django_assert_num_queries(12) as captured:
+        DjangoCatalogStore().load(catalog)
+
+    assert statement_heads(captured) == [
+        "BEGIN",
+        'LOCK TABLE "mountain"',
+        "SELECT 1 AS",
+        'INSERT INTO "mountain_region"',
+        'INSERT INTO "mountain_region_translation"',
+        'INSERT INTO "mountain"',
+        'INSERT INTO "mountain_translation"',
+        'INSERT INTO "mountain_translation_draft"',
+        'INSERT INTO "mountain_country"',
+        'INSERT INTO "mountain_image"',
+        'INSERT INTO "daily_discovery"',
+        "COMMIT",
+    ]
+    tall = MountainRecord.objects.get(slug="tall-peak")
+    # Spanish from the published translation, not the working draft beside it; Portuguese from
+    # its draft alone.
+    assert (tall.name_es, tall.name_pt, tall.summary_es, tall.summary_pt) == (
+        "Pico Alto",
+        "Pico Alto",
+        "Un pico alto.",
+        None,
+    )
+    assert MountainTranslationDraftRecord.objects.get(mountain=tall, locale="es").summary == (
+        "Un pico muy alto."
+    )
+    assert MountainRegionRecord.objects.get(slug="test-chain").name_es == "Cadena Prueba"
+
+
+@pytest.mark.django_db
+def test_snapshot_reads_published_translations_and_drafts_back_whatever_their_number(
+    django_assert_num_queries,
+):
+    catalog = varied_catalog()
+    DjangoCatalogStore().load(catalog)
+
+    with django_assert_num_queries(7):
+        snapshot = DjangoCatalogStore().snapshot()
+
+    assert in_document_order(snapshot) == in_document_order(catalog)
 
 
 @pytest.mark.django_db

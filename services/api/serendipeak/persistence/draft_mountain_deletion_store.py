@@ -10,6 +10,8 @@ from serendipeak.persistence.models import (
     MountainCountryRecord,
     MountainImageRecord,
     MountainRecord,
+    MountainTranslationDraftRecord,
+    MountainTranslationRecord,
 )
 
 
@@ -39,6 +41,8 @@ class DjangoDraftMountainDeletionStore:
                 with transaction.atomic():
                     MountainCountryRecord.objects.filter(mountain_id=mountain_id).delete()
                     MountainImageRecord.objects.filter(pk=mountain_id).delete()
+                    MountainTranslationRecord.objects.filter(mountain_id=mountain_id).delete()
+                    MountainTranslationDraftRecord.objects.filter(mountain_id=mountain_id).delete()
                     MountainRecord.objects.filter(pk=mountain_id).delete()
                     connection.check_constraints()
             except IntegrityError as error:

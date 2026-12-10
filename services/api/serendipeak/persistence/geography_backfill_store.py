@@ -164,7 +164,7 @@ class DjangoGeographyBackfillStore:
         if plan.new_regions:
             wanted = set(plan.new_regions)
             MountainRegionRecord.objects.bulk_create(
-                region_record(region) for region in geography.regions if region.slug in wanted
+                region_record(region, ()) for region in geography.regions if region.slug in wanted
             )
 
         for change in plan.changes:

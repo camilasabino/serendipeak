@@ -14,8 +14,11 @@ from serendipeak.persistence.models import (
     MountainImageRecord,
     MountainRecord,
     MountainRegionRecord,
+    MountainRegionTranslationRecord,
+    MountainTranslationDraftRecord,
+    MountainTranslationRecord,
 )
-from tests.support.snapshots import varied_catalog
+from tests.support.snapshots import varied_catalog, version_two_content
 
 pytestmark = pytest.mark.django_db
 
@@ -46,7 +49,10 @@ def checksum_of(stdout):
 def empty_catalog():
     MountainImageRecord.objects.all().delete()
     MountainCountryRecord.objects.all().delete()
+    MountainTranslationRecord.objects.all().delete()
+    MountainTranslationDraftRecord.objects.all().delete()
     MountainRecord.objects.all().delete()
+    MountainRegionTranslationRecord.objects.all().delete()
     MountainRegionRecord.objects.filter(parent__isnull=False).delete()
     MountainRegionRecord.objects.all().delete()
 
@@ -235,14 +241,18 @@ def test_verify_says_when_it_did_not_compare_discoveries(exported):
     assert "The catalog matches the snapshot." in stdout
 
 
-def test_the_exported_file_is_version_two_and_keeps_the_paragraph_breaks_of_a_description(exported):
+def test_the_exported_file_is_version_three_and_keeps_the_paragraph_breaks_of_a_description(
+    exported,
+):
     path, _ = exported
 
     document = json.loads(path.read_text(encoding="utf-8"))
 
-    assert document["version"] == 2
+    assert document["version"] == 3
     tall = next(raw for raw in document["content"]["mountains"] if raw["slug"] == "tall-peak")
-    assert tall["description"]["en"] == "The first paragraph.\n\nThe second, with a soft\nbreak."
+    assert tall["description"] == "The first paragraph.\n\nThe second, with a soft\nbreak."
+    published = tall["translations"]["es"]["published"]
+    assert published["description"] == "El primer p\u00e1rrafo.\n\nEl segundo."
     assert "\\n\\nThe second" in path.read_text(encoding="utf-8")
 
 
@@ -261,22 +271,63 @@ def test_a_snapshot_restores_the_descriptions_and_their_paragraphs(exported):
     assert MountainRecord.objects.get(slug="draft-peak").description_en is None
 
 
-def legacy_file(exported, tmp_path):
-    """The snapshot as the exporter wrote it before the description existed."""
-    path, _ = exported
-    document = json.loads(path.read_text(encoding="utf-8"))
-    for raw in document["content"]["mountains"]:
-        del raw["description"]
-    document["version"] = 1
-    document["content_sha256"] = content_sha256(document["content"])
-    legacy = tmp_path / "legacy.json"
+def legacy_file(tmp_path, version):
+    """The source catalog as the exporter of that version wrote it: version 1 predates the
+    description, and both keep every text as an object of the three languages."""
+    content = version_two_content(varied_catalog(with_discoveries=False))
+    if version == 1:
+        for raw in content["mountains"]:
+            del raw["description"]
+    document = {
+        "format": "serendipeak.catalog-snapshot",
+        "version": version,
+        "content_sha256": content_sha256(content),
+        "content": content,
+    }
+    legacy = tmp_path / f"legacy-v{version}.json"
     legacy.write_text(json.dumps(document), encoding="utf-8")
 
     return legacy, document["content_sha256"]
 
 
-def test_a_version_one_snapshot_still_loads_and_leaves_every_description_absent(exported, tmp_path):
-    legacy, checksum = legacy_file(exported, tmp_path)
+def test_a_version_two_snapshot_loads_its_translations_as_drafts_and_mirrors_the_columns(
+    source, tmp_path
+):
+    legacy, checksum = legacy_file(tmp_path, 2)
+    empty_catalog()
+
+    stdout, _ = run("load_catalog_snapshot", "--input", str(legacy), "--sha256", checksum)
+
+    assert "Loaded and verified: the catalog matches the snapshot." in stdout
+    assert (
+        "Translations: mountains published none; mountain drafts es 1, pt 1; regions es 1."
+        in stdout
+    )
+    assert not MountainTranslationRecord.objects.exists()
+    spanish = MountainTranslationDraftRecord.objects.get(mountain__slug="tall-peak", locale="es")
+    assert spanish.name_source is None
+    assert spanish.updated_at == spanish.mountain.updated_at
+    assert MountainRecord.objects.get(slug="tall-peak").summary_es == spanish.summary
+
+
+def test_a_snapshot_restores_published_translations_and_drafts_side_by_side(exported):
+    path, checksum = exported
+    empty_catalog()
+
+    stdout, _ = run("load_catalog_snapshot", "--input", str(path), "--sha256", checksum)
+
+    assert (
+        "Translations: mountains published es 1; mountain drafts es 1, pt 1; regions es 1."
+        in stdout
+    )
+    published = MountainTranslationRecord.objects.get(mountain__slug="tall-peak", locale="es")
+    draft = MountainTranslationDraftRecord.objects.get(mountain__slug="tall-peak", locale="es")
+    assert (published.summary, draft.summary) == ("Un pico alto.", "Un pico muy alto.")
+    assert MountainRecord.objects.get(slug="tall-peak").summary_es == "Un pico alto."
+
+
+def test_a_version_one_snapshot_still_loads_and_leaves_every_description_absent(source, tmp_path):
+    legacy, checksum = legacy_file(tmp_path, 1)
     empty_catalog()
 
     stdout, _ = run("load_catalog_snapshot", "--input", str(legacy), "--sha256", checksum)
@@ -286,15 +337,40 @@ def test_a_version_one_snapshot_still_loads_and_leaves_every_description_absent(
     assert not MountainRecord.objects.exclude(description_en=None).exists()
 
 
-def test_a_version_one_snapshot_is_verified_against_a_catalog_without_descriptions(
-    exported, tmp_path
-):
-    legacy, checksum = legacy_file(exported, tmp_path)
-    MountainRecord.objects.update(description_en=None, description_es=None, description_pt=None)
+def test_a_version_one_snapshot_is_verified_against_the_catalog_it_loaded(source, tmp_path):
+    legacy, checksum = legacy_file(tmp_path, 1)
+    empty_catalog()
+    run("load_catalog_snapshot", "--input", str(legacy), "--sha256", checksum)
 
     stdout, _ = run("verify_catalog_snapshot", "--input", str(legacy), "--sha256", checksum)
 
     assert "The catalog matches the snapshot." in stdout
+
+
+def test_verify_reports_a_translation_that_drifted_from_the_snapshot(exported):
+    path, checksum = exported
+    MountainTranslationDraftRecord.objects.filter(mountain__slug="tall-peak", locale="es").update(
+        summary="Un pico editado."
+    )
+    MountainRegionTranslationRecord.objects.filter(region__slug="test-chain").update(
+        name_source="Test Chain"
+    )
+
+    message, stderr = failure("verify_catalog_snapshot", "--input", str(path), "--sha256", checksum)
+
+    assert message == "the stored catalog does not match the snapshot"
+    assert "mountain tall-peak" in stderr and "differs in translations" in stderr
+    assert "region test-chain" in stderr
+
+
+def test_export_refuses_columns_that_disagree_with_the_translations(source, tmp_path):
+    MountainRecord.objects.filter(slug="tall-peak").update(name_pt="Pico Mais Alto")
+    path = tmp_path / "catalog.json"
+
+    message, _ = failure("export_catalog_snapshot", "--output", str(path))
+
+    assert "does not read back" in message
+    assert not path.exists()
 
 
 def test_verify_reports_a_description_that_drifted_from_the_snapshot(exported):

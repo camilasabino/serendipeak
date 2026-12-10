@@ -2,9 +2,8 @@ import pytest
 
 from serendipeak.catalog.get_mountain_region import GetMountainRegion
 from serendipeak.catalog.list_mountain_regions import ListMountainRegions
-from serendipeak.persistence.mapping import region_record
 from serendipeak.persistence.mountain_region_reader import DjangoMountainRegionReader
-from tests.support.records import mountain_record
+from tests.support.records import mountain_record, save_region
 from tests.support.region_taxonomy import id_of, region
 
 pytestmark = pytest.mark.django_db
@@ -18,7 +17,7 @@ def populate(regions, mountains_per_region=1):
     created = []
     for index in range(regions):
         entry = region(f"level-{index}", f"Level {index}", parent=previous)
-        region_record(entry).save(force_insert=True)
+        save_region(entry)
         for number in range(mountains_per_region):
             mountain_record(slug=f"peak-{index}-{number}", region_id=entry.id).save()
         previous = entry.slug
