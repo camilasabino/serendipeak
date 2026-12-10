@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fixture, resetStub } from '../ssr/support';
+import { horizontalOverflowOf } from '../support/overflow';
 
 interface Named {
 	slug: string;
@@ -20,8 +21,6 @@ const units = (page: Page) => primary(page).getByRole('group', { name: 'Units' }
 const metric = (page: Page) => units(page).getByRole('button', { name: 'Metric, meters' });
 const imperial = (page: Page) => units(page).getByRole('button', { name: 'Imperial, feet' });
 
-const overflowOf = (page: Page) =>
-	page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const headerOverflowOf = (page: Page) =>
 	page.evaluate(() => {
 		const header = document.querySelector('header')!;
@@ -67,7 +66,7 @@ test.describe('@nogl Header menu on a narrow header', () => {
 		}
 		await expect(link(page, 'About')).toHaveAttribute('aria-current', 'page');
 		await expect(units(page)).toBeVisible();
-		expect(await overflowOf(page)).toBe(0);
+		expect(await horizontalOverflowOf(page)).toBe(0);
 	});
 
 	test('takes Tab through the button, the links and the unit buttons in order', async ({
@@ -209,7 +208,7 @@ test.describe('@nogl Header with enlarged text', () => {
 				await expect(menuButton(page), path).toBeVisible();
 				expect(await headerOverflowOf(page), `${path} header overflow`).toBe(0);
 				if (path !== ATLAS_PATH) {
-					expect(await overflowOf(page), `${path} overflow`).toBe(0);
+					expect(await horizontalOverflowOf(page), `${path} overflow`).toBe(0);
 				}
 				const brand = await page
 					.getByRole('banner')
@@ -226,7 +225,7 @@ test.describe('@nogl Header with enlarged text', () => {
 				await expect(units(page)).toBeVisible();
 				expect(await headerOverflowOf(page), `${path} open header overflow`).toBe(0);
 				if (path !== ATLAS_PATH) {
-					expect(await overflowOf(page), `${path} open overflow`).toBe(0);
+					expect(await horizontalOverflowOf(page), `${path} open overflow`).toBe(0);
 				}
 				await page.keyboard.press('Escape');
 			}
@@ -241,6 +240,6 @@ test.describe('@nogl Header with enlarged text', () => {
 		await expect(menuButton(page)).toBeHidden();
 		await expect(link(page, 'Atlas')).toBeVisible();
 		await expect(units(page)).toBeVisible();
-		expect(await overflowOf(page)).toBe(0);
+		expect(await horizontalOverflowOf(page)).toBe(0);
 	});
 });

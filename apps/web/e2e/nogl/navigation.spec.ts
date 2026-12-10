@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixture, resetStub } from '../ssr/support';
+import { horizontalOverflowOf } from '../support/overflow';
 
 interface Named {
 	slug: string;
@@ -174,10 +175,9 @@ test.describe('@nogl global navigation', () => {
 				expect(await shown('serendipeak-symbol.svg'), `${path} symbol`).toBe(true);
 				expect(await shown('serendipeak-wordmark.svg'), `${path} wordmark`).toBe(width >= 576);
 
-				const overflow = await page.evaluate(
-					() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+				expect(await horizontalOverflowOf(page), `${path} horizontal overflow`).toBeLessThanOrEqual(
+					0
 				);
-				expect(overflow, `${path} horizontal overflow`).toBeLessThanOrEqual(0);
 			}
 		});
 

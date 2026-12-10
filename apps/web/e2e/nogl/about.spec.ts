@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fixture, resetStub } from '../ssr/support';
+import { horizontalOverflowOf } from '../support/overflow';
 
 interface Named {
 	slug: string;
@@ -152,10 +153,7 @@ test.describe('@nogl About page responsiveness', () => {
 			await page.goto('/about');
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-			const overflow = await page.evaluate(
-				() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-			);
-			expect(overflow).toBeLessThanOrEqual(0);
+			expect(await horizontalOverflowOf(page)).toBeLessThanOrEqual(0);
 		});
 	}
 

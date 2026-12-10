@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { SITE_ORIGIN } from '../support/ports';
 import { headingsOf, resetStub, stubRequests, titleOf, useScenario } from './support';
+import { horizontalOverflowOf } from '../support/overflow';
 
 const ARCHIVE_REQUEST = /^\/api\/v1\/discoveries/;
 
@@ -129,10 +130,7 @@ test.describe('past discoveries layout', () => {
 			await page.setViewportSize({ width, height: 800 });
 			await page.goto('/discoveries');
 
-			const overflow = await page.evaluate(
-				() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-			);
-			expect(overflow).toBeLessThanOrEqual(0);
+			expect(await horizontalOverflowOf(page)).toBeLessThanOrEqual(0);
 
 			const entry = await page.locator('main a[href^="/mountains/"]').first().boundingBox();
 			expect(entry!.height).toBeGreaterThanOrEqual(44);
