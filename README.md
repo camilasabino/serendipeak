@@ -1,5 +1,7 @@
 ![SerendiPeak](docs/brand/readme-masthead.png)
 
+**English** · [Español](README.es.md)
+
 **A world of mountains to explore.**
 
 SerendiPeak is a mountain discovery and exploration experience. Explore the world's mountains through interactive 3D terrain, topographic maps, curated geography and real photography, with one featured mountain every day.

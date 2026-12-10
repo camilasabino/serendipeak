@@ -2,6 +2,10 @@
 
 Working reference for the repository: environment variables, backend commands and API behavior, the editorial Studio, photograph handling, catalog snapshots and the web app's scripts. For a product overview start with the [README](../../README.md); the production runbook is [docs/deployment.md](../deployment.md).
 
+## README translations
+
+[README.md](../../README.md) is the default and authoritative version. [README.es.md](../../README.es.md) is its Spanish translation, in neutral Spanish with the interface's own terms. Reflect every meaningful change to the English README in the Spanish one, in the same change. The translation is maintained by hand.
+
 ## Contracts and compatibility
 
 The public API keeps the response shapes of the project's original (v1) implementation. Its contract fixtures are vendored in `contracts/v1/` byte for byte and protected by `contracts/v1.lock.json`; `npm run contracts:verify` checks them (see [Testing and quality](../../README.md#testing-and-quality)). Where SerendiPeak deliberately differs (owned photograph URLs, `continent`, `countries` and `region`), [Mountain endpoint](#mountain-endpoint) lists every difference.
