@@ -20,12 +20,13 @@ const VIEWPORTS = [
 
 const banner = (page: Page) => page.getByRole('banner');
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
-const topoButton = (page: Page) => page.getByRole('button', { name: 'Topo map' });
 const ATLAS_NAMES = {
-	en: { map: 'Topographic atlas', list: 'Atlas mountains' },
-	es: { map: 'Atlas topográfico', list: 'Montañas del atlas' }
+	en: { topo: 'Topo map', map: 'Topographic atlas', list: 'Atlas mountains' },
+	es: { topo: 'Mapa topográfico', map: 'Atlas topográfico', list: 'Montañas del atlas' }
 };
 type Language = keyof typeof ATLAS_NAMES;
+const topoButton = (page: Page, language: Language) =>
+	page.getByRole('button', { name: ATLAS_NAMES[language].topo, exact: true });
 const atlasMap = (page: Page, language: Language) =>
 	page.getByRole('region', { name: ATLAS_NAMES[language].map });
 const atlasList = (page: Page, language: Language) =>
@@ -62,6 +63,10 @@ async function inHeader(page: Page, control: ReturnType<Page['getByRole']>) {
 const languageLink = (page: Page, name: 'English' | 'Español') =>
 	banner(page).getByRole('link', { name, exact: true });
 
+// Hidden controls count too: a closed phone menu must not pass for a selector that is not there.
+const unitSelector = (page: Page, name: 'Units' | 'Unidades') =>
+	banner(page).getByRole('group', { name, includeHidden: true });
+
 test.beforeEach(async ({ request }) => {
 	await resetStub(request);
 });
@@ -70,33 +75,31 @@ for (const [label, viewport] of VIEWPORTS) {
 	test.describe(`@nogl language selector (${label})`, () => {
 		test.use({ viewport });
 
-		test('switches the atlas to English and back in place, keeping its view, mode and units', async ({
+		test('switches the atlas between languages in place, keeping its view, mode and units', async ({
 			page
 		}) => {
 			const watched = await watch(page);
+			const imperial = banner(page).getByRole('button', { name: 'Imperial, feet' });
+			const imperialEvenIfHidden = unitSelector(page, 'Units').getByRole('button', {
+				name: 'Imperial, feet',
+				includeHidden: true
+			});
+			const olympus = (language: Language) =>
+				atlasList(page, language).getByRole('link', { name: /Mount Olympus/ });
+			// A hidden language is linked from its own pages only, so the visit has to begin in Spanish
+			// for the history to hold a Spanish entry that an English page can return to.
 			await page.goto('/es/atlas?ref=e2e');
-			await topoButton(page).click();
-			await expect(atlasMap(page, 'es')).toBeVisible();
-			await atlasList(page, 'es')
-				.getByRole('button', { name: /^Europe/ })
-				.click();
-			await inHeader(page, banner(page).getByRole('button', { name: 'Imperial, pies' }));
-			const mapHandle = await atlasMap(page, 'es').elementHandle();
-
 			await inHeader(page, languageLink(page, 'English'));
-
 			await expect(page).toHaveURL(/\/atlas\?ref=e2e$/);
 			await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-			await expect(atlasList(page, 'en').getByRole('heading', { level: 2 })).toHaveText(
-				'Europe mountains'
-			);
-			await expect(topoButton(page)).toHaveAttribute('aria-pressed', 'true');
-			await expect(banner(page).getByRole('button', { name: 'Imperial, feet' })).toHaveAttribute(
-				'aria-pressed',
-				'true'
-			);
-			expect(await mapHandle?.evaluate((map) => map.isConnected)).toBe(true);
-			expect(await page.evaluate(() => localStorage.getItem('serendipeak:locale'))).toBe('en');
+			await inHeader(page, imperial);
+			await topoButton(page, 'en').click();
+			await expect(atlasMap(page, 'en')).toBeVisible();
+			await atlasList(page, 'en')
+				.getByRole('button', { name: /^Europe/ })
+				.click();
+			await expect(olympus('en')).toContainText('9,573 ft');
+			const mapHandle = await atlasMap(page, 'en').elementHandle();
 
 			await page.goBack();
 
@@ -105,7 +108,25 @@ for (const [label, viewport] of VIEWPORTS) {
 			await expect(atlasList(page, 'es').getByRole('heading', { level: 2 })).toHaveText(
 				'Montañas de Europe'
 			);
-			await expect(topoButton(page)).toHaveAttribute('aria-pressed', 'true');
+			await expect(topoButton(page, 'es')).toHaveAttribute('aria-pressed', 'true');
+			await expect(olympus('es')).toContainText(/2\s918 m/);
+			await expect(unitSelector(page, 'Unidades')).toHaveCount(0);
+			expect(await mapHandle?.evaluate((map) => map.isConnected)).toBe(true);
+
+			await inHeader(page, languageLink(page, 'English'));
+
+			await expect(page).toHaveURL(/\/atlas\?ref=e2e$/);
+			await expect(page).not.toHaveURL(/\/es\//);
+			await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+			await expect(atlasList(page, 'en').getByRole('heading', { level: 2 })).toHaveText(
+				'Europe mountains'
+			);
+			await expect(topoButton(page, 'en')).toHaveAttribute('aria-pressed', 'true');
+			await expect(unitSelector(page, 'Units')).toHaveCount(1);
+			await expect(imperialEvenIfHidden).toHaveAttribute('aria-pressed', 'true');
+			await expect(olympus('en')).toContainText('9,573 ft');
+			expect(await mapHandle?.evaluate((map) => map.isConnected)).toBe(true);
+			expect(await page.evaluate(() => localStorage.getItem('serendipeak:locale'))).toBe('en');
 			expect(watched.documents).toHaveLength(1);
 			expect(watched.pageErrors).toEqual([]);
 		});
