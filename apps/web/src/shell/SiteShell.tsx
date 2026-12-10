@@ -9,7 +9,7 @@ interface SiteShellProps {
 	year: number;
 	pathname?: string;
 	languages?: readonly Locale[];
-	/** Gives the details column's width to the stage, header and footer; only a split layout has one. */
+	/** Gives the details column's width to the stage and footer; only a split layout has one. */
 	detailsCollapsed?: boolean;
 	children: ReactNode;
 }

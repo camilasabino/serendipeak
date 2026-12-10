@@ -1,7 +1,6 @@
 /* The header is a size container, so every layout decision below follows the width the header
-   actually has: the split layout narrows it to the stage column, and enlarged text spends rem. The
-   base styles are the compact layout (symbol, search, menu button); each container query adds what
-   the width has room for. */
+   actually has, which enlarged text spends in rem. The base styles are the compact layout (symbol,
+   search, menu button); each container query adds what the width has room for. */
 .header {
 	--header-gap: 0.375rem;
 	--header-inset: 0.5rem;
@@ -240,7 +239,6 @@
 }
 
 @media (min-width: 56rem) {
-	/* The header can span only the stage column here, beside the wordmark at full size. */
 	.header {
 		--header-gap: 0.5rem;
 		--header-inset: var(--sp-space-4);

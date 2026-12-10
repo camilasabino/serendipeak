@@ -8,8 +8,9 @@
 
 @media (min-width: 56rem) {
 	/* Only the split layout is a fixed viewport with an internally scrolling sheet; a plain page
-	   is a document that scrolls with the window. Its main spans every row so the sheet can run
-	   the full height next to the header, stage and footer, which stay in the first column. */
+	   is a document that scrolls with the window. The header spans both columns, so its controls
+	   stay put whatever is below it. The main takes the other rows, so the sheet can run down
+	   beside the stage and the footer, which share the first column. */
 	.split {
 		height: 100dvh;
 		overflow: hidden;
@@ -18,15 +19,15 @@
 		grid-template-rows: auto minmax(0, 1fr) auto;
 	}
 
-	/* A closed sheet gives its column to the stage, and with it the header and the footer, which
-	   share that column. The track is gone, not hidden; the sheet itself keeps its width and its
+	/* A closed sheet gives its column to the stage, and with it the footer, which shares that
+	   column. The track is gone, not hidden; the sheet itself keeps its width and its
 	   scroll offset (MountainView.module.css) and is clipped beyond the window's edge. */
 	.split[data-details='collapsed'] {
 		grid-template-columns: minmax(0, 1fr) 0;
 	}
 
 	.split > header {
-		grid-column: 1;
+		grid-column: 1 / -1;
 		grid-row: 1;
 	}
 
@@ -37,8 +38,24 @@
 
 	.split > main {
 		grid-column: 1 / -1;
-		grid-row: 1 / -1;
+		grid-row: 2 / -1;
 		min-width: 0;
 		min-height: 0;
+	}
+
+	/* A plain page scrolls the window and a split one does not, so a scrollbar that takes room
+	   would move the header's controls between them. Plain pages keep its gutter even when they
+	   are short or Search locks their scrolling, and the split header gives up the same width: an
+	   empty scroll box is as wide as the scrollbar, and zero where scrollbars overlay the page. */
+	:global(html):has(.shell:not(.split)) {
+		scrollbar-gutter: stable;
+	}
+
+	.split > header::after {
+		content: '';
+		flex: none;
+		margin-inline-start: calc(-1 * var(--header-gap));
+		overflow-y: hidden;
+		scrollbar-gutter: stable;
 	}
 }
