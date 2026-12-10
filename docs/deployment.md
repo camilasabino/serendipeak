@@ -29,7 +29,7 @@ This runbook documents procedures and shapes. Keep these in the owner's private 
 | `api`                          | image built from `services/api/Dockerfile`; serves the API and the Studio                                            | `https://api.serendipeak.com`  |
 | `web`                          | image built from `apps/web/Dockerfile`                                                                               | `https://serendipeak.com`      |
 | `backup`                       | cron service built from `services/backup`; daily `pg_dump` to a private R2 bucket                                    | never                                       |
-| R2 bucket `<public-bucket>`    | public photograph renditions                                                                                         | `https://media.serendipeak.camilasabino.dev` (custom domain) |
+| R2 bucket `serendipeak-media`  | public photograph renditions                                                                                         | `https://media.serendipeak.com` |
 | R2 bucket `<originals-bucket>` | private original photographs                                                                                         | never                                       |
 | `offsite-backup` (not yet created) | cron service built from `services/offsite-backup`; copies the originals, renditions and dumps to Backblaze B2 | never                                       |
 | B2 bucket `<offsite-bucket>`   | private independent copy (`originals/`, `media/`, `db-backups/`, `manifests/`)                                       | never                                       |
@@ -38,15 +38,25 @@ This runbook documents procedures and shapes. Keep these in the owner's private 
 
 ### Legacy hostnames
 
-The production origins are `https://serendipeak.com` (web) and `https://api.serendipeak.com` (API). The former `camilasabino.dev` hostnames are kept only for compatibility:
+The current production origins are `https://serendipeak.com` (web), `https://api.serendipeak.com` (API) and `https://media.serendipeak.com` (media). `MEDIA_PUBLIC_BASE_URL` is the media origin. The three former `camilasabino.dev` hostnames are still in place; none has been removed.
 
-| Hostname                                  | State                                                                                                                  |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `serendipeak.camilasabino.dev`            | Cloudflare permanent (301) redirect to `https://serendipeak.com`, preserving path and query                            |
-| `api.serendipeak.camilasabino.dev`        | still served by `api` and listed in `ALLOWED_HOSTS`, so existing clients keep working; to be removed once they have moved |
-| `media.serendipeak.camilasabino.dev`      | **still the active public media host** (`MEDIA_PUBLIC_BASE_URL`); moving it to the new domain is pending and has not been done |
+| Hostname                             | Current production state                                                                                                                                                          | Planned cleanup                                                                                                                                                                                                                          |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `serendipeak.camilasabino.dev`       | Cloudflare permanent (301) redirect to `https://serendipeak.com`, preserving path and query. The application does not list this hostname.                                         | Remove the redirect and its DNS record once inbound links have moved.                                                                                                                                                                   |
+| `api.serendipeak.camilasabino.dev`   | Still served by `api` and listed in `ALLOWED_HOSTS`, so existing clients keep working. Pending retirement.                                                                        | Remove it from `ALLOWED_HOSTS` (keep `api.serendipeak.com` and `healthcheck.railway.app`), redeploy `api`, then detach the Railway custom domain.                                                                                      |
+| `media.serendipeak.camilasabino.dev` | Attached to `serendipeak-media` as a second custom domain, solely so previously issued absolute URLs keep resolving. The application publishes `https://media.serendipeak.com`. | Detach this custom domain after those older URLs are no longer required. Leave the objects where they are.                                                                                                                              |
 
-Removing the legacy API host means dropping it from `ALLOWED_HOSTS` and detaching the custom domain from `api`. Do not touch the media host until the media migration is planned: published renditions and cached pages refer to it.
+`ALLOWED_HOSTS` stays `api.serendipeak.com,api.serendipeak.camilasabino.dev,healthcheck.railway.app` until the legacy API hostname is retired.
+
+**Retirement.** Do these in order, and leave the other hostnames in place until their own step:
+
+1. Leave `MEDIA_PUBLIC_BASE_URL`, both buckets and every object unchanged.
+2. Keep `media.serendipeak.camilasabino.dev` attached while anything still requests a photograph URL on that host. Rendition responses are `public, max-age=31536000, immutable`, so a client that saved the old absolute URL can depend on that host for up to a year. Detaching it copies or deletes nothing.
+3. Retire `api.serendipeak.camilasabino.dev` only after nothing still calls it. Drop that name from `ALLOWED_HOSTS`, redeploy `api`, then detach its Railway custom domain. Leave `healthcheck.railway.app` in the list.
+4. Retire `serendipeak.camilasabino.dev` by removing the Cloudflare 301 and its DNS record. `CORS_ALLOWED_ORIGIN` is already `https://serendipeak.com`.
+5. Remove `https://serendipeak.camilasabino.dev` from the Cesium ion token allowlist only after that redirect is gone. The token must allow `https://serendipeak.com`.
+
+**Rollback** of a step taken too early needs no database restore and no object copy. Reattach `media.serendipeak.camilasabino.dev` to `serendipeak-media`; either media origin works in `MEDIA_PUBLIC_BASE_URL` while both custom domains are attached, so set the variable back and restart `api` only if the application should publish the old host again. For the API hostname, put it back in `ALLOWED_HOSTS`, redeploy `api` and reattach the Railway custom domain. For the web hostname, restore the Cloudflare 301 to `https://serendipeak.com`.
 
 ## Operator shell
 
@@ -90,13 +100,13 @@ openssl rand -base64 48   # PREVIEW_SIGNING_KEY
 | `APP_ENV`                                                                       | `production`                                                                                                                             |
 | `DATABASE_URL`                                                                  | reference to the Postgres service's private `DATABASE_URL`                                                                               |
 | `DJANGO_SECRET_KEY`, `PREVIEW_SIGNING_KEY`                                      | the generated secrets                                                                                                                    |
-| `ALLOWED_HOSTS`                                                                 | `api.serendipeak.com,api.serendipeak.camilasabino.dev,healthcheck.railway.app` (the second host is the temporarily retained legacy API host, see "Legacy hostnames"); add the Railway-generated hostname only while it is in use, or remove that domain from the service |
+| `ALLOWED_HOSTS`                                                                 | `api.serendipeak.com,api.serendipeak.camilasabino.dev,healthcheck.railway.app` (current value: the legacy API host stays until it is retired, see "Legacy hostnames"); add the Railway-generated hostname only while it is in use, or remove that domain from the service |
 | `CORS_ALLOWED_ORIGIN`, `WEB_ORIGIN`                                             | `https://serendipeak.com` (no path or trailing slash)                                                                       |
 | `TRUSTED_PROXY_HOPS`                                                            | `1`, only while the conditions of "Trusting forwarded headers" hold                                                                      |
 | `MEDIA_STORE`                                                                   | `s3`                                                                                                                                     |
-| `MEDIA_PUBLIC_BASE_URL`                                                         | `https://media.serendipeak.camilasabino.dev`                                                                                             |
+| `MEDIA_PUBLIC_BASE_URL`                                                         | `https://media.serendipeak.com` (no trailing slash). The legacy media hostname is not this value                                                                       |
 | `MEDIA_S3_ENDPOINT_URL`, `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY` | R2 endpoint and a token scoped to the two production buckets only                                                                        |
-| `MEDIA_PUBLIC_BUCKET`, `MEDIA_ORIGINALS_BUCKET`                                 | `<public-bucket>`, `<originals-bucket>`                                                                                                  |
+| `MEDIA_PUBLIC_BUCKET`, `MEDIA_ORIGINALS_BUCKET`                                 | `serendipeak-media`, `<originals-bucket>`                                                                                                |
 | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`                                           | `35` (Gunicorn waits up to 30 s for in-flight requests)                                                                                  |
 | `WEB_CONCURRENCY`                                                               | optional, default `2`                                                                                                                    |
 | `SECURE_HSTS_SECONDS`                                                           | optional; raise in steps (300, then a day, then longer), redeploying `api` each time. Browsers remember it for the whole period          |
@@ -444,8 +454,8 @@ Daily discoveries are kept permanently: after migration `0026_daily_discovery_pe
 
 ## 3. R2 buckets and media domain
 
-1. Buckets `<public-bucket>` and `<originals-bucket>` exist in the production account. `r2.dev` access is disabled on both; the originals bucket has no public access of any kind.
-2. The media host is attached to `<public-bucket>` as a custom domain. No CORS rules, no workers, no cache rules: the objects carry their own `Cache-Control`.
+1. The production public bucket is `serendipeak-media`. Where a copy or offsite procedure writes `<public-bucket>`, that is this bucket. `<originals-bucket>` is the private originals bucket. `r2.dev` access is disabled on both; the originals bucket has no public access of any kind.
+2. `media.serendipeak.com` is attached to `serendipeak-media` and is the custom domain the application publishes. `media.serendipeak.camilasabino.dev` is attached to the same bucket only for backward compatibility (see "Legacy hostnames"). No CORS rules, no workers, no cache rules: the objects carry their own `Cache-Control`.
 3. A token with Object Read & Write on exactly those two buckets goes to the `api` variables. The operator token of "Operator shell" is a second token with the same scope.
 4. Check the exposure of a bucket before any object exists there:
 
@@ -625,7 +635,7 @@ Copy exactly the objects the snapshot references, nothing else: a source bucket 
 
 ## 6. Smoke tests
 
-Set `API=https://api.serendipeak.com`, `WEB=https://serendipeak.com`, `MEDIA=https://media.serendipeak.camilasabino.dev`. All are read-only except the Studio session and, on a new UTC date, today's discovery, which the first request for it persists (that is the product working, not a test artifact).
+Set `API=https://api.serendipeak.com`, `WEB=https://serendipeak.com`, `MEDIA=https://media.serendipeak.com`. All are read-only except the Studio session and, on a new UTC date, today's discovery, which the first request for it persists (that is the product working, not a test artifact).
 
 **HTTPS, hosts and forwarded headers**
 
@@ -656,7 +666,7 @@ curl -si -H 'Origin: https://other.example' "$API/api/v1/mountains/<slug>" | gre
 
 **Studio** (a browser, over HTTPS): sign in at `$API/studio/` with an Editor; the overview loads with its styles and fonts (no unstyled page); open a mountain; a failed sign-in shows the form error, not a CSRF page; the session and CSRF cookies are `Secure`, `HttpOnly`, `SameSite=Lax`, path `/studio/`; sign out. After a change to photograph handling, upload the largest allowed photograph (30 MiB, and a 25-megapixel WebP) to a draft in a scratch region and watch the service memory: no restart, no 502 from the edge. Delete the scratch draft; the objects it stored stay in the buckets, because nothing removes them automatically, so note their keys and delete them by hand.
 
-**Photographs**: the page of one mountain shows its photograph from `$MEDIA`; `curl -I` on a rendition shows `200`, the right `content-type` and `cache-control: public, max-age=31536000, immutable`; the same key requested as an original (`…/original.jpg`) through `$MEDIA` is not found.
+**Photographs**: `curl -s "$API/api/v1/mountains/<slug>"` shows `primaryImage.url` and `thumbnailUrl` under `$MEDIA`, and the page of that mountain shows its photograph from `$MEDIA`. `curl -I` on a rendition shows `200`, `image/jpeg` and `cache-control: public, max-age=31536000, immutable`. The same key requested as an original (`…/original.jpg`) through `$MEDIA` is not found. While `media.serendipeak.camilasabino.dev` remains attached to `serendipeak-media`, the same rendition returns the same status and headers there; that host is not the origin the API publishes.
 
 **Web and WebGL** (Chromium with WebGL2): `$WEB/` and `$WEB/mountains/<slug>` render; the globe loads, flies to the mountain and shows the curated camera framing; the browser console has no error; the network list shows only `$WEB`, `$API`, `$MEDIA` and the Cesium ion and imagery hosts. With the API stopped for a moment the pages show their unavailable state (HTTP 503), not a blank page.
 
@@ -688,6 +698,7 @@ A sitemap that answers 500 means `SITE_ORIGIN` is missing or invalid on `web`; a
 | Photographs are missing or damaged               | Re-copy the referenced keys from the offsite bucket ("Recovery from the offsite copy") or another bucket that holds them ("Media transfer"), then `check_photograph_media --deep --checksums`.                                                                                                          |
 | No usable Editor                                 | `create_editor` from the operator shell through a new tunnel; close it again.                                                                                                                                                                                                                          |
 | A secret is exposed                              | `DJANGO_SECRET_KEY`: replace and redeploy (ends every Studio session). `PREVIEW_SIGNING_KEY`: replace (ends outstanding previews). R2 token: create a new one, update the variables, redeploy, revoke the old one. Backblaze key or `OFFSITE_*` variable: see "Offsite media and database copy". Database password: rotate in Railway and redeploy every service that references it. |
+| A legacy hostname was removed too early          | Media: reattach `media.serendipeak.camilasabino.dev` to `serendipeak-media`. API: put the hostname back in `ALLOWED_HOSTS`, redeploy `api` and reattach the Railway custom domain. Web: restore the Cloudflare 301 to `https://serendipeak.com`. No database restore and no object copy. See "Legacy hostnames". |
 
 Reversing the first migration drops the `postgis` extension and fails if other objects depend on it; do not migrate backwards on a database that holds data. The way back is a restore.
 
