@@ -23,7 +23,7 @@ async function watchProviders(page: Page) {
 		const url = new URL(request.url());
 		if (!isLocal(url)) {
 			// The editorial photograph is an expected external request; the stage must add none.
-			if (!url.hostname.endsWith('wikimedia.org')) {
+			if (url.hostname !== 'wikimedia.org' && !url.hostname.endsWith('.wikimedia.org')) {
 				providers.push(request.url());
 			}
 		} else if (url.pathname.startsWith('/cesium/')) {

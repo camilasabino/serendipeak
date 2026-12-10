@@ -37,7 +37,7 @@ function isLocal(url: URL): boolean {
 }
 
 function isWikimedia(url: URL): boolean {
-	return url.hostname.endsWith('wikimedia.org');
+	return url.hostname === 'wikimedia.org' || url.hostname.endsWith('.wikimedia.org');
 }
 
 function photoName(url: URL): string | undefined {
