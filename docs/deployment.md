@@ -36,25 +36,27 @@ This runbook documents procedures and shapes. Keep these in the owner's private 
 
 `WEB_ORIGIN` and `CORS_ALLOWED_ORIGIN` are single origins and must name the web origin in use. The web build inlines the API origin, so changing the API host needs a new web build. A custom domain on an R2 bucket needs the zone, or a Cloudflare-supported partial setup for that hostname, on Cloudflare.
 
-### Legacy hostnames
+### Former hostnames
 
-The current production origins are `https://serendipeak.com` (web), `https://api.serendipeak.com` (API) and `https://media.serendipeak.com` (media). `MEDIA_PUBLIC_BASE_URL` is the media origin. `ALLOWED_HOSTS` is `api.serendipeak.com,healthcheck.railway.app`. Of the three former `camilasabino.dev` hostnames, the API name is retired. The web redirect and the media custom domain remain in service.
+Production origins are `https://serendipeak.com` (web), `https://api.serendipeak.com` (API) and `https://media.serendipeak.com` (media). `MEDIA_PUBLIC_BASE_URL` is `https://media.serendipeak.com`. `ALLOWED_HOSTS` is `api.serendipeak.com,healthcheck.railway.app`. The public rendition bucket is `serendipeak-media`.
 
-| Hostname                             | Current production state                                                                                                                                                          | Planned cleanup                                                                                                                                                                                                                          |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `serendipeak.camilasabino.dev`       | Cloudflare permanent (301) redirect to `https://serendipeak.com`, preserving path and query. The application does not list this hostname.                                         | Remove the redirect and its DNS record once inbound links have moved.                                                                                                                                                                   |
-| `api.serendipeak.camilasabino.dev`   | Retired. Removed from `ALLOWED_HOSTS`, Railway custom domain detached, and Cloudflare DNS records removed. DNS resolution returns no records.                                    | Completed.                                                                                                                                                                                                                               |
-| `media.serendipeak.camilasabino.dev` | Attached to `serendipeak-media` as a second custom domain, solely so previously issued absolute URLs keep resolving. The application publishes `https://media.serendipeak.com`. | Detach this custom domain after those older URLs are no longer required. Leave the objects where they are.                                                                                                                              |
+The three former SerendiPeak hostnames under `camilasabino.dev` are retired. DNS resolution returns no records for each of them. None is attached to Railway or R2, and none appears in application configuration. `https://camilasabino.dev/` is the author's portfolio and is separate from these hostnames.
 
-**Retirement.** Do these in order, and leave each remaining hostname in place until its own step:
+| Former hostname                      | What retirement did                                                                                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `serendipeak.camilasabino.dev`       | Removed the Cloudflare 301 to `https://serendipeak.com` and its DNS record. The application never listed this hostname. `CORS_ALLOWED_ORIGIN` and `WEB_ORIGIN` remain `https://serendipeak.com`. Its origin was removed from the Cesium ion token allowlist (see "Cesium ion token"). |
+| `api.serendipeak.camilasabino.dev`   | Removed from `ALLOWED_HOSTS`, redeployed `api`, detached the Railway custom domain, and removed the Cloudflare DNS records. `healthcheck.railway.app` stays in `ALLOWED_HOSTS`.                                     |
+| `media.serendipeak.camilasabino.dev` | Detached from `serendipeak-media`. Objects stayed in the bucket. The application publishes `https://media.serendipeak.com`.                                                                                         |
 
-1. Leave `MEDIA_PUBLIC_BASE_URL`, both buckets and every object unchanged.
-2. Keep `media.serendipeak.camilasabino.dev` attached while anything still requests a photograph URL on that host. Rendition responses are `public, max-age=31536000, immutable`, so a client that saved the old absolute URL can depend on that host for up to a year. Detaching it copies or deletes nothing.
-3. `api.serendipeak.camilasabino.dev` is retired. After confirming nothing still called it, the name was removed from `ALLOWED_HOSTS`, `api` was redeployed, its Railway custom domain was detached, and its Cloudflare DNS records were removed. `ALLOWED_HOSTS` is `api.serendipeak.com,healthcheck.railway.app`. DNS resolution returns no records for that hostname.
-4. Retire `serendipeak.camilasabino.dev` by removing the Cloudflare 301 and its DNS record. `CORS_ALLOWED_ORIGIN` is already `https://serendipeak.com`.
-5. Remove `https://serendipeak.camilasabino.dev` from the Cesium ion token allowlist only after that redirect is gone. The token must allow `https://serendipeak.com`.
+Rendition responses are `public, max-age=31536000, immutable`, so a client that saved an absolute URL on the former media host can still hold that URL for up to a year. That host no longer resolves. Detaching it copied or deleted nothing.
 
-**Rollback** of a step taken too early needs no database restore and no object copy. Reattach `media.serendipeak.camilasabino.dev` to `serendipeak-media`; either media origin works in `MEDIA_PUBLIC_BASE_URL` while both custom domains are attached, so set the variable back and restart `api` only if the application should publish the old host again. For the retired API hostname, restore its Cloudflare DNS record, put it back in `ALLOWED_HOSTS`, redeploy `api` and reattach the Railway custom domain. For the web hostname, restore the Cloudflare 301 to `https://serendipeak.com`.
+The operator's DNS checks returned no records for all three names. `https://serendipeak.com` and `https://api.serendipeak.com/healthz` returned HTTP 200. An existing photograph on `https://media.serendipeak.com` returned HTTP 200, `image/jpeg`, and `cache-control: public, max-age=31536000, immutable`.
+
+**Rollback** restores a former hostname and needs no database restore and no object copy.
+
+- **Media.** Reattach `media.serendipeak.camilasabino.dev` to `serendipeak-media`. Leave `MEDIA_PUBLIC_BASE_URL` at `https://media.serendipeak.com` unless the application should publish the former host again; only then set the variable and restart `api`.
+- **API.** Restore its Cloudflare DNS record, add the hostname to `ALLOWED_HOSTS`, redeploy `api`, and reattach the Railway custom domain. Leave `healthcheck.railway.app` in the list.
+- **Web.** Restore the Cloudflare 301 to `https://serendipeak.com`. Pages still load on that origin, so restoring the redirect does not by itself change the Cesium token. Putting a former origin back on the token allowlist follows "Cesium ion token".
 
 ## Operator shell
 
@@ -98,11 +100,11 @@ openssl rand -base64 48   # PREVIEW_SIGNING_KEY
 | `APP_ENV`                                                                       | `production`                                                                                                                             |
 | `DATABASE_URL`                                                                  | reference to the Postgres service's private `DATABASE_URL`                                                                               |
 | `DJANGO_SECRET_KEY`, `PREVIEW_SIGNING_KEY`                                      | the generated secrets                                                                                                                    |
-| `ALLOWED_HOSTS`                                                                 | `api.serendipeak.com,healthcheck.railway.app` (the legacy API hostname is retired; see "Legacy hostnames"). Add the Railway-generated hostname only while it is in use, or remove that domain from the service                                                    |
+| `ALLOWED_HOSTS`                                                                 | `api.serendipeak.com,healthcheck.railway.app`. Add the Railway-generated hostname only while it is in use, or remove that domain from the service                                                                                       |
 | `CORS_ALLOWED_ORIGIN`, `WEB_ORIGIN`                                             | `https://serendipeak.com` (no path or trailing slash)                                                                       |
 | `TRUSTED_PROXY_HOPS`                                                            | `1`, only while the conditions of "Trusting forwarded headers" hold                                                                      |
 | `MEDIA_STORE`                                                                   | `s3`                                                                                                                                     |
-| `MEDIA_PUBLIC_BASE_URL`                                                         | `https://media.serendipeak.com` (no trailing slash). The legacy media hostname is not this value                                                                       |
+| `MEDIA_PUBLIC_BASE_URL`                                                         | `https://media.serendipeak.com` (no trailing slash)                                                                                                                     |
 | `MEDIA_S3_ENDPOINT_URL`, `MEDIA_S3_ACCESS_KEY_ID`, `MEDIA_S3_SECRET_ACCESS_KEY` | R2 endpoint and a token scoped to the two production buckets only                                                                        |
 | `MEDIA_PUBLIC_BUCKET`, `MEDIA_ORIGINALS_BUCKET`                                 | `serendipeak-media`, `<originals-bucket>`                                                                                                |
 | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`                                           | `35` (Gunicorn waits up to 30 s for in-flight requests)                                                                                  |
@@ -114,8 +116,14 @@ openssl rand -base64 48   # PREVIEW_SIGNING_KEY
 | Variable                          | Value                                                                                                                                        |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_API_BASE_URL`        | `https://api.serendipeak.com` (the build fails unless it is an `https` origin)                                                  |
-| `NEXT_PUBLIC_CESIUM_ION_TOKEN`    | a Cesium ion token restricted to the allowed web origins in the ion dashboard (the build fails when empty; the value ships to every browser) |
+| `NEXT_PUBLIC_CESIUM_ION_TOKEN`    | a Cesium ion token for `https://serendipeak.com` (see "Cesium ion token"). The build fails when empty; the value ships to every browser and is never committed |
 | `NEXT_PUBLIC_CESIUM_IMAGERY_MODE` | unset (`world` in production)                                                                                                                |
+
+### Cesium ion token
+
+Restrict `NEXT_PUBLIC_CESIUM_ION_TOKEN` to the web origins that should load the globe. The production web origin is `https://serendipeak.com`. The former origin `https://serendipeak.camilasabino.dev` was removed from the allowlist. Cesium regenerated the token credentials, and `NEXT_PUBLIC_CESIUM_ION_TOKEN` on the production `web` service was updated with a new build and deployment. The token value is not kept in this repository.
+
+Editing a token's URL restrictions in the Cesium ion dashboard may regenerate its credentials. The regenerated value replaces the previous one, so set it in `NEXT_PUBLIC_CESIUM_ION_TOKEN` and deploy a new `web` build. When the globe must stay available through the change, create a replacement token with the intended restrictions, deploy that value, and only then revoke the previous token. Never write a token value into the repository, a commit, or this runbook.
 
 **`web`** (runtime variable: a change needs a restart, not a build):
 
@@ -453,7 +461,7 @@ Daily discoveries are kept permanently: after migration `0026_daily_discovery_pe
 ## 3. R2 buckets and media domain
 
 1. The production public bucket is `serendipeak-media`. Where a copy or offsite procedure writes `<public-bucket>`, that is this bucket. `<originals-bucket>` is the private originals bucket. `r2.dev` access is disabled on both; the originals bucket has no public access of any kind.
-2. `media.serendipeak.com` is attached to `serendipeak-media` and is the custom domain the application publishes. `media.serendipeak.camilasabino.dev` is attached to the same bucket only for backward compatibility (see "Legacy hostnames"). No CORS rules, no workers, no cache rules: the objects carry their own `Cache-Control`.
+2. `media.serendipeak.com` is the custom domain attached to `serendipeak-media` and the origin the application publishes. No CORS rules, no workers, no cache rules: the objects carry their own `Cache-Control`. The former media hostname is recorded under "Former hostnames".
 3. A token with Object Read & Write on exactly those two buckets goes to the `api` variables. The operator token of "Operator shell" is a second token with the same scope.
 4. Check the exposure of a bucket before any object exists there:
 
@@ -664,7 +672,7 @@ curl -si -H 'Origin: https://other.example' "$API/api/v1/mountains/<slug>" | gre
 
 **Studio** (a browser, over HTTPS): sign in at `$API/studio/` with an Editor; the overview loads with its styles and fonts (no unstyled page); open a mountain; a failed sign-in shows the form error, not a CSRF page; the session and CSRF cookies are `Secure`, `HttpOnly`, `SameSite=Lax`, path `/studio/`; sign out. After a change to photograph handling, upload the largest allowed photograph (30 MiB, and a 25-megapixel WebP) to a draft in a scratch region and watch the service memory: no restart, no 502 from the edge. Delete the scratch draft; the objects it stored stay in the buckets, because nothing removes them automatically, so note their keys and delete them by hand.
 
-**Photographs**: `curl -s "$API/api/v1/mountains/<slug>"` shows `primaryImage.url` and `thumbnailUrl` under `$MEDIA`, and the page of that mountain shows its photograph from `$MEDIA`. `curl -I` on a rendition shows `200`, `image/jpeg` and `cache-control: public, max-age=31536000, immutable`. The same key requested as an original (`…/original.jpg`) through `$MEDIA` is not found. While `media.serendipeak.camilasabino.dev` remains attached to `serendipeak-media`, the same rendition returns the same status and headers there; that host is not the origin the API publishes.
+**Photographs**: `curl -s "$API/api/v1/mountains/<slug>"` shows `primaryImage.url` and `thumbnailUrl` under `$MEDIA`, and the page of that mountain shows its photograph from `$MEDIA`. `curl -I` on a rendition shows `200`, `image/jpeg` and `cache-control: public, max-age=31536000, immutable`. The same key requested as an original (`…/original.jpg`) through `$MEDIA` is not found.
 
 **Web and WebGL** (Chromium with WebGL2): `$WEB/` and `$WEB/mountains/<slug>` render; the globe loads, flies to the mountain and shows the curated camera framing; the browser console has no error; the network list shows only `$WEB`, `$API`, `$MEDIA` and the Cesium ion and imagery hosts. With the API stopped for a moment the pages show their unavailable state (HTTP 503), not a blank page.
 
@@ -696,7 +704,7 @@ A sitemap that answers 500 means `SITE_ORIGIN` is missing or invalid on `web`; a
 | Photographs are missing or damaged               | Re-copy the referenced keys from the offsite bucket ("Recovery from the offsite copy") or another bucket that holds them ("Media transfer"), then `check_photograph_media --deep --checksums`.                                                                                                          |
 | No usable Editor                                 | `create_editor` from the operator shell through a new tunnel; close it again.                                                                                                                                                                                                                          |
 | A secret is exposed                              | `DJANGO_SECRET_KEY`: replace and redeploy (ends every Studio session). `PREVIEW_SIGNING_KEY`: replace (ends outstanding previews). R2 token: create a new one, update the variables, redeploy, revoke the old one. Backblaze key or `OFFSITE_*` variable: see "Offsite media and database copy". Database password: rotate in Railway and redeploy every service that references it. |
-| A legacy hostname was removed too early          | Media: reattach `media.serendipeak.camilasabino.dev` to `serendipeak-media`. API: restore the Cloudflare DNS record, put the hostname back in `ALLOWED_HOSTS`, redeploy `api` and reattach the Railway custom domain. Web: restore the Cloudflare 301 to `https://serendipeak.com`. No database restore and no object copy. See "Legacy hostnames". |
+| A former hostname must answer again              | Media: reattach `media.serendipeak.camilasabino.dev` to `serendipeak-media` and leave `MEDIA_PUBLIC_BASE_URL` unchanged unless the application should publish that host. API: restore its Cloudflare DNS record, add it to `ALLOWED_HOSTS`, redeploy `api` and reattach the Railway custom domain. Web: restore the Cloudflare 301 to `https://serendipeak.com`. No database restore and no object copy. See "Former hostnames". |
 
 Reversing the first migration drops the `postgis` extension and fails if other objects depend on it; do not migrate backwards on a database that holds data. The way back is a restore.
 

@@ -527,7 +527,7 @@ To run the whole app locally, start the database, then the backend (with a catal
 
 The 3D stage reads two more build-time values through `readCesiumConfig`, so a bad API URL cannot take the globe down:
 
-- `NEXT_PUBLIC_CESIUM_ION_TOKEN`: the Cesium ion access token. It is public by design; restrict it by domain on the ion side. Without it the stage shows "The 3D globe isn't available on this site." and makes no provider request; the editorial content is unaffected.
+- `NEXT_PUBLIC_CESIUM_ION_TOKEN`: the Cesium ion access token. It is public by design; restrict it by domain on the ion side. Editing those restrictions may regenerate the credentials, and the new value needs a new web build. When the globe must stay available, deploy a replacement token before revoking the previous one (see the [deployment runbook](../deployment.md#cesium-ion-token)). Never commit the token. Without it the stage shows "The 3D globe isn't available on this site." and makes no provider request; the editorial content is unaffected.
 - `NEXT_PUBLIC_CESIUM_IMAGERY_MODE`: `sentinel2`, `world` or `none`. When unset, development uses `sentinel2` and production uses `world`. An invalid value makes the stage report that the globe could not be loaded; the adapter only ever receives the resolved mode.
 
 The server also reads runtime values, so changing one needs a restart but no new build:
