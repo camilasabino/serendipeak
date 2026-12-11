@@ -1,4 +1,4 @@
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -23,6 +23,7 @@ from serendipeak.catalog.region_changes import MountainRegionUpdate, NewMountain
 from serendipeak.catalog.regions import MountainRegion
 from serendipeak.catalog.relocation import RelocationOutcome, RelocationRule
 from serendipeak.catalog.status_transitions import Gate, StatusTransition
+from serendipeak.catalog.translations import MountainTranslationState, RegionTranslationState
 
 
 class MountainRepository(Protocol):
@@ -253,6 +254,53 @@ class MountainUpdateStore(Protocol):
         """
 
 
+class MountainTranslationStore(Protocol):
+    def read(self, mountain_id: UUID, locale: str) -> MountainTranslationState:
+        """Return the English, published translation and draft of the mountain in locale, all as
+        of the same instant. Raises UnknownMountain."""
+
+    def change(
+        self,
+        mountain_id: UUID,
+        locale: str,
+        change: Callable[[MountainTranslationState], MountainTranslationState],
+    ) -> MountainTranslationState:
+        """Apply change to the state of the mountain in locale, atomically, and return the result.
+
+        The mountain is locked first, so changes of its translations, its English and its status
+        run one at a time, and change receives the state as it is under that lock. The published
+        translation and the draft it returns are stored, and the per-language columns follow them,
+        all together or not at all; its English is ignored. A state returned unchanged writes
+        nothing, and no other locale is touched.
+
+        Raises UnknownMountain, and whatever change raises, writing nothing.
+        """
+
+
+class RegionTranslationStore(Protocol):
+    def read_translation(self, region_id: UUID, locale: str) -> RegionTranslationState:
+        """Return the English name of the region and its translation in locale. Raises
+        UnknownRegion."""
+
+    def change_translation(
+        self,
+        region_id: UUID,
+        locale: str,
+        change: Callable[[RegionTranslationState], RegionTranslationState],
+    ) -> RegionTranslationState:
+        """Apply change to the translation of the region in locale, atomically, and return the
+        result.
+
+        It is serialized with every other write of the taxonomy, and change receives the state as
+        it is then. The translation it returns is stored, or removed when None, and the
+        per-language column follows it. A state returned unchanged writes nothing, and no other
+        locale is touched.
+
+        Raises UnknownRegion, RegionNameTaken when a sibling has the new name in locale, ignoring
+        case (roots are exempt), and whatever change raises, writing nothing.
+        """
+
+
 class DraftMountainDeletionStore(Protocol):
     def delete_draft(self, mountain_id: UUID) -> None:
         """Delete the mountain with its photograph record, country links, published translations
@@ -279,8 +327,10 @@ class MountainRegionStore(Protocol):
         (region_translations_after).
 
         Raises UnknownRegion for a parent that does not exist, RegionSlugTaken, RegionNameTaken
-        for a sibling that has the English name, ignoring case (roots are exempt), and
-        RegionWikidataTaken. When several apply, the first of them in this order is raised.
+        for a sibling that has the English name or, in the language of one of the stored
+        translations, the same translated name, ignoring case (roots are exempt), and
+        RegionWikidataTaken. When several apply, the first of them in this order is raised. The
+        catalog snapshot load does not judge sibling names: it restores what was stored.
         """
 
     def update(self, region_id: UUID, update: MountainRegionUpdate) -> MountainRegion:
@@ -290,7 +340,8 @@ class MountainRegionStore(Protocol):
         update is not written. The translations follow region_translations_after: an unchanged
         name keeps the English it was reviewed against.
 
-        Raises UnknownRegion, RegionNameTaken and RegionWikidataTaken, in that order.
+        Raises UnknownRegion, RegionNameTaken (English, or a new or changed translated name a
+        sibling already has in that language) and RegionWikidataTaken, in that order.
         """
 
     def move(self, region_id: UUID, parent_id: UUID | None) -> MountainRegion:
@@ -301,7 +352,8 @@ class MountainRegionStore(Protocol):
 
         Raises UnknownRegion for the region or for the parent, RegionWouldDescendFromItself
         when the parent is the region or one of its descendants, and RegionNameTaken, in that
-        order.
+        order, for the English name or any translated name a child of the parent has in the same
+        language.
         """
 
     def delete(self, region_id: UUID) -> None:

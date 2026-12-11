@@ -50,6 +50,7 @@ from serendipeak.catalog.region_changes import (
 from serendipeak.catalog.regions import MountainRegion, UnknownRegion, build_region_path
 from serendipeak.catalog.relocation import RelocationOutcome
 from serendipeak.catalog.summary import SummaryViolation, summary_violations
+from serendipeak.catalog.translations import MountainTranslationState, RegionTranslationState
 from serendipeak.discovery.entities import (
     ArchivedDiscovery,
     ArchivedMountain,
@@ -719,6 +720,73 @@ class InMemoryMountainRegionStore:
             for other in self._regions.values()
         ):
             raise RegionWikidataTaken(wikidata_id)
+
+
+class InMemoryMountainTranslationStore:
+    """sources maps a mountain id to its current English; states holds what has been written."""
+
+    def __init__(self, sources):
+        self.sources = dict(sources)
+        self._records = {}
+
+    def read(self, mountain_id, locale):
+        if mountain_id not in self.sources:
+            raise UnknownMountain(mountain_id)
+        published, draft = self._records.get((mountain_id, locale), (None, None))
+
+        return MountainTranslationState(
+            mountain_id=mountain_id,
+            locale=locale,
+            source=self.sources[mountain_id],
+            published=published,
+            draft=draft,
+        )
+
+    def change(self, mountain_id, locale, change):
+        after = change(self.read(mountain_id, locale))
+        self._records[(mountain_id, locale)] = (after.published, after.draft)
+
+        return after
+
+
+class InMemoryRegionTranslationStore:
+    """regions maps a region id to its parent id and English name."""
+
+    def __init__(self, regions):
+        self.regions = dict(regions)
+        self._translations = {}
+
+    def read_translation(self, region_id, locale):
+        if region_id not in self.regions:
+            raise UnknownRegion(region_id)
+
+        return RegionTranslationState(
+            region_id=region_id,
+            locale=locale,
+            english_name=self.regions[region_id][1],
+            translation=self._translations.get((region_id, locale)),
+        )
+
+    def change_translation(self, region_id, locale, change):
+        before = self.read_translation(region_id, locale)
+        after = change(before)
+        name = None if after.translation is None else after.translation.name
+        parent_id = self.regions[region_id][0]
+        if name is not None and parent_id is not None and self._taken(parent_id, region_id, after):
+            raise RegionNameTaken(parent_id, name)
+        self._translations[(region_id, locale)] = after.translation
+
+        return after
+
+    def _taken(self, parent_id, region_id, after):
+        return any(
+            translation is not None
+            and other_id != region_id
+            and locale == after.locale
+            and self.regions[other_id][0] == parent_id
+            and translation.name.lower() == after.translation.name.lower()
+            for (other_id, locale), translation in self._translations.items()
+        )
 
 
 class InMemoryMountainRegionReader:

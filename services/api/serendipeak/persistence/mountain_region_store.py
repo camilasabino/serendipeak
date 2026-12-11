@@ -1,9 +1,9 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from uuid import UUID
 
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Value
+from django.db.models import FilteredRelation, Q, Value
 from django.db.models.functions import Lower
 
 from serendipeak.catalog.localization import LocalizedText
@@ -17,13 +17,18 @@ from serendipeak.catalog.region_changes import (
     RegionWouldDescendFromItself,
 )
 from serendipeak.catalog.regions import MountainRegion, UnknownRegion
-from serendipeak.catalog.translations import region_translations_after
+from serendipeak.catalog.translations import (
+    MountainRegionTranslation,
+    RegionTranslationState,
+    region_translations_after,
+)
 from serendipeak.errors import ApplicationError, InfrastructureError
 from serendipeak.persistence.errors import translate_database_errors
 from serendipeak.persistence.mapping import (
     region_translation_record,
     to_region,
     to_region_translation,
+    translated_columns,
 )
 from serendipeak.persistence.models import (
     MountainRecord,
@@ -147,7 +152,7 @@ class DjangoMountainRegionStore:
                     raise
                 raise refusal from error
 
-            _save_translations(record.id, region.name, new=True)
+            _save_translations(record.id, parent_id, region.name, new=True)
 
             return to_region(record)
 
@@ -173,9 +178,35 @@ class DjangoMountainRegionStore:
                     raise
                 raise refusal from error
 
-            _save_translations(region_id, update.name)
+            _save_translations(region_id, record.parent_id, update.name)
 
             return to_region(MountainRegionRecord.objects.get(pk=region_id))
+
+    def read_translation(self, region_id: UUID, locale: str) -> RegionTranslationState:
+        with translate_database_errors():
+            return _translation_state(region_id, locale)
+
+    def change_translation(
+        self,
+        region_id: UUID,
+        locale: str,
+        change: Callable[[RegionTranslationState], RegionTranslationState],
+    ) -> RegionTranslationState:
+        with _structure_write():
+            record = _locked(region_id)
+            before = _translation_state(region_id, locale)
+            after = change(before)
+            if after.translation == before.translation:
+                return before
+
+            renamed = after.translation is not None and (
+                before.translation is None or before.translation.name != after.translation.name
+            )
+            if renamed:
+                _require_free_translated_name(record.parent_id, region_id, after.translation)
+            _write_translation(region_id, locale, after.translation)
+
+            return after
 
     def move(self, region_id: UUID, parent_id: UUID | None) -> MountainRegion:
         with _structure_write():
@@ -199,6 +230,14 @@ class DjangoMountainRegionStore:
                     raise RegionNameTaken(parent_id, record.name_en) from error
                 raise
 
+            if parent_id is not None:
+                for translation in MountainRegionTranslationRecord.objects.filter(
+                    region_id=region_id
+                ):
+                    _require_free_translated_name(
+                        parent_id, region_id, to_region_translation(translation)
+                    )
+
             return to_region(MountainRegionRecord.objects.get(pk=region_id))
 
     def delete(self, region_id: UUID) -> None:
@@ -220,18 +259,80 @@ class DjangoMountainRegionStore:
                 raise
 
 
-def _save_translations(region_id: UUID, name: LocalizedText, *, new: bool = False) -> None:
+def _translation_state(region_id: UUID, locale: str) -> RegionTranslationState:
+    """One statement, so the English and the translation are of the same instant."""
+    row = (
+        MountainRegionRecord.objects.filter(pk=region_id)
+        .annotate(stored=FilteredRelation("translations", condition=Q(translations__locale=locale)))
+        .values("name_en", "stored__name", "stored__name_source", "stored__article")
+        .first()
+    )
+    if row is None:
+        raise UnknownRegion(region_id)
+
+    translation = None
+    if row["stored__name"] is not None:
+        translation = MountainRegionTranslation(
+            locale=locale,
+            name=row["stored__name"],
+            name_source=row["stored__name_source"],
+            article=row["stored__article"],
+        )
+
+    return RegionTranslationState(
+        region_id=region_id, locale=locale, english_name=row["name_en"], translation=translation
+    )
+
+
+def _require_free_translated_name(
+    parent_id: UUID | None, region_id: UUID, translation: MountainRegionTranslation
+) -> None:
+    if parent_id is None:
+        return
+    taken = (
+        MountainRegionTranslationRecord.objects.annotate(folded=Lower("name"))
+        .filter(
+            locale=translation.locale,
+            region__parent_id=parent_id,
+            folded=Lower(Value(translation.name)),
+        )
+        .exclude(region_id=region_id)
+        .exists()
+    )
+    if taken:
+        raise RegionNameTaken(parent_id, translation.name)
+
+
+def _write_translation(
+    region_id: UUID, locale: str, translation: MountainRegionTranslation | None
+) -> None:
+    MountainRegionTranslationRecord.objects.filter(region_id=region_id, locale=locale).delete()
+    if translation is not None:
+        region_translation_record(region_id, translation).save(force_insert=True)
+    texts = {} if translation is None else {locale: translation}
+    MountainRegionRecord.objects.filter(pk=region_id).update(
+        **translated_columns(texts, ("name",), (locale,))
+    )
+
+
+def _save_translations(
+    region_id: UUID, parent_id: UUID | None, name: LocalizedText, *, new: bool = False
+) -> None:
     """Bring the translation rows in line with the per-language names just written to the
-    region's columns, under the same lock: a row whose name is unchanged is left as it is. A new
-    region has no rows to read."""
+    region's columns, under the same lock: a row whose name is unchanged is left as it is, and
+    only a new or changed name is judged against the siblings' names. A new region has no rows
+    to read."""
     rows = MountainRegionTranslationRecord.objects.filter(region_id=region_id)
     stored = [] if new else [to_region_translation(record) for record in rows]
     after = region_translations_after(stored, name)
 
+    written = [translation for translation in after if translation not in stored]
+    for translation in written:
+        _require_free_translated_name(parent_id, region_id, translation)
+
     replaced = {translation.locale for translation in stored if translation not in after}
     if replaced:
         rows.filter(locale__in=replaced).delete()
-    written = [translation for translation in after if translation not in stored]
     if written:
         MountainRegionTranslationRecord.objects.bulk_create(
             region_translation_record(region_id, translation) for translation in written

@@ -359,14 +359,35 @@ def region_record(
     )
 
 
-def translated_columns(texts: Mapping[str, object], fields: Iterable[str]) -> dict[str, str | None]:
+def translated_columns(
+    texts: Mapping[str, object],
+    fields: Iterable[str],
+    locales: Iterable[str] = COLUMN_LOCALES,
+) -> dict[str, str | None]:
     """The per-language columns that mirror texts, keyed by locale: null for a locale without
     one."""
     return {
         f"{field}_{locale}": None if locale not in texts else getattr(texts[locale], field)
         for field in fields
-        for locale in COLUMN_LOCALES
+        for locale in locales
     }
+
+
+def mountain_mirror_columns(
+    texts: Mapping[str, MountainTranslationText],
+    *,
+    summary_en: str | None,
+    description_en: str | None,
+    locales: Iterable[str] = COLUMN_LOCALES,
+) -> dict[str, str | None]:
+    """The mountain's per-language columns for texts (mirrored_texts). A field the English lacks
+    is null whatever a translation holds, which is what the columns' CHECKs require."""
+    columns = translated_columns(texts, _PUBLISHED_FIELDS, locales)
+    for field, english in (("summary", summary_en), ("description", description_en)):
+        if english is None:
+            columns.update({f"{field}_{locale}": None for locale in locales})
+
+    return columns
 
 
 def _translation_text(record) -> MountainTranslationText:
@@ -537,9 +558,10 @@ def mountain_record(entry: CatalogMountain, region_ids: Mapping[str, UUID]) -> M
         region_id=None if mountain.region is None else region_ids[mountain.region.region.slug],
         summary_en=None if mountain.summary is None else mountain.summary.en,
         description_en=None if mountain.description is None else mountain.description.en,
-        **translated_columns(
+        **mountain_mirror_columns(
             mirrored_texts(entry.translations, entry.translation_drafts),
-            ("name", "summary", "description"),
+            summary_en=None if mountain.summary is None else mountain.summary.en,
+            description_en=None if mountain.description is None else mountain.description.en,
         ),
         **camera_columns(mountain.camera),
         osm_node_id=mountain.osm_node_id,

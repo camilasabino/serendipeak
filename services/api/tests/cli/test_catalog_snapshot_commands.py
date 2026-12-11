@@ -326,6 +326,22 @@ def test_a_snapshot_restores_published_translations_and_drafts_side_by_side(expo
     assert MountainRecord.objects.get(slug="tall-peak").summary_es == "Un pico alto."
 
 
+def test_a_translation_whose_english_was_removed_survives_an_export_and_a_restore(source, tmp_path):
+    MountainRecord.objects.filter(slug="tall-peak").update(
+        summary_en=None, summary_es=None, summary_pt=None
+    )
+    path = tmp_path / "catalog.json"
+    stdout, _ = run("export_catalog_snapshot", "--output", str(path))
+    empty_catalog()
+
+    stdout, _ = run("load_catalog_snapshot", "--input", str(path), "--sha256", checksum_of(stdout))
+
+    assert "Loaded and verified: the catalog matches the snapshot." in stdout
+    published = MountainTranslationRecord.objects.get(mountain__slug="tall-peak", locale="es")
+    assert published.summary == "Un pico alto."
+    assert MountainRecord.objects.get(slug="tall-peak").summary_es is None
+
+
 def test_a_version_one_snapshot_still_loads_and_leaves_every_description_absent(source, tmp_path):
     legacy, checksum = legacy_file(tmp_path, 1)
     empty_catalog()

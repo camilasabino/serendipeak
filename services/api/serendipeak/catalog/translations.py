@@ -12,13 +12,34 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from uuid import UUID
 
+from serendipeak.catalog.canonical_json import content_sha256
+from serendipeak.catalog.description import description_violations
 from serendipeak.catalog.localization import LocalizedText
-from serendipeak.errors import DomainError
+from serendipeak.catalog.plain_text import is_line_break_or_control, trim
+from serendipeak.catalog.summary import summary_violations
+from serendipeak.errors import ApplicationError, DomainError
 
 # Portuguese is stored but never offered: it keeps texts written before translations had their
 # own records. The database checks the same list.
 TRANSLATION_LOCALES = ("es", "pt")
+# The locales editors work in.
+EDITORIAL_LOCALES = ("es",)
+
+
+class UnsupportedEditorialLocale(ApplicationError):
+    def __init__(self, locale: str):
+        super().__init__(
+            f"{locale!r} is not one of the editorial locales {', '.join(EDITORIAL_LOCALES)}"
+        )
+        self.locale = locale
+
+
+def require_editorial_locale(locale: str) -> None:
+    """Raises UnsupportedEditorialLocale unless locale is exactly one of EDITORIAL_LOCALES."""
+    if locale not in EDITORIAL_LOCALES:
+        raise UnsupportedEditorialLocale(locale)
 
 
 class TranslatedField(StrEnum):
@@ -47,6 +68,11 @@ class SourceText:
     name: str
     summary: str | None
     description: str | None
+
+    @property
+    def revision(self) -> str:
+        """Identifies this exact English, so a writer can show which one it was looking at."""
+        return content_sha256([self.name, self.summary, self.description])
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,12 +140,48 @@ class TranslationViolationKind(StrEnum):
     MISSING = "missing"
     WITHOUT_ENGLISH = "without_english"
     NEEDS_REVIEW = "needs_review"
+    INVALID = "invalid"
 
 
 @dataclass(frozen=True, slots=True)
 class TranslationViolation:
     field: TranslatedField
     kind: TranslationViolationKind
+    # For INVALID, the editorial rules the text breaks.
+    rules: tuple[str, ...] = ()
+
+
+class NameViolation(StrEnum):
+    BLANK = "blank"
+    NOT_TRIMMED = "not_trimmed"
+    CONTROL_CHARACTER = "control_character"
+
+
+def name_violations(name: str) -> tuple[NameViolation, ...]:
+    if not trim(name):
+        return (NameViolation.BLANK,)
+
+    violations = []
+    if trim(name) != name:
+        violations.append(NameViolation.NOT_TRIMMED)
+    if any(is_line_break_or_control(character) for character in name):
+        violations.append(NameViolation.CONTROL_CHARACTER)
+
+    return tuple(violations)
+
+
+def text_rule_violations(
+    field: TranslatedField, text: str, *, published_summary: str | None = None
+) -> tuple[str, ...]:
+    """The editorial rules a translated text breaks, which are those of the English one. A summary
+    equal to the published one is not judged against the length limit."""
+    match field:
+        case TranslatedField.NAME:
+            return name_violations(text)
+        case TranslatedField.SUMMARY:
+            return summary_violations(text, stored=published_summary)
+        case TranslatedField.DESCRIPTION:
+            return description_violations(text)
 
 
 class TranslationNotPublishable(DomainError):
@@ -154,39 +216,51 @@ def fields_needing_review(
 
 
 def publication_violations(
-    text: MountainTranslationText, source: SourceText
+    text: MountainTranslationText, source: SourceText, *, published_summary: str | None = None
 ) -> tuple[TranslationViolation, ...]:
     """What keeps text from being published over source, the English stored when it is judged.
 
-    Each field must be present exactly when the English has it, and reviewed against the English
-    as it is now: a source recorded against older English means the editor never saw this one.
+    Each field must be present exactly when the English has it, follow the editorial rules, and be
+    reviewed against the English as it is now: a source recorded against older English means the
+    editor never saw this one. One violation is reported per field, in that order of precedence.
     """
     violations = []
     for field in TranslatedField:
         english = getattr(source, field.value)
         translated = getattr(text, field.value)
+        rules: tuple[str, ...] = ()
+        if translated is not None:
+            rules = text_rule_violations(field, translated, published_summary=published_summary)
+
         if english is not None and translated is None:
             kind = TranslationViolationKind.MISSING
         elif english is None and translated is not None:
             kind = TranslationViolationKind.WITHOUT_ENGLISH
+        elif rules:
+            kind = TranslationViolationKind.INVALID
         elif getattr(text, f"{field.value}_source") != english:
             kind = TranslationViolationKind.NEEDS_REVIEW
         else:
             continue
-        violations.append(TranslationViolation(field, kind))
+        reported = rules if kind is TranslationViolationKind.INVALID else ()
+        violations.append(TranslationViolation(field, kind, reported))
 
     return tuple(violations)
 
 
 def publish(
-    draft: MountainTranslationDraft, source: SourceText, now: datetime
+    draft: MountainTranslationDraft,
+    source: SourceText,
+    now: datetime,
+    *,
+    published_summary: str | None = None,
 ) -> MountainTranslation:
     """The translation that replaces any published one of the draft's locale, after which the
     draft is removed. It keeps the draft's texts and sources as they are.
 
     Raises TranslationNotPublishable.
     """
-    violations = publication_violations(draft.text, source)
+    violations = publication_violations(draft.text, source, published_summary=published_summary)
     if violations:
         raise TranslationNotPublishable(draft.locale, violations)
 
@@ -227,6 +301,78 @@ def mirrored_texts(
     return texts
 
 
+@dataclass(frozen=True, slots=True)
+class TranslationVersion:
+    """Which records a mountain has in a locale, and as of when. A change made from an older
+    version would act on records its author never saw."""
+
+    draft_updated_at: datetime | None = None
+    published_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class MountainTranslationState:
+    """The editorial state of one mountain in one locale, beside the current English."""
+
+    mountain_id: UUID
+    locale: str
+    source: SourceText
+    published: MountainTranslation | None = None
+    draft: MountainTranslationDraft | None = None
+
+    @property
+    def version(self) -> TranslationVersion:
+        return TranslationVersion(
+            draft_updated_at=None if self.draft is None else self.draft.updated_at,
+            published_at=None if self.published is None else self.published.published_at,
+        )
+
+    @property
+    def published_fields_needing_review(self) -> tuple[TranslatedField, ...]:
+        if self.published is None:
+            return ()
+
+        return fields_needing_review(self.published.text, self.source)
+
+    @property
+    def draft_fields_needing_review(self) -> tuple[TranslatedField, ...]:
+        if self.draft is None:
+            return ()
+
+        return fields_needing_review(self.draft.text, self.source)
+
+    @property
+    def draft_publication_violations(self) -> tuple[TranslationViolation, ...]:
+        """What keeps the draft from being published; empty without a draft."""
+        if self.draft is None:
+            return ()
+
+        return publication_violations(
+            self.draft.text, self.source, published_summary=self.published_summary
+        )
+
+    @property
+    def published_summary(self) -> str | None:
+        return None if self.published is None else self.published.text.summary
+
+    @property
+    def discard_loses_only_copy(self) -> bool:
+        """Whether discarding the draft would delete text stored nowhere else."""
+        return self.draft is not None and self.published is None
+
+    @property
+    def withdrawal_loses_published_text(self) -> bool:
+        """Whether withdrawing would drop published text that is stored nowhere else: a draft is
+        kept as it is, and there is no history."""
+        if self.published is None or self.draft is None:
+            return False
+
+        return any(
+            getattr(self.draft.text, field.value) != getattr(self.published.text, field.value)
+            for field in TranslatedField
+        )
+
+
 def mirrored_field(
     english: str | None, texts: Mapping[str, MountainTranslationText], field: TranslatedField
 ) -> LocalizedText | None:
@@ -241,6 +387,31 @@ def mirrored_field(
 
 def region_name_needs_review(translation: MountainRegionTranslation, english_name: str) -> bool:
     return translation.name_source != english_name
+
+
+@dataclass(frozen=True, slots=True)
+class RegionTranslationState:
+    """The editorial state of one region name in one locale, beside the current English."""
+
+    region_id: UUID
+    locale: str
+    english_name: str
+    translation: MountainRegionTranslation | None = None
+
+    @property
+    def revision(self) -> str:
+        """Identifies the stored translation, or its absence."""
+        stored = self.translation
+        content = None if stored is None else [stored.name, stored.name_source, stored.article]
+
+        return content_sha256(content)
+
+    @property
+    def needs_review(self) -> bool:
+        if self.translation is None:
+            return False
+
+        return region_name_needs_review(self.translation, self.english_name)
 
 
 def region_translations_after(
