@@ -1,6 +1,6 @@
 # Deployment and operations
 
-How SerendiPeak runs in production on Railway, Cloudflare R2 and PostgreSQL/PostGIS, how to change it safely, and how to recover it. It also describes how to initialize a new environment from a catalog snapshot, which is the path for disaster recovery and for a second environment.
+How SerendiPeak runs in production on Railway, Cloudflare and PostgreSQL/PostGIS, how to change it safely, and how to recover it. It also describes how to initialize a new environment from a catalog snapshot, which is the path for disaster recovery and for a second environment.
 
 Nothing in this file is a credential. Values in `<angle brackets>` are chosen by the operator and never committed. Commands run from the repository root unless a `cd` says otherwise. For environment variables and application behavior see the [developer reference](engineering/developer-reference.md).
 
@@ -34,7 +34,7 @@ This runbook documents procedures and shapes. Keep these in the owner's private 
 | `offsite-backup` (not yet created) | cron service built from `services/offsite-backup`; copies the originals, renditions and dumps to Backblaze B2 | never                                       |
 | B2 bucket `<offsite-bucket>`   | private independent copy (`originals/`, `media/`, `db-backups/`, `manifests/`)                                       | never                                       |
 
-`WEB_ORIGIN` and `CORS_ALLOWED_ORIGIN` are single origins and must name the web origin in use. The web build inlines the API origin, so changing the API host needs a new web build. A custom domain on an R2 bucket needs the zone, or a Cloudflare-supported partial setup for that hostname, on Cloudflare.
+`WEB_ORIGIN` and `CORS_ALLOWED_ORIGIN` are single origins and must name the web origin in use. The web build inlines the API origin, so changing the API host needs a new web build. A custom domain on an R2 bucket needs the zone, or a Cloudflare-supported partial setup for that hostname, on Cloudflare. `www.serendipeak.com` is not one of these origins; it redirects to the apex ([Public DNS](#public-dns)).
 
 ### Former hostnames
 
@@ -57,6 +57,34 @@ The operator's DNS checks returned no records for all three names. `https://sere
 - **Media.** Reattach `media.serendipeak.camilasabino.dev` to `serendipeak-media`. Leave `MEDIA_PUBLIC_BASE_URL` at `https://media.serendipeak.com` unless the application should publish the former host again; only then set the variable and restart `api`.
 - **API.** Restore its Cloudflare DNS record, add the hostname to `ALLOWED_HOSTS`, redeploy `api`, and reattach the Railway custom domain. Leave `healthcheck.railway.app` in the list.
 - **Web.** Restore the Cloudflare 301 to `https://serendipeak.com`. Pages still load on that origin, so restoring the redirect does not by itself change the Cesium token. Putting a former origin back on the token allowlist follows "Cesium ion token".
+
+## Public DNS
+
+The zone is on Cloudflare. `serendipeak.com` (apex) and `api.serendipeak.com` are DNS only, so their traffic reaches Railway directly and `TRUSTED_PROXY_HOPS` stays `1` (see [Trusting forwarded headers](#trusting-forwarded-headers)). `media.serendipeak.com` is the R2 custom domain in [R2 buckets and media domain](#3-r2-buckets-and-media-domain).
+
+### www redirect
+
+`www.serendipeak.com` is a proxied Cloudflare A record for `192.0.2.1`. A Cloudflare Single Redirect answers HTTP and HTTPS with `301` to `https://serendipeak.com` and preserves the path and query. The web service does not generate the redirect. `192.0.2.1` is not a Railway origin and the application does not serve it. The record is proxied so Cloudflare answers the redirect. The apex and the API stay DNS only on their own records. Proxying the API would add a hop in front of Railway.
+
+HTTP and HTTPS were both checked. Each returns `301` to `https://serendipeak.com` and keeps the path and query. The commands under [Smoke checks](#smoke-checks) repeat that check.
+
+### DNSSEC
+
+DNSSEC is enabled on Cloudflare. `DNSKEY` and `RRSIG` records at the zone were checked. The chain is not fully validated. Publication of the parent DS record, and authentication by a validating recursive resolver, are still unconfirmed. Until both are confirmed, treat the zone as signed at Cloudflare and not as authenticated to resolvers.
+
+### Mail
+
+`serendipeak.com` does not send or receive mail. These records are published and were checked:
+
+| Name      | Type | Value                                                  |
+| --------- | ---- | ------------------------------------------------------ |
+| `@`       | TXT  | `v=spf1 -all`                                          |
+| `_dmarc`  | TXT  | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s`       |
+| `@`       | MX   | priority `0`, target `.`                               |
+
+The MX target `.` is a null MX: it announces that the domain accepts no mail. The SPF record authorizes no sending host (`-all`). The DMARC record tells receivers to reject mail that fails DMARC for this name (`p=reject`) and its subdomains (`sp=reject`), using strict DKIM and SPF alignment (`adkim=s`, `aspf=s`). Deploy-failure and monitor mail in this runbook is sent by Railway and Better Stack, not from `serendipeak.com`.
+
+If the domain starts to send or receive mail, revisit these three records before that service is used. Left unchanged, they reject its mail.
 
 ## Operator shell
 
@@ -109,7 +137,7 @@ openssl rand -base64 48   # PREVIEW_SIGNING_KEY
 | `MEDIA_PUBLIC_BUCKET`, `MEDIA_ORIGINALS_BUCKET`                                 | `serendipeak-media`, `<originals-bucket>`                                                                                                |
 | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS`                                           | `35` (Gunicorn waits up to 30 s for in-flight requests)                                                                                  |
 | `WEB_CONCURRENCY`                                                               | optional, default `2`                                                                                                                    |
-| `SECURE_HSTS_SECONDS`                                                           | optional, unset by default. `0` sends `max-age=0`. Otherwise the lifetime in seconds, raised in steps (`300`, `86400`, `604800`, `31536000`). Read when the process starts. See [Strict-Transport-Security](#strict-transport-security) |
+| `SECURE_HSTS_SECONDS`                                                           | `31536000` in production. Runtime: the process reads it when it starts, so a change needs a redeploy of the existing image, not a new build. `0` sends `max-age=0`. Unset sends no header. See [Strict-Transport-Security](#strict-transport-security) |
 
 **`web`** (build arguments: a change needs a new build):
 
@@ -118,7 +146,7 @@ openssl rand -base64 48   # PREVIEW_SIGNING_KEY
 | `NEXT_PUBLIC_API_BASE_URL`        | `https://api.serendipeak.com` (the build fails unless it is an `https` origin)                                                  |
 | `NEXT_PUBLIC_CESIUM_ION_TOKEN`    | a Cesium ion token for `https://serendipeak.com` (see "Cesium ion token"). The build fails when empty; the value ships to every browser and is never committed |
 | `NEXT_PUBLIC_CESIUM_IMAGERY_MODE` | unset (`world` in production)                                                                                                                |
-| `SECURE_HSTS_SECONDS`             | optional. Unset or blank sends no HSTS. `0` bakes `max-age=0`. A positive integer bakes that lifetime. The running container does not read it; changing it needs a new build. See [Strict-Transport-Security](#strict-transport-security) |
+| `SECURE_HSTS_SECONDS`             | `31536000` in the production image. Build argument, not a runtime variable and not inlined into the browser bundle. Unset or blank sends no header. `0` bakes `max-age=0`. The running container does not read it; changing it needs a new build. See [Strict-Transport-Security](#strict-transport-security) |
 
 ### Cesium ion token
 
@@ -647,6 +675,7 @@ Set `API=https://api.serendipeak.com`, `WEB=https://serendipeak.com`, `MEDIA=htt
 **HTTPS, hosts and forwarded headers**
 
 ```sh
+curl -sI  "http://serendipeak.com/" | head -1                        # 301 to https
 curl -sI  "http://api.serendipeak.com/healthz" | head -1            # 301 to https
 curl -si  "$API/healthz" | head -1                                               # 200
 curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: evil.example' "$API/healthz" # 400 or an edge error, never 200
@@ -694,16 +723,17 @@ A sitemap that answers 500 means `SITE_ORIGIN` is missing or invalid on `web`; a
 
 **Preview**: in the Studio, preview a draft from its page. The web opens it with the draft visible; a fresh browser context requesting the same URL gets the public 404; the preview cookie is `Secure; HttpOnly`, scoped to that mountain and expires in 15 minutes; no token appears in a URL or in the page source.
 
-**HSTS** (only after `SECURE_HSTS_SECONDS` is set on production `api` and baked into production `web`; until then each count below is `0`):
+**HSTS.** Production `api` reads `SECURE_HSTS_SECONDS=31536000` when the process starts. Production `web` was built with the same value, so the header is fixed in that image. On the verified HTTPS endpoints the header appears exactly once, as `max-age=31536000`, without `includeSubDomains` or `preload`. Plain HTTP to the production web and API hosts answers `301` to HTTPS and does not carry the header. The platform health check on `healthcheck.railway.app` stays exempt.
 
 ```sh
-curl -sI "$WEB/" | grep -ci '^strict-transport-security:'                 # 1, exactly max-age=<seconds>, once
+curl -sI "$WEB/" | grep -ci '^strict-transport-security:'                 # 1, exactly max-age=31536000, once
 curl -sI "$API/healthz" | grep -ci '^strict-transport-security:'          # 1, the same value
 curl -sI "$API/api/v1/mountains" | grep -ci '^strict-transport-security:'  # 1, the same value
-curl -sI "http://api.serendipeak.com/healthz" | grep -ci '^strict-transport-security:'  # 0
+curl -sI "http://serendipeak.com/" | grep -ci '^strict-transport-security:'  # 0; status 301
+curl -sI "http://api.serendipeak.com/healthz" | grep -ci '^strict-transport-security:'  # 0; status 301
 ```
 
-The value must not contain `includeSubDomains` or `preload`. `www` and `$MEDIA` are checked with the full procedure under [Strict-Transport-Security](#strict-transport-security): this rollout does not add a header on either host.
+The value must not contain `includeSubDomains` or `preload`. `www` and `$MEDIA` are checked with the full procedure under [Strict-Transport-Security](#strict-transport-security). The application does not add a header on either host. A header from Cloudflare or R2, if one is present, stays as it is.
 
 ## 7. Rollback and recovery
 
@@ -737,56 +767,62 @@ CSRF stays on for every Studio form, cookies are `Secure` and scoped to `/studio
 
 ## Web security headers
 
-The web service sends `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options`, `Permissions-Policy` and an enforced Content-Security-Policy limited to `base-uri`, `form-action`, `frame-ancestors` and `object-src`, which fetch nothing and cannot affect the globe. HSTS is a separate header, off until `SECURE_HSTS_SECONDS` is set for the build; see [Strict-Transport-Security](#strict-transport-security).
+The web service sends `X-Content-Type-Options`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options`, `Permissions-Policy` and an enforced Content-Security-Policy limited to `base-uri`, `form-action`, `frame-ancestors` and `object-src`, which fetch nothing and cannot affect the globe. HSTS is a separate header. The production image sends `max-age=31536000` with no `includeSubDomains` and no `preload`, from the build-time setting; see [Strict-Transport-Security](#strict-transport-security).
 
 A fuller policy (`script-src`, `worker-src`, `connect-src`, `img-src`) is sent as `Content-Security-Policy-Report-Only`. It has no reporting endpoint, so violations show only in a browser console. Before enforcing it, load a mountain page (also with its **Topo** map open) and the camera editor on the production origin with the real Cesium ion token and read the console: every ion, imagery, terrain and media origin that is blocked must be added first. Enforcing without `'unsafe-inline'` for scripts additionally needs per-request nonces, which turns the statically built pages into dynamic ones.
 
 ## Strict-Transport-Security
 
-`api` and `web` can each send `Strict-Transport-Security` for their own host. The header is `max-age=<seconds>` and nothing else: no `includeSubDomains`, no `preload`. The hosts are independent. A policy stored for `serendipeak.com` does not apply to `api.serendipeak.com`, `www.serendipeak.com` or `media.serendipeak.com`, and a policy stored for the API does not apply to the apex.
+`api` and `web` each send `Strict-Transport-Security` for their own host. The header is `max-age=<seconds>` and nothing else: `includeSubDomains` and `preload` stay off. The hosts are independent. A policy stored for `serendipeak.com` does not apply to `api.serendipeak.com`, `www.serendipeak.com` or `media.serendipeak.com`, and a policy stored for the API does not apply to the apex.
+
+Production is `max-age=31536000` (one year) on both services. The two settings are not the same kind of variable. On `api`, `SECURE_HSTS_SECONDS` is read when the process starts. On `web`, the same name is a build argument: `headers()` stores the header in the image, and the running container does not read it.
 
 The variable is `SECURE_HSTS_SECONDS`.
 
 | Value | What is sent |
 | ----- | ------------ |
-| unset | No header. This is the default for local development, tests, CI, preview services and production until the variable is set on that service. |
+| unset | No header. This is the default for local development, tests, CI and preview services. Production `api` and `web` are set. |
 | `0` | `max-age=0` on HTTPS responses. This is how a browser is told to drop a policy it already stored. |
-| a positive integer | `max-age` of that many seconds. The steps are `300`, `86400`, `604800` and `31536000`. |
+| a positive integer | `max-age` of that many seconds. Production is `31536000`. |
 
 Browsers ignore the header on plain HTTP. Taking the header away later does not clear a policy a browser has already stored. It keeps using that policy until the stored lifetime ends, or until an HTTPS response for that same host carries `max-age=0`.
 
+On the verified production HTTPS endpoints the header is present exactly once, as `strict-transport-security: max-age=31536000`, without `includeSubDomains` or `preload`. Plain HTTP to the public web and API hosts answers `301` to HTTPS and carries no HSTS header. `300` (five minutes) was checked before the lifetime was set directly to one year. The one-day and seven-day values were not deployed.
+
 ### API
 
-The process reads the variable when it starts. Redeploying the existing image is enough; the value is not baked into the image. Django adds the header only to requests it considers HTTPS. That is still `TRUSTED_PROXY_HOPS` above `0` and `X-Forwarded-Proto` equal to `https`, as in [Trusting forwarded headers](#trusting-forwarded-headers). `http`, an empty value or a list such as `http, https` stays insecure, is redirected, and carries no HSTS header. Nothing here trusts a client-supplied forwarding header beyond that one exact value, and `X-Forwarded-Host` stays untrusted.
+The process reads the variable when it starts. Redeploying the existing image is enough; the value is not baked into the image. Production `api` is `SECURE_HSTS_SECONDS=31536000`, next to `TRUSTED_PROXY_HOPS=1`. Django adds the header only to requests it considers HTTPS. That is still `TRUSTED_PROXY_HOPS` above `0` and `X-Forwarded-Proto` equal to `https`, as in [Trusting forwarded headers](#trusting-forwarded-headers). `http`, an empty value or a list such as `http, https` stays insecure, is redirected, and carries no HSTS header. Nothing here trusts a client-supplied forwarding header beyond that one exact value, and `X-Forwarded-Host` stays untrusted.
 
-The platform health check arrives over plain HTTP with no forwarding header, is exempt from the HTTPS redirect, and has no HSTS header. The same path through the public HTTPS edge does carry the header, because that request is HTTPS. Studio pages and public API responses on HTTPS carry the same host header. Cookies, CSRF, CORS and the Studio's own headers are unchanged. The security middleware still does not add `X-Content-Type-Options`, `Referrer-Policy` or `Cross-Origin-Opener-Policy` to the public API.
+The platform health check arrives over plain HTTP with no forwarding header, is exempt from the HTTPS redirect, and has no HSTS header. The same path through the public HTTPS edge does carry the header, because that request is HTTPS. Public plain HTTP to `api.serendipeak.com` answers `301` to HTTPS. Studio pages and public API responses on HTTPS carry the same host header. Cookies, CSRF, CORS and the Studio's own headers are unchanged. The security middleware still does not add `X-Content-Type-Options`, `Referrer-Policy` or `Cross-Origin-Opener-Policy` to the public API.
 
 The variable is refused at startup in development, and in production when `TRUSTED_PROXY_HOPS` is `0`. A blank value is also refused. A positive lifetime that the process could never send would be a silent skip, and so is an explicit `0` that would never be sent. `SECURE_HSTS_INCLUDE_SUBDOMAINS` and `SECURE_HSTS_PRELOAD` stay false. Django itself omits the header when the lifetime is `0`, so the middleware sends `max-age=0` only in that case, and only when the header is not already present.
 
-On Railway, set `SECURE_HSTS_SECONDS` on the `api` service next to the existing `TRUSTED_PROXY_HOPS=1`. Do not add a TCP proxy and do not place another proxy in front of Railway. If the conditions in "Trusting forwarded headers" stop holding, set `TRUSTED_PROXY_HOPS=0`, list the public origin in `CSRF_TRUSTED_ORIGINS`, and leave `SECURE_HSTS_SECONDS` unset. The process refuses the combination. HSTS would then have to be added at an edge this deployment does not use.
+Do not add a TCP proxy and do not place another proxy in front of Railway. If the conditions in "Trusting forwarded headers" stop holding, set `TRUSTED_PROXY_HOPS=0`, list the public origin in `CSRF_TRUSTED_ORIGINS`, and leave `SECURE_HSTS_SECONDS` unset. The process refuses the combination. HSTS would then have to be added at an edge this deployment does not use.
 
 ### Web
 
-`headers()` runs during `next build`. Next stores the list in the build, and `next start` serves that list. Changing the variable on a running container does nothing until the image is built again. The Dockerfile declares `SECURE_HSTS_SECONDS` as a build argument beside `NEXT_PUBLIC_API_BASE_URL`. It is not a `NEXT_PUBLIC_` value, so it is not inlined into the browser bundle, and the runtime stage does not receive it.
+`headers()` runs during `next build`. Next stores the list in the build, and `next start` serves that list. Changing the variable on a running container does nothing until the image is built again. The Dockerfile declares `SECURE_HSTS_SECONDS` as a build argument beside `NEXT_PUBLIC_API_BASE_URL`. It is not a `NEXT_PUBLIC_` value, so it is not inlined into the browser bundle, and the runtime stage does not receive it. On `api` the process reads the same variable at startup, and a redeploy of the existing image applies a new value.
 
-On Railway, set the variable on the `web` service so the image build can see it, then deploy a new build. Leave it unset on preview services and in local development. An omitted or blank build argument sends no header: an omitted Docker argument arrives as a blank, and a blank is the same as unset so an ordinary image build keeps working. Any other malformed value fails the build. `next dev` and the test runner refuse a set value, so a development shell cannot look configured while sending nothing. The camera editor (`/editorial/camera`) and the preview routes are covered by the site-wide rule. Their `Cache-Control`, `X-Robots-Tag`, referrer policy and content-security policies are unchanged, and the HSTS header is not repeated on those extra rules.
+Production `web` was built with `SECURE_HSTS_SECONDS=31536000`. A different lifetime needs that variable on the `web` service at build time and a new image. Leave it unset on preview services and in local development. An omitted or blank build argument sends no header: an omitted Docker argument arrives as a blank, and a blank is the same as unset so an ordinary image build keeps working. Any other malformed value fails the build. `next dev` and the test runner refuse a set value, so a development shell cannot look configured while sending nothing. The camera editor (`/editorial/camera`) and the preview routes are covered by the site-wide rule. Their `Cache-Control`, `X-Robots-Tag`, referrer policy and content-security policies are unchanged, and the HSTS header is not repeated on those extra rules.
 
-The web service does not read `X-Forwarded-Proto`. Railway terminates TLS, and this header list is static in the same way as the other security headers. Browsers ignore the header on the plain-HTTP health check (`/brand/serendipeak-mark.png`). Public responses are HTTPS because the edge redirects plain HTTP before it reaches the application.
+The web service does not read `X-Forwarded-Proto`. Railway terminates TLS, and this header list is static in the same way as the other security headers. Browsers ignore the header on the plain-HTTP health check (`/brand/serendipeak-mark.png`). Public responses are HTTPS because the edge redirects plain HTTP to HTTPS with `301` before it reaches the application.
 
-### Rollout
+### Optional rollout
 
-Set one step on production `api` and production `web` together. Redeploy `api` and build `web` again. Run the smoke checks before the next step. Do not skip a step: a browser that has stored a long lifetime keeps it until that lifetime ends or until it receives `max-age=0` over HTTPS.
+A longer lifetime can be introduced in steps, so a problem shows up while browsers still hold only a short policy. A browser that has stored a long lifetime keeps it until that lifetime ends or until it receives `max-age=0` over HTTPS. These steps are optional. Production did not use the middle ones: `300` was checked, then the value was set directly to `31536000`.
+
+To follow the steps on a new environment, or when raising the lifetime again after a rollback, set one step on `api` and `web` together. Redeploy `api` (it reads the variable at startup) and build `web` again (it bakes the variable). Run the smoke checks before the next step.
 
 1. `300` (five minutes).
 2. `86400` (one day), after the five-minute policy has been in use without an HTTPS failure.
 3. `604800` (seven days).
 4. `31536000` (one year). Stop here.
 
-Do not add `includeSubDomains` or `preload` at any step.
+Leave `includeSubDomains` and `preload` off at every step.
 
 ### Smoke checks
 
-After the step just deployed, with `API`, `WEB` and `MEDIA` set as in [Smoke tests](#6-smoke-tests):
+After a change to the lifetime, with `API`, `WEB` and `MEDIA` set as in [Smoke tests](#6-smoke-tests). The production lifetime these checks compare against is `31536000`:
 
 ```sh
 curl -sI "$WEB/" | grep -i '^strict-transport-security:'
@@ -795,27 +831,28 @@ curl -sI "$API/healthz" | grep -i '^strict-transport-security:'
 curl -sI "$API/api/v1/mountains" | grep -i '^strict-transport-security:'
 ```
 
-Each matching line is exactly `strict-transport-security: max-age=<seconds>`, once. It does not contain `includeSubDomains` or `preload`. A second line would mean the header was added twice. The web response still carries `x-content-type-options`, `x-frame-options`, `content-security-policy` and `permissions-policy`. An API response still carries `access-control-allow-origin` only for `$WEB` and does not gain `x-content-type-options` from the security middleware. `http://api.serendipeak.com/healthz` is a redirect to HTTPS and does not carry the header. Studio sign-in over HTTPS still sets the `Secure` cookies and still answers a valid form post.
+Each matching line is exactly `strict-transport-security: max-age=<seconds>`, once. It does not contain `includeSubDomains` or `preload`. A second line would mean the header was added twice. The web response still carries `x-content-type-options`, `x-frame-options`, `content-security-policy` and `permissions-policy`. An API response still carries `access-control-allow-origin` only for `$WEB` and does not gain `x-content-type-options` from the security middleware. `http://serendipeak.com/` and `http://api.serendipeak.com/healthz` are `301` redirects to HTTPS and do not carry the header. Studio sign-in over HTTPS still sets the `Secure` cookies and still answers a valid form post.
 
 ```sh
 curl -sI "$MEDIA/<a public rendition key>" | grep -iE '^(HTTP|strict-transport-security|cache-control)'
+curl -sI "http://www.serendipeak.com/atlas?x=1" | grep -iE '^(HTTP|location|strict-transport-security)'
 curl -sI "https://www.serendipeak.com/atlas?x=1" | grep -iE '^(HTTP|location|strict-transport-security)'
 ```
 
-The rendition is still `200` with `cache-control: public, max-age=31536000, immutable`. The `www` response is Cloudflare's `301` to `https://serendipeak.com/atlas?x=1`. Neither header is produced by `api` or `web`. If either response already carries `Strict-Transport-Security`, it comes from Cloudflare or R2 and this rollout must leave it as it was. Do not add `includeSubDomains` on the apex to cover those hosts.
+The rendition is still `200` with `cache-control: public, max-age=31536000, immutable`. Both `www` responses are Cloudflare's `301` to `https://serendipeak.com/atlas?x=1` ([www redirect](#www-redirect)). The application does not send the redirect. Whether `www` or the media host also sends `Strict-Transport-Security` was not part of the verified application check. If that header is present, it comes from Cloudflare or R2 and stays as it is. Do not add `includeSubDomains` on the apex to cover those hosts.
 
 ### Rollback
 
-Set `SECURE_HSTS_SECONDS=0` on production `api` and rebuild production `web` with `SECURE_HSTS_SECONDS=0`. Confirm the HTTPS checks show exactly `max-age=0` on both hosts, still without `includeSubDomains` or `preload`.
+Set `SECURE_HSTS_SECONDS=0` on production `api` and rebuild production `web` with `SECURE_HSTS_SECONDS=0`. Confirm the HTTPS checks show exactly `max-age=0` on both hosts, still without `includeSubDomains` or `preload`. `api` takes the new value on redeploy; `web` takes it only from the new build.
 
 Keep serving `0` so a browser that comes back drops the policy. A browser that never requests the host again keeps the previous lifetime until it expires. `max-age=0` does nothing over plain HTTP, and it does nothing for a browser that does not see it. Unsetting the variable, redeploying an older image that omits the header, or removing the header in any other way stops sending it and leaves the stored policy in place.
 
-Leave `0` in place at least as long as the lifetime currently stored, so a browser that returns only at the end of that lifetime still observes the rollback. Then unset the variable and deploy again (`api` redeploy, `web` rebuild). The header disappears. Leave `includeSubDomains` and `preload` off throughout.
+The lifetime production sends is one year (`31536000`). Leave `0` in place at least that long, so a browser that stored the one-year policy and returns only at the end of it still observes the rollback. Then unset the variable and deploy again (`api` redeploy, `web` rebuild). The header disappears. Leave `includeSubDomains` and `preload` off throughout.
 
 ### www and the media host
 
 Do not turn on `includeSubDomains` to cover `www` or the media host. On the apex that flag would also apply the apex policy to `api.serendipeak.com` and `media.serendipeak.com` in any browser that had loaded the apex. Each host is pinned on its own, or not at all.
 
-`www.serendipeak.com` is a Cloudflare `301` to `https://serendipeak.com`, and the path and query are preserved. The redirect is not generated by the web service. This change does not modify Cloudflare proxy settings, redirect rules or DNS. A browser that has only talked to `www` does not store an HSTS policy for `www`. After it follows the redirect it can store one for the apex. A plain-HTTP request to `www`, before that redirect, is outside the apex policy.
+`www.serendipeak.com` redirects as described in [www redirect](#www-redirect). The redirect is not generated by the web service, and the HSTS settings leave that redirect, its proxy status and the DNS records unchanged. The apex policy does not cover `www`, because `includeSubDomains` is off. After a browser follows the redirect it can store a policy for the apex. A plain-HTTP request to `www`, before that redirect, is outside the apex policy. The application does not send HSTS for `www`; a header on the redirect response would be Cloudflare's and was not part of the verified application check.
 
-`media.serendipeak.com` is Cloudflare R2. The application publishes `https` URLs for it and does not set a response header there. Pinning that host would be a change to Cloudflare or to the bucket, which this rollout does not make. Photograph responses keep `Cache-Control: public, max-age=31536000, immutable`.
+`media.serendipeak.com` is Cloudflare R2. The application publishes `https` URLs for it and does not set a response header there. Pinning that host would be a change to Cloudflare or to the bucket, which this deployment does not make. Photograph responses keep `Cache-Control: public, max-age=31536000, immutable`.
