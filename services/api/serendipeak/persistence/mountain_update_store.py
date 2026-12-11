@@ -18,9 +18,17 @@ from serendipeak.catalog.new_mountain import NewMountainViolation, PhotographCre
 from serendipeak.catalog.regions import UnknownRegion
 from serendipeak.catalog.status_transitions import Gate
 from serendipeak.catalog.summary import SummaryViolation, summary_violations
+from serendipeak.catalog.translations import mirrored_texts
 from serendipeak.errors import ApplicationError
 from serendipeak.persistence.errors import translate_database_errors
-from serendipeak.persistence.mapping import image_columns, to_mountain, with_geography
+from serendipeak.persistence.mapping import (
+    image_columns,
+    mountain_mirror_columns,
+    to_mountain,
+    to_mountain_translation,
+    to_translation_draft,
+    with_geography,
+)
 from serendipeak.persistence.models import (
     ContinentRecord,
     CountryRecord,
@@ -28,6 +36,8 @@ from serendipeak.persistence.models import (
     MountainImageRecord,
     MountainRecord,
     MountainRegionRecord,
+    MountainTranslationDraftRecord,
+    MountainTranslationRecord,
 )
 from serendipeak.persistence.mountain_slugs import slug_is_unavailable
 
@@ -123,9 +133,50 @@ def _write_columns(record: MountainRecord, update: MountainUpdate) -> bool:
     if not differing:
         return False
 
-    MountainRecord.objects.filter(pk=record.pk).update(**differing)
+    # In the same statement: the CHECKs refuse a translated column whose English is gone.
+    MountainRecord.objects.filter(pk=record.pk).update(
+        **differing, **_mirror_changes(record, update)
+    )
 
     return True
+
+
+def _mirror_changes(record: MountainRecord, update: MountainUpdate) -> dict[str, str | None]:
+    """The per-language columns that follow an English summary or description appearing or
+    disappearing. The translations themselves are not touched, so their text returns to the
+    columns with the English."""
+    summary_toggled = (record.summary_en is None) != (update.summary is None)
+    description_toggled = (record.description_en is None) != (update.description is None)
+    if not summary_toggled and not description_toggled:
+        return {}
+
+    texts = mirrored_texts(
+        [
+            to_mountain_translation(row)
+            for row in MountainTranslationRecord.objects.filter(mountain_id=record.pk)
+        ],
+        [
+            to_translation_draft(row)
+            for row in MountainTranslationDraftRecord.objects.filter(mountain_id=record.pk)
+        ],
+    )
+    wanted = mountain_mirror_columns(
+        texts, summary_en=update.summary, description_en=update.description
+    )
+    toggled = tuple(
+        f"{field}_"
+        for field, changed in (
+            ("summary", summary_toggled),
+            ("description", description_toggled),
+        )
+        if changed
+    )
+
+    return {
+        column: value
+        for column, value in wanted.items()
+        if column.startswith(toggled) and getattr(record, column) != value
+    }
 
 
 def _write_country_links(mountain_id: UUID, update: MountainUpdate) -> bool:

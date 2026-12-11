@@ -248,16 +248,6 @@ def mutate(path_to, change):
             "must be a string",
         ),
         (
-            "translated description without English",
-            lambda content: tall_of(content).update(description=None),
-            "the es translation has a description the English lacks",
-        ),
-        (
-            "translated summary without English",
-            lambda content: tall_of(content).update(summary=None),
-            "the es translation has a summary the English lacks",
-        ),
-        (
             "translation in a locale that is not stored",
             lambda content: tall_of(content)["translations"].update(
                 fr=tall_of(content)["translations"]["pt"]
@@ -384,6 +374,17 @@ def test_a_content_the_catalog_could_not_hold_is_refused(description, mutation, 
 
     with pytest.raises(InvalidCatalogSnapshot, match=message):
         parsed(content)
+
+
+@pytest.mark.parametrize("member", ["summary", "description"])
+def test_a_translation_keeps_a_text_whose_english_was_removed_and_no_column_carries_it(member):
+    content = content_of()
+    tall_of(content)[member] = None
+
+    tall = next(entry for entry in parsed(content).mountains if entry.mountain.slug == "tall-peak")
+
+    assert getattr(tall.mountain, member) is None
+    assert all(getattr(translation.text, member) for translation in tall.translations)
 
 
 def test_a_region_that_is_its_own_parent_is_refused():

@@ -562,15 +562,6 @@ def _mountain(raw, label, reference, regions, region_ids):
             _text, fields["description"], f"{label} description"
         ),
     }
-    # The rule the per-language columns hold the mirrored text to. A draft behind a published
-    # translation is not mirrored, so it may still hold a text whose English was removed.
-    for member, text in english.items():
-        for locale, mirrored_text in mirrored.items():
-            if text is None and getattr(mirrored_text, member.value) is not None:
-                raise InvalidCatalogSnapshot(
-                    f"{label}: the {locale} translation has a {member} the English lacks"
-                )
-
     mountain = Mountain(
         id=_uuid(fields["id"], f"{label} id"),
         slug=slug,

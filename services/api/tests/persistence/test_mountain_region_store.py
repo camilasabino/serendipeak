@@ -9,6 +9,7 @@ from serendipeak.catalog.region_changes import (
     MountainRegionUpdate,
     NewMountainRegion,
     RegionInUse,
+    RegionNameTaken,
     RegionSlugTaken,
 )
 from serendipeak.errors import InfrastructureError
@@ -95,8 +96,8 @@ class TestQueryCounts:
     def test_update_takes_ten_statements(self):
         assert len(statements(lambda: STORE.update(id_of("annapurna"), named("Massif")))) == 10
 
-    def test_move_takes_eleven_statements(self):
-        assert len(statements(lambda: STORE.move(id_of("annapurna"), id_of("andes")))) == 11
+    def test_move_takes_twelve_statements(self):
+        assert len(statements(lambda: STORE.move(id_of("annapurna"), id_of("andes")))) == 12
 
     def test_delete_takes_fifteen_statements(self):
         assert len(statements(lambda: STORE.delete(id_of("lone-range")))) == 15
@@ -331,3 +332,140 @@ class TestTranslations:
 
 def id_of_slug(slug):
     return MountainRegionRecord.objects.get(slug=slug).id
+
+
+class TestTranslatedSiblingNames:
+    """A name in a language is unique among siblings, whichever write puts it there."""
+
+    @pytest.fixture(autouse=True)
+    def sibling_names(self):
+        for slug, locale, name in (
+            ("cordillera-blanca", "es", "Cordillera Blanca"),
+            ("annapurna", "es", "Cordillera Blanca"),
+            ("annapurna", "pt", "Cordilheira Branca"),
+        ):
+            MountainRegionTranslationRecord.objects.create(
+                region_id=id_of(slug), locale=locale, name=name
+            )
+        MountainRegionTranslationRecord.objects.filter(
+            region_id=id_of("annapurna"), locale="es"
+        ).update(name="Annapurna")
+
+    def stored(self):
+        translations = sorted(
+            MountainRegionTranslationRecord.objects.values_list("region__slug", "locale", "name")
+        )
+        columns = sorted(
+            MountainRegionRecord.objects.values_list("slug", "name_es", "name_pt", "parent__slug")
+        )
+
+        return translations, columns, parents()
+
+    def test_a_creation_with_a_sibling_translated_name_is_refused_and_writes_nothing(self):
+        before = self.stored()
+        region = NewMountainRegion(
+            slug="white-range",
+            name=LocalizedText(en="White Range", es="cordillera BLANCA"),
+            parent_id=id_of("andes"),
+        )
+
+        with pytest.raises(RegionNameTaken) as refused:
+            STORE.create(region)
+
+        assert (refused.value.parent_id, refused.value.name) == (
+            id_of("andes"),
+            "cordillera BLANCA",
+        )
+        assert self.stored() == before
+
+    def test_the_same_name_is_free_under_another_parent_and_in_another_language(self):
+        under_other = NewMountainRegion(
+            slug="white-range",
+            name=LocalizedText(en="White Range", es="Cordillera Blanca"),
+            parent_id=id_of("himalayas"),
+        )
+        other_language = NewMountainRegion(
+            slug="other-white-range",
+            name=LocalizedText(en="Other White Range", pt="Cordillera Blanca"),
+            parent_id=id_of("andes"),
+        )
+
+        STORE.create(under_other)
+        STORE.create(other_language)
+
+    def test_an_update_to_a_sibling_translated_name_is_refused_and_writes_nothing(self):
+        before = self.stored()
+        update = MountainRegionUpdate(
+            name=LocalizedText(en="Patagonian Andes", es="Cordillera Blanca")
+        )
+
+        with pytest.raises(RegionNameTaken):
+            STORE.update(id_of("patagonian-andes"), update)
+
+        assert self.stored() == before
+
+    def test_a_region_does_not_collide_with_its_own_translation(self):
+        update = MountainRegionUpdate(
+            name=LocalizedText(en="Cordillera Blanca", es="CORDILLERA BLANCA")
+        )
+
+        STORE.update(id_of("cordillera-blanca"), update)
+
+        names = MountainRegionTranslationRecord.objects.get(
+            region_id=id_of("cordillera-blanca"), locale="es"
+        )
+        assert names.name == "CORDILLERA BLANCA"
+
+    def test_an_unrelated_update_is_not_blocked_by_a_conflict_already_stored(self):
+        MountainRegionTranslationRecord.objects.filter(
+            region_id=id_of("annapurna"), locale="es"
+        ).update(name="Cordillera Blanca")
+        MountainRegionRecord.objects.filter(pk=id_of("annapurna")).update(
+            name_es="Cordillera Blanca"
+        )
+        MountainRegionRecord.objects.filter(pk=id_of("cordillera-blanca")).update(
+            name_es="Cordillera Blanca"
+        )
+        update = MountainRegionUpdate(
+            name=LocalizedText(en="Annapurna", es="Cordillera Blanca", pt="Cordilheira Branca"),
+            wikidata_id="Q4757",
+        )
+
+        STORE.update(id_of("annapurna"), update)
+
+        assert MountainRegionRecord.objects.get(pk=id_of("annapurna")).wikidata_id == "Q4757"
+
+    def test_a_move_under_a_parent_with_a_conflicting_translated_name_is_refused(self):
+        MountainRegionTranslationRecord.objects.filter(
+            region_id=id_of("annapurna"), locale="es"
+        ).update(name="cordillera blanca")
+        MountainRegionRecord.objects.filter(pk=id_of("annapurna")).update(
+            name_es="cordillera blanca"
+        )
+        before = self.stored()
+
+        with pytest.raises(RegionNameTaken) as refused:
+            STORE.move(id_of("annapurna"), id_of("andes"))
+
+        assert refused.value.parent_id == id_of("andes")
+        assert self.stored() == before
+        assert ("annapurna", "pt", "Cordilheira Branca") in before[0]
+
+    def test_a_move_judges_every_language_of_the_region(self):
+        MountainRegionTranslationRecord.objects.create(
+            region_id=id_of("patagonian-andes"), locale="pt", name="cordilheira branca"
+        )
+        before = self.stored()
+
+        with pytest.raises(RegionNameTaken):
+            STORE.move(id_of("annapurna"), id_of("andes"))
+
+        assert self.stored() == before
+
+    def test_a_move_without_a_conflict_or_to_a_root_keeps_the_translations(self):
+        before = self.stored()[0]
+
+        STORE.move(id_of("annapurna"), id_of("andes"))
+        STORE.move(id_of("annapurna"), None)
+
+        assert self.stored()[0] == before
