@@ -66,7 +66,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    "django.middleware.security.SecurityMiddleware",
+    "config.security.SecurityMiddleware",
     # Development serves static files through django.contrib.staticfiles; WhiteNoise is the
     # production server and would only warn about the missing collected directory there.
     *([] if DEBUG else ["whitenoise.middleware.WhiteNoiseMiddleware"]),
@@ -152,6 +152,17 @@ STORAGES = {
 
 def non_negative_integer(name):
     value = os.environ.get(name, "0")
+    if not value.isascii() or not value.isdecimal():
+        raise ImproperlyConfigured(f"{name} must be a non-negative integer")
+
+    return int(value)
+
+
+def configured_hsts_seconds(name):
+    """None when the variable is absent. Zero is kept: it is the rollback, not the default."""
+    if name not in os.environ:
+        return None
+    value = os.environ[name]
     if not value.isascii() or not value.isdecimal():
         raise ImproperlyConfigured(f"{name} must be a non-negative integer")
 
@@ -259,12 +270,16 @@ SECURE_REDIRECT_EXEMPT = [r"^healthz$"]
 
 # Browsers remember HSTS for the whole period and for every path of the host, so it is opt-in and
 # meant to be raised in steps. The framework sends it on secure requests only, which without a
-# trusted proxy header means never; that silent no-op is refused.
-SECURE_HSTS_SECONDS = non_negative_integer("SECURE_HSTS_SECONDS")
-if SECURE_HSTS_SECONDS and (DEBUG or not FORWARDED_PROTO_TRUSTED):
+# trusted proxy header means never; that silent no-op is refused. Unset sends nothing. An explicit
+# zero is the rollback (max-age=0): the framework would omit the header, which does not clear a
+# policy a browser has already stored, so the middleware sends that value itself.
+_hsts_seconds = configured_hsts_seconds("SECURE_HSTS_SECONDS")
+if _hsts_seconds is not None and (DEBUG or not FORWARDED_PROTO_TRUSTED):
     raise ImproperlyConfigured(
         "SECURE_HSTS_SECONDS needs a production deployment with TRUSTED_PROXY_HOPS above 0"
     )
+SECURE_HSTS_SECONDS = 0 if _hsts_seconds is None else _hsts_seconds
+HSTS_EXPLICIT_ZERO = _hsts_seconds == 0
 SECURE_HSTS_INCLUDE_SUBDOMAINS = False
 SECURE_HSTS_PRELOAD = False
 

@@ -113,7 +113,7 @@ def test_the_apps_the_studio_depends_on_are_installed_and_the_admin_is_not():
 def test_session_csrf_and_message_middleware_run_after_cors_and_before_the_views():
     middleware = settings.MIDDLEWARE
 
-    assert middleware[0] == "django.middleware.security.SecurityMiddleware"
+    assert middleware[0] == "config.security.SecurityMiddleware"
     assert middleware[1] == "corsheaders.middleware.CorsMiddleware"
     for name in (
         "django.contrib.sessions.middleware.SessionMiddleware",

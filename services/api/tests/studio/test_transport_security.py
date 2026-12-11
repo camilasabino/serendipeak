@@ -23,6 +23,7 @@ APPLIED_SETTINGS = (
     "SECURE_SSL_REDIRECT",
     "SECURE_REDIRECT_EXEMPT",
     "SECURE_HSTS_SECONDS",
+    "HSTS_EXPLICIT_ZERO",
     "SESSION_COOKIE_SECURE",
     "CSRF_COOKIE_SECURE",
 )
@@ -69,6 +70,7 @@ def test_one_trusted_proxy_makes_the_forwarded_scheme_believed_and_redirects(loa
     assert loaded["SECURE_REDIRECT_EXEMPT"] == [r"^healthz$"]
     assert loaded["CSRF_TRUSTED_ORIGINS"] == []
     assert loaded["SECURE_HSTS_SECONDS"] == 0
+    assert loaded["HSTS_EXPLICIT_ZERO"] is False
 
 
 def test_cookies_are_secure_http_only_lax_and_scoped_to_the_studio(load):
@@ -155,20 +157,44 @@ def test_hsts_is_opt_in_and_never_covers_subdomains_or_preload(load):
     loaded = load(SECURE_HSTS_SECONDS="300")
 
     assert loaded["SECURE_HSTS_SECONDS"] == 300
+    assert loaded["HSTS_EXPLICIT_ZERO"] is False
     assert loaded["SECURE_HSTS_INCLUDE_SUBDOMAINS"] is False
     assert loaded["SECURE_HSTS_PRELOAD"] is False
 
 
-def test_hsts_without_a_trusted_proxy_would_never_be_sent_and_is_refused(load):
+def test_an_explicit_zero_is_the_hsts_rollback(load):
+    loaded = load(SECURE_HSTS_SECONDS="0")
+
+    assert loaded["SECURE_HSTS_SECONDS"] == 0
+    assert loaded["HSTS_EXPLICIT_ZERO"] is True
+    assert loaded["SECURE_HSTS_INCLUDE_SUBDOMAINS"] is False
+    assert loaded["SECURE_HSTS_PRELOAD"] is False
+
+
+@pytest.mark.parametrize("value", ["300", "0"])
+def test_hsts_without_a_trusted_proxy_would_never_be_sent_and_is_refused(load, value):
     with pytest.raises(ImproperlyConfigured, match="SECURE_HSTS_SECONDS"):
         load(
             TRUSTED_PROXY_HOPS="0",
             CSRF_TRUSTED_ORIGINS="https://api.example",
-            SECURE_HSTS_SECONDS="300",
+            SECURE_HSTS_SECONDS=value,
         )
 
 
-@pytest.mark.parametrize("value", ["-1", "soon", "1.5"])
+def test_hsts_in_development_is_refused(load):
+    with pytest.raises(ImproperlyConfigured, match="SECURE_HSTS_SECONDS"):
+        load(
+            APP_ENV="development",
+            TRUSTED_PROXY_HOPS="1",
+            WEB_ORIGIN="http://localhost:3000",
+            MEDIA_STORE="filesystem",
+            MEDIA_ROOT=".media",
+            MEDIA_PUBLIC_BASE_URL="http://localhost:8000/media",
+            SECURE_HSTS_SECONDS="0",
+        )
+
+
+@pytest.mark.parametrize("value", ["-1", "soon", "1.5", "", "300 "])
 def test_a_malformed_hsts_period_is_refused(load, value):
     with pytest.raises(ImproperlyConfigured, match="SECURE_HSTS_SECONDS"):
         load(SECURE_HSTS_SECONDS=value)
@@ -203,6 +229,7 @@ def test_local_http_keeps_working(load):
     assert loaded["SECURE_PROXY_SSL_HEADER"] is None
     assert loaded["SECURE_SSL_REDIRECT"] is False
     assert loaded["SECURE_HSTS_SECONDS"] == 0
+    assert loaded["HSTS_EXPLICIT_ZERO"] is False
     assert loaded["SESSION_COOKIE_SECURE"] is False
     assert loaded["CSRF_COOKIE_SECURE"] is False
     assert loaded["CSRF_TRUSTED_ORIGINS"] == []
@@ -429,9 +456,47 @@ def test_hsts_is_sent_on_secure_requests_only(db, deploy):
 
     secure = client.get(LOGIN_URL, headers=THROUGH_PROXY)
     api = client.get("/api/v1/mountains/unknown", headers=THROUGH_PROXY)
+    plain = client.get(LOGIN_URL)
+    health = client.get("/healthz")
 
     assert secure["Strict-Transport-Security"] == "max-age=300"
+    assert "includeSubDomains" not in secure["Strict-Transport-Security"]
+    assert "preload" not in secure["Strict-Transport-Security"]
+    assert secure["X-Frame-Options"] == "DENY"
     assert api["Strict-Transport-Security"] == "max-age=300"
+    for name in ("Referrer-Policy", "Cross-Origin-Opener-Policy", "X-Content-Type-Options"):
+        assert name not in api
+    assert plain.status_code == 301
+    assert "Strict-Transport-Security" not in plain
+    assert health.status_code == 200
+    assert "Strict-Transport-Security" not in health
+
+
+def test_hsts_rollback_is_max_age_zero_over_https_only(db, deploy):
+    client = deploy(SECURE_HSTS_SECONDS="0")
+
+    secure = client.get(LOGIN_URL, headers=THROUGH_PROXY)
+    api = client.get("/api/v1/mountains/unknown", headers=THROUGH_PROXY)
+    health = client.get("/healthz", headers=THROUGH_PROXY)
+    plain = client.get("/healthz")
+
+    assert secure["Strict-Transport-Security"] == "max-age=0"
+    assert api["Strict-Transport-Security"] == "max-age=0"
+    assert health.status_code == 200
+    assert health["Strict-Transport-Security"] == "max-age=0"
+    assert plain.status_code == 200
+    assert "Strict-Transport-Security" not in plain
+    for name in ("Referrer-Policy", "Cross-Origin-Opener-Policy", "X-Content-Type-Options"):
+        assert name not in api
+
+
+def test_a_forwarded_scheme_other_than_https_does_not_receive_hsts(db, deploy):
+    client = deploy(SECURE_HSTS_SECONDS="300")
+
+    response = client.get(LOGIN_URL, headers={**THROUGH_PROXY, "x-forwarded-proto": "http, https"})
+
+    assert response.status_code == 301
+    assert "Strict-Transport-Security" not in response
 
 
 def test_no_hsts_unless_asked_for(db, deploy):

@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next';
-import { securityHeaderRules } from './src/config/securityHeaders';
+import { headerRulesForEnvironment } from './src/config/securityHeaders';
 import { DEFAULT_LOCALE, LOCALES } from './src/i18n/locales';
 
 const nextConfig: NextConfig = {
@@ -10,10 +10,9 @@ const nextConfig: NextConfig = {
 	// Always defined, so the bundler folds the diagnostics branch away when the flag is off.
 	env: { NEXT_PUBLIC_E2E_DIAGNOSTICS: process.env.NEXT_PUBLIC_E2E_DIAGNOSTICS ?? '' },
 	// The development server needs eval and websockets that a production policy would block.
+	// headers() runs at build time; next start serves the list frozen into the build.
 	async headers() {
-		return process.env.NODE_ENV === 'production'
-			? securityHeaderRules(process.env.NEXT_PUBLIC_API_BASE_URL)
-			: [];
+		return headerRulesForEnvironment(process.env);
 	},
 	distDir: process.env.NEXT_DIST_DIR ?? '.next'
 };

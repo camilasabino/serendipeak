@@ -3,6 +3,37 @@ export interface HeaderRule {
 	headers: { key: string; value: string }[];
 }
 
+export class InvalidHstsConfigError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'InvalidHstsConfigError';
+	}
+}
+
+// Unset and blank send nothing. Zero is kept: it is the HTTPS rollback (max-age=0), not "off".
+// A blank build argument is how an unset Docker ARG arrives, so it stays "off" rather than a
+// failed build. The header never carries includeSubDomains or preload.
+export function hstsMaxAge(value: string | undefined): number | undefined {
+	if (value === undefined || value === '') {
+		return undefined;
+	}
+	if (!/^\d+$/.test(value)) {
+		throw new InvalidHstsConfigError('SECURE_HSTS_SECONDS must be a non-negative integer');
+	}
+	const parsed = Number(value);
+	if (!Number.isSafeInteger(parsed)) {
+		throw new InvalidHstsConfigError('SECURE_HSTS_SECONDS must be a non-negative integer');
+	}
+	return parsed;
+}
+
+function hstsHeader(maxAge: number | undefined): HeaderRule['headers'] {
+	if (maxAge === undefined) {
+		return [];
+	}
+	return [{ key: 'Strict-Transport-Security', value: `max-age=${maxAge}` }];
+}
+
 // Directives that govern no resource fetch, so they cannot affect Cesium, WebGL or the editor.
 const ENFORCED_POLICY = [
 	"base-uri 'self'",
@@ -99,7 +130,10 @@ function referrerPolicyHeader(source: string): HeaderRule['headers'] {
 	return value ? [{ key: 'Referrer-Policy', value }] : [];
 }
 
-export function securityHeaderRules(apiBaseUrl: string | undefined): HeaderRule[] {
+export function securityHeaderRules(
+	apiBaseUrl: string | undefined,
+	hstsMaxAgeSeconds?: number
+): HeaderRule[] {
 	return [
 		{
 			source: '/:path*',
@@ -109,7 +143,8 @@ export function securityHeaderRules(apiBaseUrl: string | undefined): HeaderRule[
 				{ key: 'X-Frame-Options', value: 'DENY' },
 				{ key: 'Permissions-Policy', value: PERMISSIONS_POLICY },
 				{ key: 'Content-Security-Policy', value: ENFORCED_POLICY },
-				{ key: 'Content-Security-Policy-Report-Only', value: reportOnlyPolicy(apiBaseUrl) }
+				{ key: 'Content-Security-Policy-Report-Only', value: reportOnlyPolicy(apiBaseUrl) },
+				...hstsHeader(hstsMaxAgeSeconds)
 			]
 		},
 		...EDITORIAL_SOURCES.map((source) => ({
@@ -121,4 +156,26 @@ export function securityHeaderRules(apiBaseUrl: string | undefined): HeaderRule[
 			]
 		}))
 	];
+}
+
+export type HeaderEnvironment = {
+	NODE_ENV?: string;
+	SECURE_HSTS_SECONDS?: string;
+	NEXT_PUBLIC_API_BASE_URL?: string;
+};
+
+// Next evaluates headers() while it builds and serves that frozen list. Development and tests
+// therefore send no security headers, and a configured HSTS lifetime outside a production build
+// is refused rather than ignored.
+export function headerRulesForEnvironment(env: HeaderEnvironment): HeaderRule[] {
+	const maxAge = hstsMaxAge(env.SECURE_HSTS_SECONDS);
+	if (env.NODE_ENV !== 'production') {
+		if (maxAge !== undefined) {
+			throw new InvalidHstsConfigError(
+				'SECURE_HSTS_SECONDS needs a production build; development and tests send no HSTS'
+			);
+		}
+		return [];
+	}
+	return securityHeaderRules(env.NEXT_PUBLIC_API_BASE_URL, maxAge);
 }

@@ -12,7 +12,7 @@ def test_production_serves_static_files_through_whitenoise_right_after_the_secur
     loaded = load_production_settings(monkeypatch)
 
     assert loaded["MIDDLEWARE"][:2] == [
-        "django.middleware.security.SecurityMiddleware",
+        "config.security.SecurityMiddleware",
         WHITENOISE,
     ]
 
