@@ -19,6 +19,12 @@ from serendipeak.studio.mountain_views import (
     NewMountainView,
 )
 from serendipeak.studio.preview_views import MountainPreviewView
+from serendipeak.studio.region_translation_views import (
+    EditRegionTranslationView,
+    RegionTranslationView,
+    RemoveRegionTranslationView,
+    ReviewRegionTranslationView,
+)
 from serendipeak.studio.region_views import (
     DeleteRegionView,
     EditRegionView,
@@ -252,6 +258,46 @@ def studio_urlpatterns(
                 ),
             ),
             name="region_delete",
+        ),
+        path(
+            "regions/<str:slug>/translations/es/",
+            declare_access(
+                StudioAccess.VIEWER,
+                RegionTranslationView.as_view(
+                    administration=regions, http_method_names=["get", "head", "options"]
+                ),
+            ),
+            name="region_translation",
+        ),
+        path(
+            "regions/<str:slug>/translations/es/edit/",
+            declare_access(
+                StudioAccess.EDITOR,
+                EditRegionTranslationView.as_view(
+                    administration=regions, http_method_names=["get", "post", "options"]
+                ),
+            ),
+            name="region_translation_edit",
+        ),
+        path(
+            "regions/<str:slug>/translations/es/review/",
+            declare_access(
+                StudioAccess.EDITOR,
+                ReviewRegionTranslationView.as_view(
+                    administration=regions, http_method_names=["post", "options"]
+                ),
+            ),
+            name="region_translation_review",
+        ),
+        path(
+            "regions/<str:slug>/translations/es/remove/",
+            declare_access(
+                StudioAccess.EDITOR,
+                RemoveRegionTranslationView.as_view(
+                    administration=regions, http_method_names=["get", "post", "options"]
+                ),
+            ),
+            name="region_translation_remove",
         ),
         path(
             "daily-discoveries/",

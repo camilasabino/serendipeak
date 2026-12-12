@@ -1,0 +1,7 @@
+<div class="usage" data-usage>
+	<p class="field__label" id="usage-title">How it reads in a sentence</p>
+	<ul class="usage__list" aria-labelledby="usage-title">
+		{% for sentence in sentences %}<li lang="es" data-usage-sentence>{{ sentence }}</li>{% endfor %}
+	</ul>
+	<p class="field__help">Lists, sorting and headings use the name without the article.</p>
+</div>

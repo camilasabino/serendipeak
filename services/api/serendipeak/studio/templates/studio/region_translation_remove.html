@@ -1,0 +1,35 @@
+{% extends "studio/base.html" %}
+{% block title %}Remove the Spanish name of {{ region.name.en }}{% endblock %}
+{% block content %}
+	<nav class="breadcrumb" aria-label="Breadcrumb">
+		<a href="{% url 'studio:region_list' %}">Regions</a><span aria-hidden="true"> / </span><a href="{% url 'studio:region_detail' region.slug %}">{{ region.name.en }}</a><span aria-hidden="true"> / </span><a href="{% url 'studio:region_translation' region.slug %}">Spanish name</a>
+	</nav>
+	<header class="page-header">
+		<p class="kicker">{{ region.slug }}</p>
+		<h1 class="page-title">Remove the Spanish name of {{ region.name.en }}?</h1>
+	</header>
+	<section class="panel panel--narrow" aria-labelledby="remove-title">
+		<h2 class="panel__title" id="remove-title">What removing does</h2>
+		{% if refusal %}
+			<div class="error-summary" role="alert" tabindex="-1" autofocus aria-labelledby="refusal-title">
+				<h3 class="error-summary__title" id="refusal-title">The Spanish name was not removed</h3>
+				<p>{{ refusal }}</p>
+				<p>Give the other region a Spanish name first, or keep this one.</p>
+			</div>
+		{% endif %}
+		<ul class="plain-list">
+			<li>The Spanish name “<span lang="es">{{ translation.name }}</span>”{% if translation.article %} and its article “<span lang="es">{{ translation.article }}</span>”{% endif %} are deleted.</li>
+			<li>Readers of Spanish get the English name “<span lang="en">{{ state.english_name }}</span>” immediately, and it goes where the Spanish name was in lists and headings.</li>
+			<li>It is refused if the English name would then match a sibling’s name in Spanish, whether that is its Spanish name or its English name shown because it has no Spanish one.</li>
+			<li>Portuguese data and the English name are not touched. Mountains are not affected.</li>
+		</ul>
+		<form method="post" action="{% url 'studio:region_translation_remove' region.slug %}">
+			{% csrf_token %}
+			<input type="hidden" name="seen_revision" value="{{ state.revision }}">
+			<div class="actions">
+				<button class="button" type="submit">Remove the Spanish name</button>
+				<a class="button button--quiet" href="{% url 'studio:region_translation' region.slug %}">Cancel</a>
+			</div>
+		</form>
+	</section>
+{% endblock %}

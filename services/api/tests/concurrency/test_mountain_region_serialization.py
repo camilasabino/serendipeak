@@ -4,7 +4,6 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from django.db import IntegrityError, connection, transaction
 
-from serendipeak.catalog.localization import LocalizedText
 from serendipeak.catalog.region_changes import (
     MountainRegionUpdate,
     NewMountainRegion,
@@ -53,7 +52,7 @@ def parents():
 def new(slug, name=None, parent=None):
     return NewMountainRegion(
         slug=slug,
-        name=LocalizedText(en=name or slug.replace("-", " ").title()),
+        english_name=name or slug.replace("-", " ").title(),
         parent_id=None if parent is None else id_of(parent),
     )
 
@@ -102,7 +101,7 @@ class TestMovesAndCycles:
     def test_a_move_into_a_sibling_name_the_holder_just_took_is_refused(self):
         refusal = run_while_a_change_holds_the_lock(
             lambda: STORE.update(
-                id_of("annapurna"), MountainRegionUpdate(name=LocalizedText(en="Cordillera Blanca"))
+                id_of("annapurna"), MountainRegionUpdate(english_name="Cordillera Blanca")
             ),
             lambda: attempt(lambda: STORE.move(id_of("cordillera-blanca"), id_of("himalayas"))),
         )
@@ -168,7 +167,7 @@ class TestDeletionAgainstAssignments:
 
 WRITES = {
     "update": lambda: STORE.update(
-        id_of("annapurna"), MountainRegionUpdate(name=LocalizedText(en="Annapurna Massif"))
+        id_of("annapurna"), MountainRegionUpdate(english_name="Annapurna Massif")
     ),
     "move": lambda: STORE.move(id_of("annapurna"), id_of("andes")),
     "delete": lambda: STORE.delete(id_of("annapurna")),

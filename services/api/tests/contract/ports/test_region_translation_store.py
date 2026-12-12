@@ -18,8 +18,8 @@ from serendipeak.catalog.translation_changes import (
     NoRegionTranslation,
     TranslationChanged,
 )
-from serendipeak.catalog.translations import UnsupportedEditorialLocale
-from serendipeak.persistence.models import MountainRegionRecord
+from serendipeak.catalog.translations import MountainRegionTranslation, UnsupportedEditorialLocale
+from serendipeak.persistence.models import MountainRegionRecord, MountainRegionTranslationRecord
 from serendipeak.persistence.mountain_region_store import DjangoMountainRegionStore
 from tests.support.fakes import InMemoryRegionTranslationStore
 
@@ -30,8 +30,9 @@ TAXONOMY = ((CHAIN, None, "chain"), (ANDES, CHAIN, "andes"), (ALPS, CHAIN, "alps
 
 
 class Editor:
-    def __init__(self, store, rename_english):
+    def __init__(self, store, rename_english, seed):
         self.rename_english = rename_english
+        self.seed = seed
         self.get = GetRegionTranslation(store)
         self._save = SaveRegionTranslation(store)
         self._review = ReviewRegionTranslation(store)
@@ -75,6 +76,11 @@ def editor(request):
         def rename_english(name):
             store.regions[ANDES] = (CHAIN, name)
 
+        def seed(region_id, name):
+            store._translations[(region_id, "es")] = MountainRegionTranslation(
+                locale="es", name=name, name_source=None
+            )
+
     else:
         request.getfixturevalue("db")
         for region_id, parent, slug in TAXONOMY:
@@ -86,7 +92,14 @@ def editor(request):
         def rename_english(name):
             MountainRegionRecord.objects.filter(pk=ANDES).update(name_en=name)
 
-    return Editor(store, rename_english)
+        def seed(region_id, name):
+            # Straight into the tables, as a restored snapshot would: no judgment.
+            MountainRegionTranslationRecord.objects.create(
+                region_id=region_id, locale="es", name=name
+            )
+            MountainRegionRecord.objects.filter(pk=region_id).update(name_es=name)
+
+    return Editor(store, rename_english, seed)
 
 
 def test_a_region_without_a_translation_has_only_its_english_name(editor):
@@ -185,6 +198,49 @@ def test_a_sibling_cannot_take_the_same_translated_name(editor):
         editor.save("alpes")
 
     assert editor.state().translation is None
+
+
+def test_a_translated_name_cannot_equal_the_english_name_a_sibling_falls_back_to(editor):
+    with pytest.raises(RegionNameTaken) as refused:
+        editor.save("alps")
+
+    assert refused.value.locale == "es"
+    assert refused.value.holder_id == ALPS
+    assert refused.value.holder_is_fallback is True
+    assert editor.state().translation is None
+
+
+def test_a_sibling_with_its_own_translation_no_longer_falls_back_to_english(editor):
+    editor.save("Alpes", region_id=ALPS)
+
+    assert editor.save("Alps").translation.name == "Alps"
+
+
+def test_a_translated_name_may_equal_the_own_english_name_and_a_root_name(editor):
+    assert editor.save("Andes").translation.name == "Andes"
+    assert editor.save("Chain", region_id=CHAIN).translation.name == "Chain"
+
+
+def test_removing_a_translation_is_refused_when_the_english_name_would_clash(editor):
+    editor.save("Cordillera")
+    editor.seed(ALPS, "Andes")
+    before = editor.state()
+
+    with pytest.raises(RegionNameTaken) as refused:
+        editor.remove()
+
+    assert (refused.value.name, refused.value.locale) == ("Andes", "es")
+    assert refused.value.holder_id == ALPS
+    assert refused.value.holder_is_fallback is False
+    assert editor.state() == before
+
+
+def test_a_collision_already_stored_does_not_block_an_edit_that_keeps_the_name(editor):
+    editor.save("Cordillera", article="los")
+    editor.seed(ALPS, "cordillera")
+
+    assert editor.save("Cordillera", article="las").translation.article == "las"
+    assert editor.review().translation.name == "Cordillera"
 
 
 @pytest.mark.parametrize("locale", ["en", "pt", "fr"])

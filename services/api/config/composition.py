@@ -38,6 +38,12 @@ from serendipeak.catalog.media.ports import MediaStore, PhotographProcessor
 from serendipeak.catalog.move_mountain_region import MoveMountainRegion
 from serendipeak.catalog.publish_mountain import PublishMountain
 from serendipeak.catalog.reactivate_mountain import ReactivateMountain
+from serendipeak.catalog.region_translations import (
+    GetRegionTranslation,
+    RemoveRegionTranslation,
+    ReviewRegionTranslation,
+    SaveRegionTranslation,
+)
 from serendipeak.catalog.update_mountain import UpdateMountain
 from serendipeak.catalog.update_mountain_region import UpdateMountainRegion
 from serendipeak.discovery.clock import SystemUtcClock
@@ -228,6 +234,22 @@ def build_move_mountain_region() -> MoveMountainRegion:
 
 def build_delete_mountain_region() -> DeleteMountainRegion:
     return DeleteMountainRegion(DjangoMountainRegionStore())
+
+
+def build_get_region_translation() -> GetRegionTranslation:
+    return GetRegionTranslation(DjangoMountainRegionStore())
+
+
+def build_save_region_translation() -> SaveRegionTranslation:
+    return SaveRegionTranslation(DjangoMountainRegionStore())
+
+
+def build_review_region_translation() -> ReviewRegionTranslation:
+    return ReviewRegionTranslation(DjangoMountainRegionStore())
+
+
+def build_remove_region_translation() -> RemoveRegionTranslation:
+    return RemoveRegionTranslation(DjangoMountainRegionStore())
 
 
 def build_create_user() -> CreateUser:

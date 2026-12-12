@@ -174,6 +174,60 @@ MATRIX = {
         VIEWER: FORBIDDEN,
         EDITOR: ("status", 404),
     },
+    "studio:region_translation": {
+        "method": "get",
+        "kwargs": {"slug": "no-such-range"},
+        "declares": StudioAccess.VIEWER,
+        ANONYMOUS: ("redirect", f"{LOGIN_URL}?next=/studio/regions/no-such-range/translations/es/"),
+        INACTIVE: ("redirect", f"{LOGIN_URL}?next=/studio/regions/no-such-range/translations/es/"),
+        VIEWER: ("status", 404),
+        EDITOR: ("status", 404),
+    },
+    "studio:region_translation_edit": {
+        "method": "get",
+        "kwargs": {"slug": "no-such-range"},
+        "declares": StudioAccess.EDITOR,
+        ANONYMOUS: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/regions/no-such-range/translations/es/edit/",
+        ),
+        INACTIVE: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/regions/no-such-range/translations/es/edit/",
+        ),
+        VIEWER: FORBIDDEN,
+        EDITOR: ("status", 404),
+    },
+    "studio:region_translation_review": {
+        "method": "get",
+        "kwargs": {"slug": "no-such-range"},
+        "declares": StudioAccess.EDITOR,
+        ANONYMOUS: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/regions/no-such-range/translations/es/review/",
+        ),
+        INACTIVE: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/regions/no-such-range/translations/es/review/",
+        ),
+        VIEWER: FORBIDDEN,
+        EDITOR: ("status", 405),
+    },
+    "studio:region_translation_remove": {
+        "method": "get",
+        "kwargs": {"slug": "no-such-range"},
+        "declares": StudioAccess.EDITOR,
+        ANONYMOUS: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/regions/no-such-range/translations/es/remove/",
+        ),
+        INACTIVE: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/regions/no-such-range/translations/es/remove/",
+        ),
+        VIEWER: FORBIDDEN,
+        EDITOR: ("status", 404),
+    },
     "studio:discovery_list": {
         "method": "get",
         "declares": StudioAccess.VIEWER,
@@ -364,6 +418,9 @@ REGION_WRITES = (
     ("studio:region_edit", {"slug": "lone-range"}, {"name_en": "Renamed"}),
     ("studio:region_move", {"slug": "lone-range"}, {"parent": "root", "confirmed": "yes"}),
     ("studio:region_delete", {"slug": "lone-range"}, {}),
+    ("studio:region_translation_edit", {"slug": "lone-range"}, {"name": "Solitaria"}),
+    ("studio:region_translation_review", {"slug": "lone-range"}, {}),
+    ("studio:region_translation_remove", {"slug": "lone-range"}, {}),
 )
 
 

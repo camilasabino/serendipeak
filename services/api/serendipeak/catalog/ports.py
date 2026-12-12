@@ -296,8 +296,12 @@ class RegionTranslationStore(Protocol):
         per-language column follows it. A state returned unchanged writes nothing, and no other
         locale is touched.
 
-        Raises UnknownRegion, RegionNameTaken when a sibling has the new name in locale, ignoring
-        case (roots are exempt), and whatever change raises, writing nothing.
+        Raises UnknownRegion, RegionNameTaken when a sibling serves the name the region would have
+        in locale, ignoring case (roots are exempt), and whatever change raises, writing nothing.
+
+        In an editorial language a region is served under its translation, else its English name,
+        so this covers a new or changed translated name against the siblings' translations and
+        English names, and a removal against the English name that takes its place.
         """
 
 
@@ -322,26 +326,26 @@ class MountainRegionStore(Protocol):
     it raises. None of them reassigns a child region or a mountain."""
 
     def create(self, region: NewMountainRegion) -> MountainRegion:
-        """Store region with a new id and return it as stored. Each name in another language is
-        stored as a translation reviewed against the English name beside it
-        (region_translations_after).
+        """Store region with a new id and return it as stored, without translations.
 
         Raises UnknownRegion for a parent that does not exist, RegionSlugTaken, RegionNameTaken
-        for a sibling that has the English name or, in the language of one of the stored
-        translations, the same translated name, ignoring case (roots are exempt), and
-        RegionWikidataTaken. When several apply, the first of them in this order is raised. The
-        catalog snapshot load does not judge sibling names: it restores what was stored.
+        for a sibling that has the English name or, in an editorial language, already serves that
+        name as its translation, ignoring case (roots are exempt), and RegionWikidataTaken. When
+        several apply, the first of them in this order is raised. The catalog snapshot load does
+        not judge sibling names: it restores what was stored.
         """
 
     def update(self, region_id: UUID, update: MountainRegionUpdate) -> MountainRegion:
-        """Replace the names and the Wikidata item of the region and return it as stored.
+        """Replace the English name and the Wikidata item of the region and return it as stored.
 
-        The id, the slug and the parent never change. A region whose state already equals
-        update is not written. The translations follow region_translations_after: an unchanged
-        name keeps the English it was reviewed against.
+        The id, the slug, the parent and every translation (rows, review sources, articles and
+        per-language columns) never change here, so an English edit only makes translations need
+        review. A region whose state already equals update is not written.
 
-        Raises UnknownRegion, RegionNameTaken (English, or a new or changed translated name a
-        sibling already has in that language) and RegionWikidataTaken, in that order.
+        Raises UnknownRegion, RegionNameTaken (a sibling has the English name, or, when the region
+        has no translation in an editorial language and the English name changes, serves it there
+        as its translation) and RegionWikidataTaken, in that order. A collision already stored
+        never blocks an update that does not change the English name.
         """
 
     def move(self, region_id: UUID, parent_id: UUID | None) -> MountainRegion:
@@ -352,8 +356,8 @@ class MountainRegionStore(Protocol):
 
         Raises UnknownRegion for the region or for the parent, RegionWouldDescendFromItself
         when the parent is the region or one of its descendants, and RegionNameTaken, in that
-        order, for the English name or any translated name a child of the parent has in the same
-        language.
+        order, for the English name, or for the name the region is served under in a language (its
+        translation, else its English name) when a child of the parent serves it there.
         """
 
     def delete(self, region_id: UUID) -> None:

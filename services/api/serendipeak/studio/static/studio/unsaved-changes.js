@@ -29,9 +29,10 @@ const guard = (form) => {
 
   const hasUnsavedEdits = () => unsavedOnLoad || signature(form) !== saved;
 
-  // A link that opens the saved mountain elsewhere is held back while the form has edits: the
-  // preview would show the old values and look like a bug.
-  const savedOnly = document.querySelectorAll("a[data-saved-only]");
+  // A link or button that acts on the saved record (a preview, a review, a removal) is held back
+  // while the form has edits: it would use the old values and look like a bug. It stays
+  // focusable, so a screen reader still finds it, and says it is unavailable.
+  const savedOnly = document.querySelectorAll("[data-saved-only]");
   const savedNote = document.querySelector("[data-when-saved]");
   const unsavedNote = document.querySelector("[data-when-unsaved]");
   const syncSavedOnly = () => {

@@ -1,5 +1,6 @@
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
+from types import SimpleNamespace
 from uuid import uuid4
 
 from serendipeak.accounts.access import Access, AccessChangeContext, AccessViolation, Account
@@ -50,7 +51,12 @@ from serendipeak.catalog.region_changes import (
 from serendipeak.catalog.regions import MountainRegion, UnknownRegion, build_region_path
 from serendipeak.catalog.relocation import RelocationOutcome
 from serendipeak.catalog.summary import SummaryViolation, summary_violations
-from serendipeak.catalog.translations import MountainTranslationState, RegionTranslationState
+from serendipeak.catalog.translations import (
+    EDITORIAL_LOCALES,
+    TRANSLATION_LOCALES,
+    MountainTranslationState,
+    RegionTranslationState,
+)
 from serendipeak.discovery.entities import (
     ArchivedDiscovery,
     ArchivedMountain,
@@ -610,14 +616,46 @@ class InMemoryDraftMountainDeletionStore:
         return self._mountains.get(mountain_id)
 
 
+def served_names_in_conflict(regions, translations, parent_id, region_id, locale, name):
+    """The sibling that already serves name in locale, or None: the rule of the Django adapter.
+
+    regions maps an id to something with parent_id, slug and name.en; translations maps
+    (region id, locale) to a translation. In an editorial language a region is served under its
+    translation, else its English name; elsewhere only a translation counts."""
+    if parent_id is None:
+        return None
+    for other in sorted(regions.values(), key=lambda region: region.slug):
+        if other.parent_id != parent_id or other.id == region_id:
+            continue
+        translation = translations.get((other.id, locale))
+        if translation is not None:
+            served = translation.name
+        elif locale in EDITORIAL_LOCALES:
+            served = other.name.en
+        else:
+            continue
+        if served.lower() == name.lower():
+            return RegionNameTaken(
+                parent_id,
+                name,
+                locale=locale,
+                holder_id=other.id,
+                holder_is_fallback=translation is None,
+            )
+
+    return None
+
+
 class InMemoryMountainRegionStore:
     """Stands in for the Django adapter of the region writes. Every operation judges before it
     writes, so a refusal leaves the taxonomy as it was. mountain_region_ids holds the region of
-    each mountain that has one."""
+    each mountain that has one; translations maps (region id, locale) to a translation, which no
+    write here changes."""
 
-    def __init__(self, regions=(), mountain_region_ids=()):
+    def __init__(self, regions=(), mountain_region_ids=(), translations=None):
         self._regions = {region.id: region for region in regions}
         self._mountain_region_ids = list(mountain_region_ids)
+        self.translations = dict(translations or {})
         self.calls = 0
 
     def create(self, region):
@@ -627,14 +665,16 @@ class InMemoryMountainRegionStore:
             raise UnknownRegion(parent_id)
         if any(other.slug == region.slug for other in self._regions.values()):
             raise RegionSlugTaken(region.slug)
-        if parent_id is not None and self._has_child_named(parent_id, region.name.en):
-            raise RegionNameTaken(parent_id, region.name.en)
+        if parent_id is not None and self._has_child_named(parent_id, region.english_name):
+            raise RegionNameTaken(parent_id, region.english_name)
+        for locale in EDITORIAL_LOCALES:
+            self._require_free_served_name(parent_id, None, locale, region.english_name)
         self._require_free_wikidata(region.wikidata_id)
 
         stored = MountainRegion(
             id=uuid4(),
             slug=region.slug,
-            name=region.name,
+            name=LocalizedText(en=region.english_name),
             parent_id=parent_id,
             wikidata_id=region.wikidata_id,
         )
@@ -647,12 +687,22 @@ class InMemoryMountainRegionStore:
         current = self._known(region_id)
         parent_id = current.parent_id
         if parent_id is not None and self._has_child_named(
-            parent_id, update.name.en, excluding=region_id
+            parent_id, update.english_name, excluding=region_id
         ):
-            raise RegionNameTaken(parent_id, update.name.en)
+            raise RegionNameTaken(parent_id, update.english_name)
+        if current.name.en.lower() != update.english_name.lower():
+            for locale in EDITORIAL_LOCALES:
+                if (region_id, locale) not in self.translations:
+                    self._require_free_served_name(
+                        parent_id, region_id, locale, update.english_name
+                    )
         self._require_free_wikidata(update.wikidata_id, excluding=region_id)
 
-        stored = replace(current, name=update.name, wikidata_id=update.wikidata_id)
+        stored = replace(
+            current,
+            name=replace(current.name, en=update.english_name),
+            wikidata_id=update.wikidata_id,
+        )
         self._regions[region_id] = stored
 
         return stored
@@ -668,6 +718,11 @@ class InMemoryMountainRegionStore:
                 raise RegionWouldDescendFromItself(region_id, parent_id)
             if self._has_child_named(parent_id, current.name.en, excluding=region_id):
                 raise RegionNameTaken(parent_id, current.name.en)
+            for locale in TRANSLATION_LOCALES:
+                translation = self.translations.get((region_id, locale))
+                name = current.name.en if translation is None else translation.name
+                if translation is not None or locale in EDITORIAL_LOCALES:
+                    self._require_free_served_name(parent_id, region_id, locale, name)
 
         stored = replace(current, parent_id=parent_id)
         self._regions[region_id] = stored
@@ -713,6 +768,13 @@ class InMemoryMountainRegionStore:
             and other.name.en.lower() == name.lower()
             for other in self._regions.values()
         )
+
+    def _require_free_served_name(self, parent_id, region_id, locale, name):
+        refusal = served_names_in_conflict(
+            self._regions, self.translations, parent_id, region_id, locale, name
+        )
+        if refusal is not None:
+            raise refusal
 
     def _require_free_wikidata(self, wikidata_id, excluding=None):
         if wikidata_id is not None and any(
@@ -770,23 +832,38 @@ class InMemoryRegionTranslationStore:
     def change_translation(self, region_id, locale, change):
         before = self.read_translation(region_id, locale)
         after = change(before)
-        name = None if after.translation is None else after.translation.name
+        if after.translation == before.translation:
+            return before
+
         parent_id = self.regions[region_id][0]
-        if name is not None and parent_id is not None and self._taken(parent_id, region_id, after):
-            raise RegionNameTaken(parent_id, name)
+        renamed = after.translation is not None and (
+            before.translation is None or before.translation.name != after.translation.name
+        )
+        name = None
+        if renamed:
+            name = after.translation.name
+        elif after.translation is None and locale in EDITORIAL_LOCALES:
+            name = before.english_name
+        if name is not None:
+            refusal = served_names_in_conflict(
+                self._as_regions(), self._translations, parent_id, region_id, locale, name
+            )
+            if refusal is not None:
+                raise refusal
         self._translations[(region_id, locale)] = after.translation
 
         return after
 
-    def _taken(self, parent_id, region_id, after):
-        return any(
-            translation is not None
-            and other_id != region_id
-            and locale == after.locale
-            and self.regions[other_id][0] == parent_id
-            and translation.name.lower() == after.translation.name.lower()
-            for (other_id, locale), translation in self._translations.items()
-        )
+    def _as_regions(self):
+        return {
+            region_id: SimpleNamespace(
+                id=region_id,
+                slug=str(region_id),
+                parent_id=parent_id,
+                name=SimpleNamespace(en=name),
+            )
+            for region_id, (parent_id, name) in self.regions.items()
+        }
 
 
 class InMemoryMountainRegionReader:

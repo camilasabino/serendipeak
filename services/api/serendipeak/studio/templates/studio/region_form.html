@@ -14,9 +14,9 @@
 	</header>
 
 	{% if is_new %}
-		<p class="lede">A region is a node of the hierarchy. Choose where it sits, name it in English and, if you know them, in Spanish and Portuguese. Once saved, its slug cannot change and its parent changes only through Move.</p>
+		<p class="lede">A region is a node of the hierarchy. Choose where it sits, name it in English. Once saved, its slug cannot change and its parent changes only through Move.</p>
 	{% else %}
-		<p class="lede">Names and the Wikidata item can change here. The slug is permanent and the parent changes only through <a href="{% url 'studio:region_move' region.slug %}">Move</a>, which shows what travels with the region first.</p>
+		<p class="lede">The English name and the Wikidata item can change here. The slug is permanent and the parent changes only through <a href="{% url 'studio:region_move' region.slug %}">Move</a>, which shows what travels with the region first.</p>
 	{% endif %}
 
 	{% include "studio/components/error_summary.html" %}
@@ -32,12 +32,13 @@
 		{% endif %}
 
 		<fieldset class="form-section">
-			<legend class="form-section__title">Names</legend>
+			<legend class="form-section__title">Name</legend>
 			{% include "studio/components/field.html" with field=form.name_en %}
-			<div class="field-pair">
-				{% include "studio/components/field.html" with field=form.name_es %}
-				{% include "studio/components/field.html" with field=form.name_pt %}
-			</div>
+			{% if is_new %}
+				<p class="field__help">Spanish names are added from the region’s page once it exists.</p>
+			{% else %}
+				<p class="field__help">This is the English name. Its Spanish name has its own page: <a href="{% url 'studio:region_translation' region.slug %}">Spanish name</a>. Changing the English name keeps the Spanish one and marks it as needing review.</p>
+			{% endif %}
 		</fieldset>
 
 		<fieldset class="form-section">

@@ -14,8 +14,13 @@ from serendipeak.catalog.region_changes import (
     RegionWouldDescendFromItself,
 )
 from serendipeak.catalog.regions import UnknownRegion
+from serendipeak.catalog.translations import MountainRegionTranslation
 from serendipeak.persistence.mapping import to_region
-from serendipeak.persistence.models import MountainRecord, MountainRegionRecord
+from serendipeak.persistence.models import (
+    MountainRecord,
+    MountainRegionRecord,
+    MountainRegionTranslationRecord,
+)
 from serendipeak.persistence.mountain_region_store import DjangoMountainRegionStore
 from tests.support.fakes import InMemoryMountainRegionStore
 from tests.support.records import mountain_record, save_region
@@ -25,9 +30,11 @@ pytestmark = pytest.mark.django_db
 
 
 class Arrangement:
-    def __init__(self, store, regions):
+    def __init__(self, store, regions, seed, translations):
         self.store = store
         self.regions = regions
+        self.seed = seed
+        self.translations = translations
 
 
 @pytest.fixture(params=["in-memory", "django"])
@@ -35,7 +42,19 @@ def arranged(request):
     mountain_region_ids = [id_of(slug) for slug in MOUNTAIN_REGION_SLUGS]
     if request.param == "in-memory":
         store = InMemoryMountainRegionStore(TAXONOMY, mountain_region_ids)
-        return Arrangement(store, store.regions)
+
+        def seed(slug, locale, name, source=None, article=None):
+            store.translations[(id_of(slug), locale)] = MountainRegionTranslation(
+                locale=locale, name=name, name_source=source, article=article
+            )
+
+        def translations():
+            return {
+                key: (value.name, value.name_source, value.article)
+                for key, value in store.translations.items()
+            }
+
+        return Arrangement(store, store.regions, seed, translations)
 
     request.getfixturevalue("db")
     for entry in TAXONOMY:
@@ -46,31 +65,56 @@ def arranged(request):
     def regions():
         return {record.id: to_region(record) for record in MountainRegionRecord.objects.all()}
 
-    return Arrangement(DjangoMountainRegionStore(), regions)
+    def seed(slug, locale, name, source=None, article=None):
+        # Straight into the tables and the column, as a restored snapshot would: no judgment.
+        MountainRegionTranslationRecord.objects.create(
+            region_id=id_of(slug), locale=locale, name=name, name_source=source, article=article
+        )
+        MountainRegionRecord.objects.filter(pk=id_of(slug)).update(**{f"name_{locale}": name})
+
+    def translations():
+        rows = MountainRegionTranslationRecord.objects.all()
+        columns = {
+            (record.id, locale): getattr(record, f"name_{locale}")
+            for record in MountainRegionRecord.objects.all()
+            for locale in ("es", "pt")
+        }
+        stored = {
+            (row.region_id, row.locale): (row.name, row.name_source, row.article) for row in rows
+        }
+        # The per-language columns must agree with the rows, so they are part of what is compared.
+        assert {key: value for key, value in columns.items() if value is not None} == {
+            key: value[0] for key, value in stored.items()
+        }
+
+        return stored
+
+    return Arrangement(DjangoMountainRegionStore(), regions, seed, translations)
 
 
-def new(slug, name=None, parent=None, wikidata_id=None, **names):
+def new(slug, name=None, parent=None, wikidata_id=None):
     return NewMountainRegion(
         slug=slug,
-        name=LocalizedText(en=name or slug.replace("-", " ").title(), **names),
+        english_name=name or slug.replace("-", " ").title(),
         parent_id=None if parent is None else id_of(parent),
         wikidata_id=wikidata_id,
     )
 
 
 def state_of(entry, **changes):
-    return replace(MountainRegionUpdate(name=entry.name, wikidata_id=entry.wikidata_id), **changes)
+    return replace(
+        MountainRegionUpdate(english_name=entry.name.en, wikidata_id=entry.wikidata_id), **changes
+    )
 
 
 class TestCreate:
     def test_a_root_is_stored_with_a_new_id_and_returned_as_stored(self, arranged):
-        created = arranged.store.create(
-            new("karakoram", "Karakoram", wikidata_id="Q128", es="Karakórum")
-        )
+        created = arranged.store.create(new("karakoram", "Karakoram", wikidata_id="Q128"))
 
         assert isinstance(created.id, uuid.UUID)
         assert (created.slug, created.parent_id, created.wikidata_id) == ("karakoram", None, "Q128")
-        assert created.name == LocalizedText(en="Karakoram", es="Karakórum")
+        assert created.name == LocalizedText(en="Karakoram")
+        assert not any(key[0] == created.id for key in arranged.translations())
         assert arranged.regions()[created.id] == created
 
     def test_a_child_is_stored_under_its_parent_and_the_rest_is_unchanged(self, arranged):
@@ -142,21 +186,15 @@ class TestCreate:
 
 
 class TestUpdate:
-    def test_the_names_and_the_wikidata_item_are_replaced_and_nothing_else(self, arranged):
+    def test_the_english_name_and_the_wikidata_item_are_replaced_and_nothing_else(self, arranged):
         before = arranged.regions()
         target = id_of("cordillera-blanca")
 
         updated = arranged.store.update(
-            target,
-            MountainRegionUpdate(
-                name=LocalizedText(en="White Range", es="Cordillera Blanca", pt="Cordilheira"),
-                wikidata_id="Q1234",
-            ),
+            target, MountainRegionUpdate(english_name="White Range", wikidata_id="Q1234")
         )
 
-        assert updated.name == LocalizedText(
-            en="White Range", es="Cordillera Blanca", pt="Cordilheira"
-        )
+        assert updated.name == LocalizedText(en="White Range")
         assert updated.wikidata_id == "Q1234"
         assert (updated.id, updated.slug, updated.parent_id) == (
             target,
@@ -165,7 +203,7 @@ class TestUpdate:
         )
         assert arranged.regions() == {**before, target: updated}
 
-    def test_translations_and_the_wikidata_item_can_be_removed(self, arranged):
+    def test_the_wikidata_item_can_be_removed(self, arranged):
         target = id_of("annapurna")
 
         updated = arranged.store.update(target, state_of(region("annapurna"), wikidata_id=None))
@@ -183,14 +221,14 @@ class TestUpdate:
     def test_a_region_may_change_only_the_case_of_its_own_name(self, arranged):
         updated = arranged.store.update(
             id_of("cordillera-blanca"),
-            MountainRegionUpdate(name=LocalizedText(en="CORDILLERA BLANCA")),
+            MountainRegionUpdate(english_name="CORDILLERA BLANCA"),
         )
 
         assert updated.name.en == "CORDILLERA BLANCA"
 
     def test_a_root_may_take_the_name_of_another_root(self, arranged):
         updated = arranged.store.update(
-            id_of("lone-range"), MountainRegionUpdate(name=LocalizedText(en="Himalayas"))
+            id_of("lone-range"), MountainRegionUpdate(english_name="Himalayas")
         )
 
         assert updated.name.en == "Himalayas"
@@ -199,7 +237,7 @@ class TestUpdate:
         unknown = uuid.uuid4()
 
         with pytest.raises(UnknownRegion) as refused:
-            arranged.store.update(unknown, MountainRegionUpdate(name=LocalizedText(en="Lost")))
+            arranged.store.update(unknown, MountainRegionUpdate(english_name="Lost"))
 
         assert refused.value.region_id == unknown
 
@@ -209,7 +247,7 @@ class TestUpdate:
         with pytest.raises(RegionNameTaken):
             arranged.store.update(
                 id_of("patagonian-andes"),
-                MountainRegionUpdate(name=LocalizedText(en="cordillera BLANCA")),
+                MountainRegionUpdate(english_name="cordillera BLANCA"),
             )
 
         assert arranged.regions() == before
@@ -227,9 +265,7 @@ class TestUpdate:
         with pytest.raises(RegionNameTaken):
             arranged.store.update(
                 id_of("patagonian-andes"),
-                MountainRegionUpdate(
-                    name=LocalizedText(en="Cordillera Blanca"), wikidata_id="Q4756"
-                ),
+                MountainRegionUpdate(english_name="Cordillera Blanca", wikidata_id="Q4756"),
             )
 
 
@@ -311,6 +347,172 @@ class TestMove:
         moved = arranged.store.move(id_of("cordillera-blanca"), None)
 
         assert moved.parent_id is None
+
+
+class TestTranslationsAreNeverWrittenByTheGeneralWrites:
+    @pytest.fixture
+    def translated(self, arranged):
+        arranged.seed("cordillera-blanca", "es", "Cordillera Blanca", "Cordillera Blanca", "la")
+        arranged.seed("cordillera-blanca", "pt", "Cordilheira Branca")
+
+        return arranged
+
+    def test_changing_the_english_name_keeps_every_translation_source_and_article(self, translated):
+        before = translated.translations()
+
+        translated.store.update(
+            id_of("cordillera-blanca"), MountainRegionUpdate(english_name="White Range")
+        )
+
+        assert translated.translations() == before
+        assert before[(id_of("cordillera-blanca"), "es")] == (
+            "Cordillera Blanca",
+            "Cordillera Blanca",
+            "la",
+        )
+
+    def test_changing_only_the_wikidata_item_keeps_them(self, translated):
+        before = translated.translations()
+
+        translated.store.update(
+            id_of("cordillera-blanca"),
+            MountainRegionUpdate(english_name="Cordillera Blanca", wikidata_id="Q1234"),
+        )
+
+        assert translated.translations() == before
+
+    def test_a_move_keeps_them(self, translated):
+        before = translated.translations()
+
+        translated.store.move(id_of("cordillera-blanca"), id_of("himalayas"))
+
+        assert translated.translations() == before
+
+    def test_a_creation_writes_none(self, translated):
+        before = translated.translations()
+
+        translated.store.create(new("karakoram", "Karakoram", parent="himalayas"))
+
+        assert translated.translations() == before
+
+
+class TestServedNames:
+    """In Spanish a region is served under its translation, else its English name."""
+
+    @pytest.fixture
+    def taken(self, arranged):
+        arranged.seed("cordillera-blanca", "es", "Sierra Blanca")
+
+        return arranged
+
+    def test_a_new_region_cannot_take_the_translated_name_of_a_sibling(self, taken):
+        before, translations = taken.regions(), taken.translations()
+
+        with pytest.raises(RegionNameTaken) as refused:
+            taken.store.create(new("sierra", "sierra BLANCA", parent="andes"))
+
+        assert (refused.value.locale, refused.value.holder_id) == ("es", id_of("cordillera-blanca"))
+        assert refused.value.holder_is_fallback is False
+        assert (taken.regions(), taken.translations()) == (before, translations)
+
+    def test_the_same_name_is_free_for_a_root_and_under_another_parent(self, taken):
+        taken.store.create(new("root-sierra", "Sierra Blanca"))
+        taken.store.create(new("himalayan-sierra", "Sierra Blanca", parent="himalayas"))
+
+    def test_the_english_name_wins_over_a_translation_that_is_not_the_served_one(self, taken):
+        refusal = RegionNameTaken
+
+        with pytest.raises(refusal) as refused:
+            taken.store.create(new("blanca-range", "Cordillera Blanca", parent="andes"))
+
+        assert refused.value.locale is None
+
+    def test_an_untranslated_region_cannot_be_renamed_to_a_served_translated_name(self, taken):
+        before, translations = taken.regions(), taken.translations()
+
+        with pytest.raises(RegionNameTaken) as refused:
+            taken.store.update(
+                id_of("patagonian-andes"), MountainRegionUpdate(english_name="Sierra Blanca")
+            )
+
+        assert refused.value.locale == "es"
+        assert (taken.regions(), taken.translations()) == (before, translations)
+
+    def test_a_translated_region_is_served_under_its_translation_so_its_english_is_free(
+        self, taken
+    ):
+        taken.seed("patagonian-andes", "es", "Andes Patagónicos")
+
+        updated = taken.store.update(
+            id_of("patagonian-andes"), MountainRegionUpdate(english_name="Sierra Blanca")
+        )
+
+        assert updated.name.en == "Sierra Blanca"
+
+    def test_the_name_refusal_precedes_the_wikidata_refusal_for_a_served_name(self, taken):
+        with pytest.raises(RegionNameTaken):
+            taken.store.update(
+                id_of("patagonian-andes"),
+                MountainRegionUpdate(english_name="Sierra Blanca", wikidata_id="Q4756"),
+            )
+
+    def test_a_collision_already_stored_does_not_block_an_edit_that_keeps_the_served_name(
+        self, arranged
+    ):
+        arranged.seed("cordillera-blanca", "es", "Patagonian Andes")
+        patagonian = id_of("patagonian-andes")
+
+        arranged.store.update(
+            patagonian, MountainRegionUpdate(english_name="Patagonian Andes", wikidata_id="Q9")
+        )
+        arranged.store.update(patagonian, MountainRegionUpdate(english_name="PATAGONIAN ANDES"))
+        arranged.store.update(
+            id_of("cordillera-blanca"), MountainRegionUpdate(english_name="White Range")
+        )
+
+    def test_a_move_judges_the_served_name_in_each_language(self, arranged):
+        arranged.seed("patagonian-andes", "es", "Annapurna")
+        before, translations = arranged.regions(), arranged.translations()
+
+        with pytest.raises(RegionNameTaken) as refused:
+            arranged.store.move(id_of("annapurna"), id_of("andes"))
+
+        assert (refused.value.locale, refused.value.holder_id) == ("es", id_of("patagonian-andes"))
+        assert (arranged.regions(), arranged.translations()) == (before, translations)
+
+    def test_a_translated_name_moving_in_clashes_with_a_sibling_english_fallback(self, arranged):
+        arranged.seed("annapurna", "es", "Cordillera Blanca")
+
+        with pytest.raises(RegionNameTaken) as refused:
+            arranged.store.move(id_of("annapurna"), id_of("andes"))
+
+        assert refused.value.holder_id == id_of("cordillera-blanca")
+        assert refused.value.holder_is_fallback is True
+
+    def test_a_translated_region_moves_with_its_translated_name_not_its_english_one(self, arranged):
+        arranged.seed("annapurna", "es", "Cumbre")
+        arranged.seed("patagonian-andes", "es", "Annapurna")
+
+        arranged.store.move(id_of("annapurna"), id_of("andes"))
+
+    def test_a_move_to_the_root_is_never_judged(self, arranged):
+        arranged.seed("annapurna", "es", "Himalayas")
+
+        arranged.store.move(id_of("annapurna"), None)
+
+    def test_portuguese_translated_names_are_still_protected_but_never_fall_back(self, arranged):
+        arranged.seed("annapurna", "pt", "Cordilheira")
+        arranged.seed("cordillera-blanca", "pt", "Cordilheira")
+
+        with pytest.raises(RegionNameTaken) as refused:
+            arranged.store.move(id_of("annapurna"), id_of("andes"))
+
+        assert refused.value.locale == "pt"
+
+    def test_a_portuguese_name_equal_to_a_sibling_english_name_is_not_a_collision(self, arranged):
+        arranged.seed("annapurna", "pt", "Cordillera Blanca")
+
+        arranged.store.move(id_of("annapurna"), id_of("andes"))
 
 
 class TestDelete:

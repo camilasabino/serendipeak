@@ -14,7 +14,33 @@ SLUG_TAKEN = "The slug {slug} is already used by {owner}. Slugs are unique acros
 SLUG_TAKEN_UNKNOWN = "Another region already uses the slug {slug}."
 SLUG_SUGGESTIONS = "Free slugs for this name: {}."
 NAME_TAKEN = "{parent} already has a region named “{name}”. Sibling names must differ."
-NAME_BLANK = "Leave the name empty instead of blank."
+NAME_TAKEN_IN_SPANISH = (
+    "{parent} already has a region served in Spanish as “{name}”: {holder}. Sibling names must "
+    "differ in Spanish too."
+)
+HOLDER_TRANSLATED = "the Spanish name of {holder}"
+HOLDER_FALLBACK = (
+    "the English name of {holder}, which has no Spanish name and is shown in English in Spanish"
+)
+TRANSLATION_NAME_REQUIRED = (
+    "Enter the Spanish name, without spaces around it. To delete it, use Remove."
+)
+TRANSLATION_NAME_CONTROL = "The name cannot contain line breaks or control characters."
+ARTICLE_MAY_NOT_FIT = (
+    "You changed the name, and the article “{article}” belonged to the old one. Choose the "
+    "article for the new name, or “No article”."
+)
+ARTICLE_CHOICE_REQUIRED = "Choose an article, or “No article”."
+TRANSLATION_OUT_OF_DATE = "This page is out of date. Reload it and try again."
+TRANSLATION_NAME_REQUIRED = (
+    "Enter the Spanish name, without spaces around it. To delete it, use Remove."
+)
+TRANSLATION_NAME_CONTROL = "The name cannot contain line breaks or control characters."
+ARTICLE_MAY_NOT_FIT = (
+    "You changed the name, and the article “{article}” belonged to the old one. Choose the "
+    "article for the new name, or “No article”."
+)
+ARTICLE_CHOICE_REQUIRED = "Choose an article, or “No article”."
 WIKIDATA_INVALID = "Use the Wikidata item id, such as Q5451."
 WIKIDATA_TAKEN = "Another region already uses the Wikidata item {wikidata_id}."
 PARENT_UNKNOWN = "That parent no longer exists. Reload the page and choose again."
@@ -32,8 +58,6 @@ IN_USE = (
 VIOLATION_FIELDS = {
     MountainRegionViolation.SLUG_INVALID: ("slug", SLUG_MESSAGE),
     MountainRegionViolation.NAME_EN_BLANK: ("name_en", NAME_REQUIRED),
-    MountainRegionViolation.NAME_ES_BLANK: ("name_es", NAME_BLANK),
-    MountainRegionViolation.NAME_PT_BLANK: ("name_pt", NAME_BLANK),
     MountainRegionViolation.WIKIDATA_ID_INVALID: ("wikidata_id", WIKIDATA_INVALID),
 }
 
@@ -43,6 +67,19 @@ MOVE_REFUSALS = {
     MoveRefusal.CURRENT_PARENT: "it is already the parent",
     MoveRefusal.NAME_TAKEN: "it already has a region named “{name}”",
 }
+
+
+def name_taken(parent: str, error, holder: str | None) -> str:
+    """The refusal of a sibling name, in the words of the language it clashes in. holder is the
+    label of the sibling that serves the name, when it is still known."""
+    if error.locale is None:
+        return NAME_TAKEN.format(parent=parent, name=error.name)
+    who = "another region" if holder is None else holder
+    kind = HOLDER_FALLBACK if error.holder_is_fallback else HOLDER_TRANSLATED
+
+    return NAME_TAKEN_IN_SPANISH.format(
+        parent=parent, name=error.name, holder=kind.format(holder=who)
+    )
 
 
 def move_refusal(refusal: MoveRefusal, name: str) -> str:
@@ -63,3 +100,19 @@ def moved(name: str, descendant_regions: int, mountains: int) -> str:
         return f"{name} was moved."
 
     return f"{name} was moved, with {' and '.join(travelled)} below it."
+
+
+TRANSLATION_SAVED = "The Spanish name of {name} was saved. Readers of Spanish see it now."
+TRANSLATION_REVIEWED = "The Spanish name of {name} was marked as reviewed."
+TRANSLATION_REMOVED = (
+    "The Spanish name of {name} was removed. Readers of Spanish now get the English name."
+)
+TRANSLATION_CHANGED = (
+    "The Spanish name of {name} changed after you opened the page, so nothing was done. The "
+    "page shows what is saved now."
+)
+TRANSLATION_ENGLISH_CHANGED = (
+    "The English name of {name} changed after you opened the page, so nothing was done. The "
+    "page shows the current English name."
+)
+TRANSLATION_NONE = "{name} has no Spanish name, so there is nothing to change."

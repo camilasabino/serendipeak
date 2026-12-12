@@ -1,0 +1,126 @@
+{% extends "studio/base.html" %}
+{% load static %}
+{% block title %}Spanish name of {{ region.name.en }}{% endblock %}
+{% block content %}
+	<nav class="breadcrumb" aria-label="Breadcrumb">
+		<a href="{% url 'studio:region_list' %}">Regions</a>{% for ancestor in ancestors %}<span aria-hidden="true"> / </span><a href="{% url 'studio:region_detail' ancestor.slug %}">{{ ancestor.region.name.en }}</a>{% endfor %}<span aria-hidden="true"> / </span><a href="{% url 'studio:region_detail' region.slug %}">{{ region.name.en }}</a><span aria-hidden="true"> / </span><span aria-current="page">Spanish name</span>
+	</nav>
+	<header class="page-header page-header--detail">
+		<div>
+			<p class="kicker">{{ region.slug }}</p>
+			<h1 class="page-title">Spanish name of {{ region.name.en }}</h1>
+		</div>
+		<div class="page-header__aside">
+			{% include "studio/components/review_state.html" with review=review %}
+			{% if can_write and not form and not conflict %}<a class="button" href="{% url 'studio:region_translation_edit' region.slug %}">{% if translation %}Edit{% else %}Add the Spanish name{% endif %}</a>{% endif %}
+			<a class="button button--quiet" href="{% url 'studio:region_detail' region.slug %}">Back to the region</a>
+		</div>
+	</header>
+
+	<p class="lede">Saving changes what readers of Spanish see right away: a region name has no draft and no publication step. A region without a Spanish name is shown to them with its English name.</p>
+
+	{% if form %}{% include "studio/components/error_summary.html" %}{% endif %}
+
+	{% if english_changed_from %}
+		<section class="notice" role="alert" aria-labelledby="english-changed-title">
+			<h2 class="notice__title" id="english-changed-title">The English name changed while you were editing</h2>
+			<p>It was “<span lang="en">{{ english_changed_from }}</span>” when you opened the page and is “<span lang="en">{{ state.english_name }}</span>” now. Nothing was saved. Your text is below: check it against the English name that is current, then save again.</p>
+		</section>
+	{% endif %}
+
+	{% if conflict %}
+		<section class="notice" role="alert" aria-labelledby="conflict-title">
+			<h2 class="notice__title" id="conflict-title">Your Spanish name was not saved</h2>
+			<p>Someone saved, reviewed or removed this Spanish name after you opened the page. Nothing was overwritten. Copy what you wrote if you still need it, then reload the saved version.</p>
+		</section>
+		<div class="source-pair">
+			<section class="panel" aria-labelledby="yours-title">
+				<h2 class="panel__title" id="yours-title">What you wrote</h2>
+				<dl class="ledger">
+					<div class="ledger__row"><dt>Name</dt><dd><span lang="es">{{ conflict.name }}</span></dd></div>
+					<div class="ledger__row"><dt>Article</dt><dd>{% if conflict.article %}<span lang="es">{{ conflict.article }}</span>{% else %}<span class="empty-value">None</span>{% endif %}</dd></div>
+				</dl>
+			</section>
+			<section class="panel" aria-labelledby="saved-title">
+				<h2 class="panel__title" id="saved-title">Saved now</h2>
+				{% include "studio/components/region_translation_ledger.html" %}
+			</section>
+		</div>
+		<div class="actions">
+			<a class="button" href="{% url 'studio:region_translation_edit' region.slug %}">Reload the saved version</a>
+			<a class="button button--quiet" href="{% url 'studio:region_translation' region.slug %}">Back to the Spanish name</a>
+		</div>
+	{% elif form %}
+		<form class="region-form" method="post" action="{% url 'studio:region_translation_edit' region.slug %}" novalidate data-unsaved-guard{% if form.errors %} data-unsaved-on-load{% endif %}>
+			{% csrf_token %}
+			{{ form.seen_revision }}{{ form.seen_english_name }}{{ form.article_decision }}
+			<fieldset class="form-section">
+				<legend class="form-section__title">Name</legend>
+				<div class="source-block">
+					<p class="source-block__label">English name (source, read-only)</p>
+					<p class="source-block__text" lang="en">{{ state.english_name }}</p>
+				</div>
+				{% include "studio/components/field.html" with field=form.name %}
+				<fieldset class="field radio-group{% if form.article.errors %} field--invalid{% endif %}">
+					<legend class="field__label">{{ form.article.label }} <span class="field__optional">(optional)</span></legend>
+					<p class="field__help" id="{{ form.article.auto_id }}_helptext">{{ form.article.help_text }}</p>
+					{{ form.article.errors }}
+					{% for radio in form.article %}
+						<div class="check"><input type="radio" name="{{ radio.data.name }}" value="{{ radio.data.value }}" id="{{ radio.id_for_label }}"{% if radio.data.selected and not form.article_requires_choice %} checked{% endif %}{% if form.article.errors %} aria-invalid="true"{% endif %} aria-describedby="{{ form.article.auto_id }}_helptext"><label class="check__label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>
+					{% endfor %}
+				</fieldset>
+				{% if usage %}{% include "studio/components/usage_examples.html" with sentences=usage %}{% else %}<div class="usage" data-usage hidden><p class="field__label">How it reads in a sentence</p><ul class="usage__list"></ul></div>{% endif %}
+			</fieldset>
+			<div class="actions actions--form">
+				<button class="button" type="submit" data-submit>Save the Spanish name</button>
+				<a class="button button--quiet" href="{% url 'studio:region_translation' region.slug %}">Cancel</a>
+			</div>
+		</form>
+	{% else %}
+		<section class="panel" aria-labelledby="name-title">
+			<h2 class="panel__title" id="name-title">Name</h2>
+			{% include "studio/components/region_translation_ledger.html" with with_english=True %}
+			{% if saved_usage %}{% include "studio/components/usage_examples.html" with sentences=saved_usage %}{% endif %}
+		</section>
+	{% endif %}
+
+	{% if translation and shows_english_blocks and not conflict %}
+		<section class="panel" aria-labelledby="review-title">
+			<h2 class="panel__title" id="review-title">{{ review.label }}</h2>
+			<p>{{ review.explanation }}</p>
+			{% include "studio/components/english_blocks.html" with before=reviewed_against now=state.english_name %}
+			{% if can_write %}
+				<form method="post" action="{% url 'studio:region_translation_review' region.slug %}">
+					{% csrf_token %}
+					<input type="hidden" name="seen_revision" value="{{ state.revision }}">
+					<input type="hidden" name="seen_english_name" value="{{ state.english_name }}">
+					<p class="panel__note">Mark it as reviewed only when the Spanish name is right for the English name above. It reviews the saved name, not unsaved edits.</p>
+					<div class="actions actions--panel">
+						<button class="button" type="submit" data-saved-only>Mark as reviewed</button>
+					</div>
+				</form>
+			{% endif %}
+		</section>
+	{% endif %}
+
+	{% if can_write and translation and not conflict %}
+		<section class="panel" aria-labelledby="remove-title">
+			<h2 class="panel__title" id="remove-title">Remove the Spanish name</h2>
+			<p>Readers of Spanish then get the English name “<span lang="en">{{ state.english_name }}</span>”. Portuguese data is not touched.</p>
+			<div class="actions actions--panel">
+				<a class="button button--quiet" href="{% url 'studio:region_translation_remove' region.slug %}" data-saved-only>Remove the Spanish name…</a>
+			</div>
+		</section>
+	{% endif %}
+
+	{% if form %}
+		<p class="panel__note" data-when-saved>Marking as reviewed and removing use the saved name, not what is in the form.</p>
+		<p class="panel__note" data-when-unsaved hidden>You have unsaved edits. Save them first: marking as reviewed and removing use the saved name.</p>
+	{% endif %}
+{% endblock %}
+{% block scripts %}
+	{% if form %}
+		<script src="{% static 'studio/unsaved-changes.js' %}" defer></script>
+		<script src="{% static 'studio/region-translation-usage.js' %}" defer></script>
+	{% endif %}
+{% endblock %}

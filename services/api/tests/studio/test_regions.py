@@ -323,7 +323,7 @@ class TestQueries:
         assert total == 3
 
     @pytest.mark.parametrize(("regions", "mountains"), [(1, 1), (60, 3)])
-    def test_a_region_page_costs_two_statements_for_the_taxonomy_and_its_mountains(
+    def test_a_region_page_costs_two_statements_for_the_taxonomy_and_one_for_the_translation(
         self, db, viewer_client, regions, mountains
     ):
         self.populate(regions, mountains)
@@ -332,8 +332,9 @@ class TestQueries:
 
         taxonomy_reads = [sql for sql in statements if "GROUP BY" in sql]
         mountain_reads = [sql for sql in statements if '"mountain"."region_id" IN' in sql]
-        assert (len(taxonomy_reads), len(mountain_reads)) == (1, 1)
-        assert total == 4
+        translation_reads = [sql for sql in statements if "mountain_region_translation" in sql]
+        assert (len(taxonomy_reads), len(mountain_reads), len(translation_reads)) == (1, 1, 1)
+        assert total == 5
 
     def test_a_search_costs_the_same(self, db, viewer_client):
         self.populate(60, 1)

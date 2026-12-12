@@ -4,9 +4,8 @@ from uuid import UUID
 
 from django.db import IntegrityError, connection, transaction
 from django.db.models import FilteredRelation, Q, Value
-from django.db.models.functions import Lower
+from django.db.models.functions import Coalesce, Lower
 
-from serendipeak.catalog.localization import LocalizedText
 from serendipeak.catalog.region_changes import (
     MountainRegionUpdate,
     NewMountainRegion,
@@ -18,16 +17,16 @@ from serendipeak.catalog.region_changes import (
 )
 from serendipeak.catalog.regions import MountainRegion, UnknownRegion
 from serendipeak.catalog.translations import (
+    EDITORIAL_LOCALES,
+    TRANSLATION_LOCALES,
     MountainRegionTranslation,
     RegionTranslationState,
-    region_translations_after,
 )
 from serendipeak.errors import ApplicationError, InfrastructureError
 from serendipeak.persistence.errors import translate_database_errors
 from serendipeak.persistence.mapping import (
     region_translation_record,
     to_region,
-    to_region_translation,
     translated_columns,
 )
 from serendipeak.persistence.models import (
@@ -123,6 +122,74 @@ def _wikidata_taken(wikidata_id: str | None, *, excluding: UUID | None = None) -
     )
 
 
+def _sibling_serving(
+    parent_id: UUID | None, region_id: UUID | None, locale: str, name: str
+) -> tuple[UUID, bool] | None:
+    """The sibling that already serves name in locale, as (its id, whether that is its English
+    name), or None. Roots have no siblings, and a region is never its own sibling.
+
+    In an editorial language a region is served under its translation, else its English name. In
+    any other language only a stored translation counts: nothing falls back there. The comparison
+    is the one of the English key: case-insensitive, accent-sensitive.
+    """
+    if parent_id is None:
+        return None
+    fallback = locale in EDITORIAL_LOCALES
+    served = Lower(Coalesce("stored__name", "name_en")) if fallback else Lower("stored__name")
+    sibling = (
+        MountainRegionRecord.objects.filter(parent_id=parent_id)
+        .exclude(pk=region_id)
+        .annotate(stored=FilteredRelation("translations", condition=Q(translations__locale=locale)))
+        .annotate(served=served)
+        .filter(served=Lower(Value(name)))
+        .order_by("slug")
+        .values("id", "stored__name")
+        .first()
+    )
+    if sibling is None:
+        return None
+
+    return sibling["id"], sibling["stored__name"] is None
+
+
+def _served_name_refusal(
+    parent_id: UUID | None, region_id: UUID | None, locale: str, name: str
+) -> RegionNameTaken | None:
+    taken = _sibling_serving(parent_id, region_id, locale, name)
+    if taken is None:
+        return None
+    holder_id, is_fallback = taken
+
+    return RegionNameTaken(
+        parent_id, name, locale=locale, holder_id=holder_id, holder_is_fallback=is_fallback
+    )
+
+
+def _require_free_served_name(
+    parent_id: UUID | None, region_id: UUID | None, locale: str, name: str
+) -> None:
+    refusal = _served_name_refusal(parent_id, region_id, locale, name)
+    if refusal is not None:
+        raise refusal
+
+
+def _editorial_name_refusal(
+    parent_id: UUID | None, region_id: UUID | None, name: str
+) -> RegionNameTaken | None:
+    for locale in EDITORIAL_LOCALES:
+        refusal = _served_name_refusal(parent_id, region_id, locale, name)
+        if refusal is not None:
+            return refusal
+
+    return None
+
+
+def _has_translation(region_id: UUID, locale: str) -> bool:
+    return MountainRegionTranslationRecord.objects.filter(
+        region_id=region_id, locale=locale
+    ).exists()
+
+
 class DjangoMountainRegionStore:
     def create(self, region: NewMountainRegion) -> MountainRegion:
         with _structure_write():
@@ -136,9 +203,7 @@ class DjangoMountainRegionStore:
             record = MountainRegionRecord(
                 slug=region.slug,
                 parent_id=parent_id,
-                name_en=region.name.en,
-                name_es=region.name.es,
-                name_pt=region.name.pt,
+                name_en=region.english_name,
                 wikidata_id=region.wikidata_id,
             )
             try:
@@ -152,7 +217,8 @@ class DjangoMountainRegionStore:
                     raise
                 raise refusal from error
 
-            _save_translations(record.id, parent_id, region.name, new=True)
+            for locale in EDITORIAL_LOCALES:
+                _require_free_served_name(parent_id, record.id, locale, region.english_name)
 
             return to_region(record)
 
@@ -164,13 +230,11 @@ class DjangoMountainRegionStore:
 
             try:
                 with transaction.atomic():
-                    # A queryset update names only these columns. A save() would also name
-                    # parent_id and so fire the cycle trigger for a move that never happens.
+                    # A queryset update names only these columns: no translation row and no
+                    # per-language column is written, and a save() would also name parent_id and
+                    # so fire the cycle trigger for a move that never happens.
                     MountainRegionRecord.objects.filter(pk=region_id).update(
-                        name_en=update.name.en,
-                        name_es=update.name.es,
-                        name_pt=update.name.pt,
-                        wikidata_id=update.wikidata_id,
+                        name_en=update.english_name, wikidata_id=update.wikidata_id
                     )
             except IntegrityError as error:
                 refusal = _update_refusal(record, update)
@@ -178,7 +242,10 @@ class DjangoMountainRegionStore:
                     raise
                 raise refusal from error
 
-            _save_translations(region_id, record.parent_id, update.name)
+            # Only a new served name can collide: a region with a translation is served under it
+            # whatever its English name, and a collision already stored never blocks an edit
+            # that does not change the name.
+            _require_free_new_served_name(record, update)
 
             return to_region(MountainRegionRecord.objects.get(pk=region_id))
 
@@ -203,7 +270,12 @@ class DjangoMountainRegionStore:
                 before.translation is None or before.translation.name != after.translation.name
             )
             if renamed:
-                _require_free_translated_name(record.parent_id, region_id, after.translation)
+                _require_free_served_name(
+                    record.parent_id, region_id, locale, after.translation.name
+                )
+            elif after.translation is None and locale in EDITORIAL_LOCALES:
+                # The English name takes the place of the removed one, and may be taken.
+                _require_free_served_name(record.parent_id, region_id, locale, record.name_en)
             _write_translation(region_id, locale, after.translation)
 
             return after
@@ -231,12 +303,16 @@ class DjangoMountainRegionStore:
                 raise
 
             if parent_id is not None:
-                for translation in MountainRegionTranslationRecord.objects.filter(
-                    region_id=region_id
-                ):
-                    _require_free_translated_name(
-                        parent_id, region_id, to_region_translation(translation)
-                    )
+                stored = {
+                    row.locale: row.name
+                    for row in MountainRegionTranslationRecord.objects.filter(region_id=region_id)
+                }
+                for locale in TRANSLATION_LOCALES:
+                    name = stored.get(locale)
+                    if name is None and locale in EDITORIAL_LOCALES:
+                        name = record.name_en
+                    if name is not None:
+                        _require_free_served_name(parent_id, region_id, locale, name)
 
             return to_region(MountainRegionRecord.objects.get(pk=region_id))
 
@@ -284,25 +360,6 @@ def _translation_state(region_id: UUID, locale: str) -> RegionTranslationState:
     )
 
 
-def _require_free_translated_name(
-    parent_id: UUID | None, region_id: UUID, translation: MountainRegionTranslation
-) -> None:
-    if parent_id is None:
-        return
-    taken = (
-        MountainRegionTranslationRecord.objects.annotate(folded=Lower("name"))
-        .filter(
-            locale=translation.locale,
-            region__parent_id=parent_id,
-            folded=Lower(Value(translation.name)),
-        )
-        .exclude(region_id=region_id)
-        .exists()
-    )
-    if taken:
-        raise RegionNameTaken(parent_id, translation.name)
-
-
 def _write_translation(
     region_id: UUID, locale: str, translation: MountainRegionTranslation | None
 ) -> None:
@@ -313,30 +370,6 @@ def _write_translation(
     MountainRegionRecord.objects.filter(pk=region_id).update(
         **translated_columns(texts, ("name",), (locale,))
     )
-
-
-def _save_translations(
-    region_id: UUID, parent_id: UUID | None, name: LocalizedText, *, new: bool = False
-) -> None:
-    """Bring the translation rows in line with the per-language names just written to the
-    region's columns, under the same lock: a row whose name is unchanged is left as it is, and
-    only a new or changed name is judged against the siblings' names. A new region has no rows
-    to read."""
-    rows = MountainRegionTranslationRecord.objects.filter(region_id=region_id)
-    stored = [] if new else [to_region_translation(record) for record in rows]
-    after = region_translations_after(stored, name)
-
-    written = [translation for translation in after if translation not in stored]
-    for translation in written:
-        _require_free_translated_name(parent_id, region_id, translation)
-
-    replaced = {translation.locale for translation in stored if translation not in after}
-    if replaced:
-        rows.filter(locale__in=replaced).delete()
-    if written:
-        MountainRegionTranslationRecord.objects.bulk_create(
-            region_translation_record(region_id, translation) for translation in written
-        )
 
 
 def _descends_from(region_id: UUID, ancestor_id: UUID) -> bool:
@@ -353,7 +386,7 @@ def _state_of(record: MountainRegionRecord) -> MountainRegionUpdate:
 
 
 def _to_update(region: MountainRegion) -> MountainRegionUpdate:
-    return MountainRegionUpdate(name=region.name, wikidata_id=region.wikidata_id)
+    return MountainRegionUpdate(english_name=region.name.en, wikidata_id=region.wikidata_id)
 
 
 def _creation_refusal(region: NewMountainRegion) -> ApplicationError | None:
@@ -361,21 +394,50 @@ def _creation_refusal(region: NewMountainRegion) -> ApplicationError | None:
     integrity error has another cause."""
     if MountainRegionRecord.objects.filter(slug=region.slug).exists():
         return RegionSlugTaken(region.slug)
-    if region.parent_id is not None and _sibling_named(region.parent_id, region.name.en):
-        return RegionNameTaken(region.parent_id, region.name.en)
+    if region.parent_id is not None and _sibling_named(region.parent_id, region.english_name):
+        return RegionNameTaken(region.parent_id, region.english_name)
+    served = _editorial_name_refusal(region.parent_id, None, region.english_name)
+    if served is not None:
+        return served
     if region.wikidata_id is not None and _wikidata_taken(region.wikidata_id):
         return RegionWikidataTaken(region.wikidata_id)
 
     return None
 
 
+def _new_served_name_refusal(
+    record: MountainRegionRecord, update: MountainRegionUpdate
+) -> RegionNameTaken | None:
+    if record.name_en.lower() == update.english_name.lower():
+        return None
+    for locale in EDITORIAL_LOCALES:
+        if _has_translation(record.pk, locale):
+            continue
+        refusal = _served_name_refusal(record.parent_id, record.pk, locale, update.english_name)
+        if refusal is not None:
+            return refusal
+
+    return None
+
+
+def _require_free_new_served_name(
+    record: MountainRegionRecord, update: MountainRegionUpdate
+) -> None:
+    refusal = _new_served_name_refusal(record, update)
+    if refusal is not None:
+        raise refusal
+
+
 def _update_refusal(
     record: MountainRegionRecord, update: MountainRegionUpdate
 ) -> ApplicationError | None:
     if record.parent_id is not None and _sibling_named(
-        record.parent_id, update.name.en, excluding=record.pk
+        record.parent_id, update.english_name, excluding=record.pk
     ):
-        return RegionNameTaken(record.parent_id, update.name.en)
+        return RegionNameTaken(record.parent_id, update.english_name)
+    served = _new_served_name_refusal(record, update)
+    if served is not None:
+        return served
     if update.wikidata_id is not None and _wikidata_taken(update.wikidata_id, excluding=record.pk):
         return RegionWikidataTaken(update.wikidata_id)
 

@@ -2,7 +2,6 @@ from uuid import UUID
 
 from django import forms
 
-from serendipeak.catalog.localization import LocalizedText
 from serendipeak.catalog.region_changes import MountainRegionUpdate, NewMountainRegion
 from serendipeak.catalog.region_directory import MoveChoices, RegionDirectory, RegionSummary
 from serendipeak.catalog.regions import MountainRegion, RegionOption, derive_region_slug
@@ -22,18 +21,6 @@ class _NameFields(forms.Form):
     name_en = forms.CharField(
         label="English name", error_messages={"required": messages.NAME_REQUIRED}
     )
-    name_es = forms.CharField(
-        label="Spanish name",
-        required=False,
-        empty_value=None,
-        widget=forms.TextInput(attrs={"lang": "es"}),
-    )
-    name_pt = forms.CharField(
-        label="Portuguese name",
-        required=False,
-        empty_value=None,
-        widget=forms.TextInput(attrs={"lang": "pt"}),
-    )
     wikidata_id = forms.CharField(
         label="Wikidata id",
         required=False,
@@ -42,14 +29,6 @@ class _NameFields(forms.Form):
             "The Wikidata item, such as Q5451. Only the format is checked; nothing is looked up."
         ),
     )
-
-    @property
-    def name(self) -> LocalizedText:
-        return LocalizedText(
-            en=self.cleaned_data["name_en"],
-            es=self.cleaned_data["name_es"],
-            pt=self.cleaned_data["name_pt"],
-        )
 
 
 class RegionForm(_NameFields):
@@ -79,7 +58,7 @@ class RegionForm(_NameFields):
     confirm_same_name = forms.BooleanField(
         label="This is a different region from those listed above", required=False
     )
-    field_order = ("parent", "name_en", "name_es", "name_pt", "slug", "wikidata_id")
+    field_order = ("parent", "name_en", "slug", "wikidata_id")
 
     def __init__(
         self,
@@ -93,8 +72,6 @@ class RegionForm(_NameFields):
         if stored is not None:
             initial = {
                 "name_en": stored.name.en,
-                "name_es": stored.name.es or "",
-                "name_pt": stored.name.pt or "",
                 "wikidata_id": stored.wikidata_id or "",
             }
         elif initial_parent is not None:
@@ -178,13 +155,15 @@ class RegionForm(_NameFields):
 
         return NewMountainRegion(
             slug=self.cleaned_data["slug"],
-            name=self.name,
+            english_name=self.cleaned_data["name_en"],
             parent_id=UUID(parent) if parent else None,
             wikidata_id=self.cleaned_data["wikidata_id"],
         )
 
     def region_update(self) -> MountainRegionUpdate:
-        return MountainRegionUpdate(name=self.name, wikidata_id=self.cleaned_data["wikidata_id"])
+        return MountainRegionUpdate(
+            english_name=self.cleaned_data["name_en"], wikidata_id=self.cleaned_data["wikidata_id"]
+        )
 
 
 class _DestinationSelect(forms.Select):

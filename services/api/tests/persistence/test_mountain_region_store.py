@@ -1,17 +1,17 @@
 import importlib
+from dataclasses import replace
 
 import pytest
 from django.db import DatabaseError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 
-from serendipeak.catalog.localization import LocalizedText
 from serendipeak.catalog.region_changes import (
     MountainRegionUpdate,
     NewMountainRegion,
     RegionInUse,
-    RegionNameTaken,
     RegionSlugTaken,
 )
+from serendipeak.catalog.translations import MountainRegionTranslation
 from serendipeak.errors import InfrastructureError
 from serendipeak.persistence.models import MountainRegionRecord, MountainRegionTranslationRecord
 from serendipeak.persistence.mountain_region_store import (
@@ -50,12 +50,12 @@ def statements(action):
 
 def new(slug="karakoram", parent=None):
     return NewMountainRegion(
-        slug=slug, name=LocalizedText(en=slug.title()), parent_id=parent and id_of(parent)
+        slug=slug, english_name=slug.title(), parent_id=parent and id_of(parent)
     )
 
 
 def named(name):
-    return MountainRegionUpdate(name=LocalizedText(en=name))
+    return MountainRegionUpdate(english_name=name)
 
 
 class TestLockKey:
@@ -90,14 +90,14 @@ class TestQueryCounts:
     """Statements counted include BEGIN, COMMIT, savepoints and the isolation check. None of
     them grows with the size of the tree."""
 
-    def test_create_under_a_parent_takes_eight_statements(self):
-        assert len(statements(lambda: STORE.create(new(parent="andes")))) == 8
+    def test_create_under_a_parent_takes_nine_statements(self):
+        assert len(statements(lambda: STORE.create(new(parent="andes")))) == 9
 
-    def test_update_takes_ten_statements(self):
-        assert len(statements(lambda: STORE.update(id_of("annapurna"), named("Massif")))) == 10
+    def test_update_takes_eleven_statements(self):
+        assert len(statements(lambda: STORE.update(id_of("annapurna"), named("Massif")))) == 11
 
-    def test_move_takes_twelve_statements(self):
-        assert len(statements(lambda: STORE.move(id_of("annapurna"), id_of("andes")))) == 12
+    def test_move_takes_thirteen_statements(self):
+        assert len(statements(lambda: STORE.move(id_of("annapurna"), id_of("andes")))) == 13
 
     def test_delete_takes_fifteen_statements(self):
         assert len(statements(lambda: STORE.delete(id_of("lone-range")))) == 15
@@ -241,79 +241,57 @@ def columns(slug):
     return (record.name_es, record.name_pt)
 
 
-def renamed(en, es=None, pt=None):
-    return MountainRegionUpdate(name=LocalizedText(en=en, es=es, pt=pt))
-
-
 class TestTranslations:
-    """The other names are written to the translation rows and to the columns that mirror them,
-    in the same transaction."""
+    """The general writes leave translations alone; the rows and the columns that mirror them
+    change only through change_translation."""
 
-    def test_a_new_region_stores_its_other_names_reviewed_against_its_english_name(self):
-        STORE.create(
-            NewMountainRegion(
-                slug="alps", name=LocalizedText(en="Alps", es="Alpes", pt="Alpes"), parent_id=None
+    def alps_with_translations(self):
+        STORE.create(NewMountainRegion(slug="alps", english_name="Alps", parent_id=None))
+        for locale in ("es", "pt"):
+            STORE.change_translation(
+                id_of_slug("alps"),
+                locale,
+                lambda state, locale=locale: replace(
+                    state,
+                    translation=MountainRegionTranslation(
+                        locale=locale, name="Alpes", name_source="Alps", article="los"
+                    ),
+                ),
             )
-        )
 
+    def test_a_new_region_has_no_translation_and_empty_columns(self):
+        STORE.create(NewMountainRegion(slug="alps", english_name="Alps", parent_id=None))
+
+        assert stored_translations("alps") == {}
+        assert columns("alps") == (None, None)
+
+    def test_renaming_the_english_keeps_the_source_so_the_translation_needs_review(self):
+        self.alps_with_translations()
+
+        STORE.update(id_of_slug("alps"), MountainRegionUpdate(english_name="European Alps"))
+
+        state = STORE.read_translation(id_of_slug("alps"), "es")
         assert stored_translations("alps") == {"es": ("Alpes", "Alps"), "pt": ("Alpes", "Alps")}
+        assert state.translation.article == "los"
+        assert state.needs_review
         assert columns("alps") == ("Alpes", "Alpes")
 
-    def test_renaming_only_the_english_keeps_the_source_so_the_translation_needs_review(self):
-        STORE.create(
-            NewMountainRegion(
-                slug="alps", name=LocalizedText(en="Alps", es="Alpes"), parent_id=None
-            )
-        )
-
-        STORE.update(id_of_slug("alps"), renamed("European Alps", es="Alpes"))
-
-        assert stored_translations("alps") == {"es": ("Alpes", "Alps")}
-
-    def test_changing_a_name_records_the_english_it_was_written_against(self):
-        STORE.create(
-            NewMountainRegion(
-                slug="alps", name=LocalizedText(en="Alps", es="Alpes"), parent_id=None
-            )
-        )
-
-        STORE.update(id_of_slug("alps"), renamed("European Alps", es="Los Alpes", pt="Alpes"))
-
-        assert stored_translations("alps") == {
-            "es": ("Los Alpes", "European Alps"),
-            "pt": ("Alpes", "European Alps"),
-        }
-        assert columns("alps") == ("Los Alpes", "Alpes")
-
-    def test_removing_a_name_removes_its_translation_and_its_column(self):
-        STORE.create(
-            NewMountainRegion(
-                slug="alps", name=LocalizedText(en="Alps", es="Alpes", pt="Alpes"), parent_id=None
-            )
-        )
-
-        STORE.update(id_of_slug("alps"), renamed("Alps", pt="Alpes"))
-
-        assert stored_translations("alps") == {"pt": ("Alpes", "Alps")}
-        assert columns("alps") == (None, "Alpes")
-
-    def test_a_legacy_translation_left_unchanged_stays_never_reviewed(self):
-        STORE.create(NewMountainRegion(slug="alps", name=LocalizedText(en="Alps"), parent_id=None))
+    def test_a_legacy_translation_never_reviewed_stays_never_reviewed(self):
+        STORE.create(NewMountainRegion(slug="alps", english_name="Alps", parent_id=None))
         MountainRegionRecord.objects.filter(slug="alps").update(name_es="Alpes")
         MountainRegionTranslationRecord.objects.create(
             region_id=id_of_slug("alps"), locale="es", name="Alpes"
         )
 
-        STORE.update(id_of_slug("alps"), renamed("Alps", es="Alpes", pt="Alpes"))
+        STORE.update(
+            id_of_slug("alps"), MountainRegionUpdate(english_name="Alps", wikidata_id="Q1")
+        )
 
-        assert stored_translations("alps") == {"es": ("Alpes", None), "pt": ("Alpes", "Alps")}
+        assert stored_translations("alps") == {"es": ("Alpes", None)}
+        assert columns("alps") == ("Alpes", None)
 
     def test_deleting_a_region_deletes_its_translations(self):
-        STORE.create(
-            NewMountainRegion(
-                slug="alps", name=LocalizedText(en="Alps", es="Alpes"), parent_id=None
-            )
-        )
+        self.alps_with_translations()
 
         STORE.delete(id_of_slug("alps"))
 
@@ -332,140 +310,3 @@ class TestTranslations:
 
 def id_of_slug(slug):
     return MountainRegionRecord.objects.get(slug=slug).id
-
-
-class TestTranslatedSiblingNames:
-    """A name in a language is unique among siblings, whichever write puts it there."""
-
-    @pytest.fixture(autouse=True)
-    def sibling_names(self):
-        for slug, locale, name in (
-            ("cordillera-blanca", "es", "Cordillera Blanca"),
-            ("annapurna", "es", "Cordillera Blanca"),
-            ("annapurna", "pt", "Cordilheira Branca"),
-        ):
-            MountainRegionTranslationRecord.objects.create(
-                region_id=id_of(slug), locale=locale, name=name
-            )
-        MountainRegionTranslationRecord.objects.filter(
-            region_id=id_of("annapurna"), locale="es"
-        ).update(name="Annapurna")
-
-    def stored(self):
-        translations = sorted(
-            MountainRegionTranslationRecord.objects.values_list("region__slug", "locale", "name")
-        )
-        columns = sorted(
-            MountainRegionRecord.objects.values_list("slug", "name_es", "name_pt", "parent__slug")
-        )
-
-        return translations, columns, parents()
-
-    def test_a_creation_with_a_sibling_translated_name_is_refused_and_writes_nothing(self):
-        before = self.stored()
-        region = NewMountainRegion(
-            slug="white-range",
-            name=LocalizedText(en="White Range", es="cordillera BLANCA"),
-            parent_id=id_of("andes"),
-        )
-
-        with pytest.raises(RegionNameTaken) as refused:
-            STORE.create(region)
-
-        assert (refused.value.parent_id, refused.value.name) == (
-            id_of("andes"),
-            "cordillera BLANCA",
-        )
-        assert self.stored() == before
-
-    def test_the_same_name_is_free_under_another_parent_and_in_another_language(self):
-        under_other = NewMountainRegion(
-            slug="white-range",
-            name=LocalizedText(en="White Range", es="Cordillera Blanca"),
-            parent_id=id_of("himalayas"),
-        )
-        other_language = NewMountainRegion(
-            slug="other-white-range",
-            name=LocalizedText(en="Other White Range", pt="Cordillera Blanca"),
-            parent_id=id_of("andes"),
-        )
-
-        STORE.create(under_other)
-        STORE.create(other_language)
-
-    def test_an_update_to_a_sibling_translated_name_is_refused_and_writes_nothing(self):
-        before = self.stored()
-        update = MountainRegionUpdate(
-            name=LocalizedText(en="Patagonian Andes", es="Cordillera Blanca")
-        )
-
-        with pytest.raises(RegionNameTaken):
-            STORE.update(id_of("patagonian-andes"), update)
-
-        assert self.stored() == before
-
-    def test_a_region_does_not_collide_with_its_own_translation(self):
-        update = MountainRegionUpdate(
-            name=LocalizedText(en="Cordillera Blanca", es="CORDILLERA BLANCA")
-        )
-
-        STORE.update(id_of("cordillera-blanca"), update)
-
-        names = MountainRegionTranslationRecord.objects.get(
-            region_id=id_of("cordillera-blanca"), locale="es"
-        )
-        assert names.name == "CORDILLERA BLANCA"
-
-    def test_an_unrelated_update_is_not_blocked_by_a_conflict_already_stored(self):
-        MountainRegionTranslationRecord.objects.filter(
-            region_id=id_of("annapurna"), locale="es"
-        ).update(name="Cordillera Blanca")
-        MountainRegionRecord.objects.filter(pk=id_of("annapurna")).update(
-            name_es="Cordillera Blanca"
-        )
-        MountainRegionRecord.objects.filter(pk=id_of("cordillera-blanca")).update(
-            name_es="Cordillera Blanca"
-        )
-        update = MountainRegionUpdate(
-            name=LocalizedText(en="Annapurna", es="Cordillera Blanca", pt="Cordilheira Branca"),
-            wikidata_id="Q4757",
-        )
-
-        STORE.update(id_of("annapurna"), update)
-
-        assert MountainRegionRecord.objects.get(pk=id_of("annapurna")).wikidata_id == "Q4757"
-
-    def test_a_move_under_a_parent_with_a_conflicting_translated_name_is_refused(self):
-        MountainRegionTranslationRecord.objects.filter(
-            region_id=id_of("annapurna"), locale="es"
-        ).update(name="cordillera blanca")
-        MountainRegionRecord.objects.filter(pk=id_of("annapurna")).update(
-            name_es="cordillera blanca"
-        )
-        before = self.stored()
-
-        with pytest.raises(RegionNameTaken) as refused:
-            STORE.move(id_of("annapurna"), id_of("andes"))
-
-        assert refused.value.parent_id == id_of("andes")
-        assert self.stored() == before
-        assert ("annapurna", "pt", "Cordilheira Branca") in before[0]
-
-    def test_a_move_judges_every_language_of_the_region(self):
-        MountainRegionTranslationRecord.objects.create(
-            region_id=id_of("patagonian-andes"), locale="pt", name="cordilheira branca"
-        )
-        before = self.stored()
-
-        with pytest.raises(RegionNameTaken):
-            STORE.move(id_of("annapurna"), id_of("andes"))
-
-        assert self.stored() == before
-
-    def test_a_move_without_a_conflict_or_to_a_root_keeps_the_translations(self):
-        before = self.stored()[0]
-
-        STORE.move(id_of("annapurna"), id_of("andes"))
-        STORE.move(id_of("annapurna"), None)
-
-        assert self.stored()[0] == before

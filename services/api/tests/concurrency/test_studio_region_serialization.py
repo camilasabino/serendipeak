@@ -8,7 +8,6 @@ from django.db import connection
 from django.test import Client
 
 from serendipeak.accounts.roles import Role
-from serendipeak.catalog.localization import LocalizedText
 from serendipeak.catalog.region_changes import NewMountainRegion
 from serendipeak.persistence.models import MountainRecord, MountainRegionRecord
 from serendipeak.persistence.mountain_region_store import DjangoMountainRegionStore
@@ -56,7 +55,7 @@ def test_a_sibling_created_by_a_colleague_meanwhile_is_a_form_error_and_leaves_o
         lambda: STORE.create(
             NewMountainRegion(
                 slug="karakoram",
-                name=LocalizedText(en="Karakoram"),
+                english_name="Karakoram",
                 parent_id=id_of("himalayas"),
             )
         ),
@@ -81,9 +80,7 @@ def test_a_sibling_created_by_a_colleague_meanwhile_is_a_form_error_and_leaves_o
 
 def test_two_studio_creations_of_one_slug_let_exactly_one_succeed(editor_client):
     response = run_while_a_change_holds_the_lock(
-        lambda: STORE.create(
-            NewMountainRegion(slug="karakoram", name=LocalizedText(en="Karakoram"))
-        ),
+        lambda: STORE.create(NewMountainRegion(slug="karakoram", english_name="Karakoram")),
         lambda: editor_client.post(NEW_URL, {"name_en": "Karakoram Two", "slug": "karakoram"}),
     )
 

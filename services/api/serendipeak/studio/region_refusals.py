@@ -14,6 +14,17 @@ def _add(form, name, text) -> None:
     form.add_error(name if name in form.fields else None, text)
 
 
+def name_taken_message(error: RegionNameTaken, directory: RegionDirectory) -> str:
+    parent = directory.summary(error.parent_id)
+    holder = None if error.holder_id is None else directory.summary(error.holder_id)
+
+    return messages.name_taken(
+        "The parent" if parent is None else parent.label,
+        error,
+        None if holder is None else f"“{holder.region.name.en}”",
+    )
+
+
 def refuse_in_form(error: Exception, form, directory: RegionDirectory) -> bool:
     """Put the reason a region write was refused into the form, in the words of its fields.
 
@@ -35,9 +46,7 @@ def refuse_in_form(error: Exception, form, directory: RegionDirectory) -> bool:
             if suggestions:
                 _add(form, "slug", messages.SLUG_SUGGESTIONS.format(", ".join(suggestions)))
         case RegionNameTaken():
-            parent = directory.summary(error.parent_id)
-            label = "The parent" if parent is None else parent.label
-            _add(form, "name_en", messages.NAME_TAKEN.format(parent=label, name=error.name))
+            _add(form, "name_en", name_taken_message(error, directory))
         case RegionWikidataTaken():
             _add(form, "wikidata_id", messages.WIKIDATA_TAKEN.format(wikidata_id=error.wikidata_id))
         case UnknownRegion():

@@ -15,9 +15,9 @@ class CreateMountainRegion:
     def execute(self, new: NewMountainRegion) -> MountainRegion:
         """Create a region under new.parent_id, or a root, and return it.
 
-        The names are trimmed first. Raises InvalidMountainRegion with every violated rule, and
-        UnknownRegion, RegionSlugTaken, RegionNameTaken and RegionWikidataTaken from the store.
-        Nothing is written for any of them.
+        The English name is trimmed first; the region starts without translations. Raises
+        InvalidMountainRegion with every violated rule, and UnknownRegion, RegionSlugTaken,
+        RegionNameTaken and RegionWikidataTaken from the store. Nothing is written for any of them.
         """
         region = normalized_new_region(new)
         violations = new_region_violations(region)

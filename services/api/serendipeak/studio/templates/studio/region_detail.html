@@ -8,7 +8,7 @@
 		<div>
 			<p class="kicker">{{ region.slug }}</p>
 			<h1 class="page-title">{{ region.name.en }}</h1>
-			{% include "studio/components/localized.html" with items=translations %}
+			{% include "studio/components/localized.html" with items=spanish.items %}
 		</div>
 		{% if can_write %}
 			<div class="page-header__aside">
@@ -45,6 +45,18 @@
 				</div>
 			</dl>
 			<p class="panel__note">The slug is permanent. The parent changes only through Move, which shows what travels with the region first.</p>
+		</section>
+
+		<section class="panel" aria-labelledby="spanish-title">
+			<h2 class="panel__title" id="spanish-title">Spanish name</h2>
+			<dl class="ledger">
+				<div class="ledger__row"><dt>Name</dt><dd>{% if spanish.translation %}<span lang="es">{{ spanish.translation.name }}</span>{% else %}<span class="empty-value">None: readers of Spanish get the English name</span>{% endif %}</dd></div>
+				{% if spanish.translation %}<div class="ledger__row"><dt>Article</dt><dd>{% if spanish.translation.article %}<span lang="es">{{ spanish.translation.article }}</span>{% else %}<span class="empty-value">None</span>{% endif %}</dd></div>{% endif %}
+				<div class="ledger__row"><dt>Review</dt><dd>{% include "studio/components/review_state.html" with review=spanish.review %}</dd></div>
+			</dl>
+			<div class="actions actions--panel">
+				<a class="button button--quiet" href="{% url 'studio:region_translation' region.slug %}">{% if can_write %}Open the Spanish name…{% else %}View the Spanish name{% endif %}</a>
+			</div>
 		</section>
 
 		<section class="panel" aria-labelledby="counts-title">

@@ -5,7 +5,9 @@ from serendipeak.catalog.list_mountain_regions import MountainRegionTree
 from serendipeak.catalog.ports import RegionMountain
 from serendipeak.catalog.region_directory import MoveImpact, RegionSummary
 from serendipeak.catalog.regions import PATH_SEPARATOR
+from serendipeak.catalog.translations import RegionTranslationState
 from serendipeak.studio import region_messages as messages
+from serendipeak.studio.region_translation_representations import review_of
 from serendipeak.studio.representations import LANGUAGES, status_presentation
 
 
@@ -85,7 +87,6 @@ def detail_context(detail: MountainRegionDetail, can_write: bool) -> dict:
         "ancestors": detail.ancestors,
         "children": detail.children,
         "sibling_count": detail.sibling_count,
-        "translations": translations(summary),
         "wikidata_url": wikidata_url(summary.region.wikidata_id),
         "directly": mountain_items(detail.directly),
         "in_descendants": [
@@ -100,6 +101,18 @@ def detail_context(detail: MountainRegionDetail, can_write: bool) -> dict:
             [*(item.region.name.en for item in detail.ancestors), summary.region.name.en]
         ),
         "can_write": can_write,
+    }
+
+
+def spanish_name(state: RegionTranslationState) -> dict:
+    """The saved Spanish name, read from the translation record and not from the per-language
+    columns, with its review state."""
+    stored = state.translation
+
+    return {
+        "translation": stored,
+        "review": review_of(state),
+        "items": [] if stored is None else [{"code": "es", "text": stored.name}],
     }
 
 

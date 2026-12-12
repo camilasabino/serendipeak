@@ -4,7 +4,7 @@ import pytest
 from django.test import Client
 
 from serendipeak.catalog.get_region_directory import GetRegionDirectory
-from serendipeak.persistence.models import MountainRegionRecord
+from serendipeak.persistence.models import MountainRegionRecord, MountainRegionTranslationRecord
 from serendipeak.persistence.mountain_region_reader import DjangoMountainRegionReader
 from tests.studio.region_support import (
     NEW_URL,
@@ -36,8 +36,6 @@ def payload(**overrides):
     values = {
         "parent": "",
         "name_en": "Karakoram",
-        "name_es": "",
-        "name_pt": "",
         "slug": "",
         "wikidata_id": "",
     }
@@ -48,6 +46,14 @@ def payload(**overrides):
 
 def directory():
     return GetRegionDirectory(DjangoMountainRegionReader()).execute()
+
+
+def translation_rows():
+    return sorted(
+        MountainRegionTranslationRecord.objects.values_list(
+            "region__slug", "locale", "name_source", "article", "name"
+        )
+    )
 
 
 def count():
@@ -62,11 +68,12 @@ class TestCreate:
     def test_the_form_offers_every_field_and_explains_the_slug(self, taxonomy, editor_client):
         body = text_of(editor_client.get(NEW_URL))
 
-        for name in ("parent", "name_en", "name_es", "name_pt", "slug", "wikidata_id"):
+        for name in ("parent", "name_en", "slug", "wikidata_id"):
             assert f'name="{name}"' in body
+        assert 'name="name_es"' not in body and 'name="name_pt"' not in body
         assert "cannot be changed" in body or "impossible to change after saving" in body
         assert "sierra-nevada-spain" in body
-        assert 'for="id_name_es"' in body and "Spanish name" in body
+        assert "Spanish names are added from the region" in body
         assert "data-unsaved-guard" in body
 
     def test_a_root_region_is_created_and_the_slug_is_derived_from_the_name(
@@ -84,7 +91,7 @@ class TestCreate:
         )
         assert messages_of(response) == ["Cordillera Real was created."]
 
-    def test_a_child_is_created_with_all_its_names_a_chosen_slug_and_a_wikidata_item(
+    def test_a_child_is_created_with_a_chosen_slug_and_a_wikidata_item_and_no_translation(
         self, taxonomy, editor_client
     ):
         response = editor_client.post(
@@ -92,8 +99,6 @@ class TestCreate:
             payload(
                 parent=str(id_of("himalayas")),
                 name_en="Karakoram",
-                name_es="Karakórum",
-                name_pt="Caracórum",
                 slug="karakoram",
                 wikidata_id="Q5498",
             ),
@@ -103,10 +108,21 @@ class TestCreate:
         stored = region_of("karakoram")
         assert (stored.parent_id, stored.name_es, stored.name_pt, stored.wikidata_id) == (
             id_of("himalayas"),
-            "Karakórum",
-            "Caracórum",
+            None,
+            None,
             "Q5498",
         )
+        assert not MountainRegionTranslationRecord.objects.filter(region=stored).exists()
+
+    def test_forged_translation_fields_create_nothing(self, taxonomy, editor_client):
+        editor_client.post(
+            NEW_URL,
+            payload(name_en="Karakoram", name_es="Karakórum", name_pt="Caracórum"),
+        )
+
+        stored = region_of("karakoram")
+        assert (stored.name_es, stored.name_pt) == (None, None)
+        assert not MountainRegionTranslationRecord.objects.exists()
 
     def test_starting_from_a_node_preselects_it_as_the_parent(self, taxonomy, editor_client):
         body = text_of(editor_client.get(NEW_URL, {"parent": "cordillera-blanca"}))
@@ -296,37 +312,27 @@ class TestEdit:
 
         body = text_of(editor_client.get(edit_url("andes")))
 
-        assert (
-            'value="Andes"' in body and 'value="Los Andes"' in body and 'value="Os Andes"' in body
-        )
-        assert 'value="Q5456"' in body
+        assert 'value="Andes"' in body and 'value="Q5456"' in body
+        assert "Los Andes" not in body and "Os Andes" not in body
+        assert 'name="name_es"' not in body and 'name="name_pt"' not in body
+        assert 'href="/studio/regions/andes/translations/es/"' in body
         assert 'name="slug"' not in body and 'name="parent"' not in body
         assert "<dd>andes</dd>" in body
         assert "cannot be changed" in body
 
-    def test_names_and_the_wikidata_item_are_saved_and_the_rest_is_untouched(
+    def test_the_english_name_and_the_wikidata_item_are_saved_and_the_rest_is_untouched(
         self, taxonomy, editor_client
     ):
         before = parents()
 
         response = editor_client.post(
             edit_url("cordillera-blanca"),
-            {
-                "name_en": " Cordillera Blanca Norte ",
-                "name_es": "Cordillera Blanca del Norte",
-                "name_pt": "",
-                "wikidata_id": "Q123",
-            },
+            {"name_en": " Cordillera Blanca Norte ", "wikidata_id": "Q123"},
             follow=True,
         )
 
         stored = region_of("cordillera-blanca")
-        assert (stored.name_en, stored.name_es, stored.name_pt, stored.wikidata_id) == (
-            "Cordillera Blanca Norte",
-            "Cordillera Blanca del Norte",
-            None,
-            "Q123",
-        )
+        assert (stored.name_en, stored.wikidata_id) == ("Cordillera Blanca Norte", "Q123")
         assert parents() == before
         assert mountain_regions() == {"glacier-peak": "glacier-group", "andes-peak": "andes"}
         assert messages_of(response) == ["Cordillera Blanca Norte was saved."]
@@ -340,12 +346,93 @@ class TestEdit:
         assert region_of("cordillera-blanca").parent_id == id_of("andes")
         assert not MountainRegionRecord.objects.filter(slug="hijacked").exists()
 
-    def test_clearing_a_translation_removes_it(self, db, editor_client):
-        seed([region("andes", "Andes", es="Los Andes")])
+    def test_editing_the_english_name_keeps_every_translation_and_marks_it_for_review(
+        self, db, editor_client
+    ):
+        seed([region("andes", "Andes", es="Los Andes", pt="Os Andes")])
+        MountainRegionTranslationRecord.objects.filter(region__slug="andes", locale="es").update(
+            article="los"
+        )
+        before = translation_rows()
 
-        editor_client.post(edit_url("andes"), {"name_en": "Andes", "name_es": ""})
+        editor_client.post(edit_url("andes"), {"name_en": "The Andes", "wikidata_id": "Q1"})
 
-        assert region_of("andes").name_es is None
+        stored = region_of("andes")
+        assert (stored.name_en, stored.name_es, stored.name_pt) == (
+            "The Andes",
+            "Los Andes",
+            "Os Andes",
+        )
+        assert translation_rows() == before
+        assert {row[1]: row[3] for row in before} == {"es": "los", "pt": None}
+
+    def test_forged_translation_fields_neither_change_nor_delete_a_translation(
+        self, db, editor_client
+    ):
+        seed([region("andes", "Andes", es="Los Andes", pt="Os Andes")])
+        before = translation_rows()
+
+        for forged in (
+            {"name_es": "", "name_pt": ""},
+            {"name_es": "Montañas", "name_pt": "Montanhas"},
+            {"name_es": "Otro", "article": "las", "translations": "{}"},
+        ):
+            editor_client.post(edit_url("andes"), {"name_en": "Andes", **forged})
+
+        stored = region_of("andes")
+        assert (stored.name_es, stored.name_pt) == ("Los Andes", "Os Andes")
+        assert translation_rows() == before
+
+    def test_an_unrelated_edit_is_not_blocked_by_a_collision_already_stored(
+        self, db, editor_client
+    ):
+        seed(
+            [
+                region("andes", "Andes"),
+                region("blanca", "Blanca", parent="andes", es="Sierra"),
+                region("sierra", "Sierra", parent="andes"),
+            ]
+        )
+
+        response = editor_client.post(
+            edit_url("sierra"), {"name_en": "Sierra", "wikidata_id": "Q77"}
+        )
+
+        assert response.status_code == 302
+        assert region_of("sierra").wikidata_id == "Q77"
+
+    def test_renaming_to_a_name_a_sibling_serves_in_spanish_is_refused(self, db, editor_client):
+        seed(
+            [
+                region("andes", "Andes"),
+                region("blanca", "Blanca", parent="andes", es="Sierra Blanca"),
+                region("negra", "Negra", parent="andes"),
+            ]
+        )
+
+        response = editor_client.post(edit_url("negra"), {"name_en": "sierra blanca"})
+
+        assert response.status_code == 200
+        assert "served in Spanish as “sierra blanca”: the Spanish name of “Blanca”" in errors_of(
+            response
+        )
+        assert region_of("negra").name_en == "Negra"
+
+    def test_creating_a_region_a_sibling_serves_in_spanish_is_refused(self, db, editor_client):
+        seed(
+            [
+                region("andes", "Andes"),
+                region("blanca", "Blanca", parent="andes", es="Sierra Blanca"),
+            ]
+        )
+
+        response = editor_client.post(
+            NEW_URL, payload(parent=str(id_of("andes")), name_en="Sierra Blanca")
+        )
+
+        assert response.status_code == 200
+        assert "the Spanish name of “Blanca”" in errors_of(response)
+        assert not MountainRegionRecord.objects.filter(name_en="Sierra Blanca").exists()
 
     def test_renaming_into_a_sibling_name_is_refused(self, taxonomy, editor_client):
         response = editor_client.post(

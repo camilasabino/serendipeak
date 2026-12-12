@@ -19,13 +19,19 @@ from serendipeak.catalog.region_changes import (
     RegionWouldDescendFromItself,
 )
 from serendipeak.catalog.region_directory import MoveRefusal
+from serendipeak.catalog.region_translations import (
+    GetRegionTranslation,
+    RemoveRegionTranslation,
+    ReviewRegionTranslation,
+    SaveRegionTranslation,
+)
 from serendipeak.catalog.regions import RegionSlugNotFound, UnknownRegion
 from serendipeak.catalog.update_mountain_region import UpdateMountainRegion
 from serendipeak.errors import ApplicationError, DomainError
 from serendipeak.studio import region_messages as texts
 from serendipeak.studio import region_representations as representations
 from serendipeak.studio.region_forms import RegionForm, RegionMoveForm
-from serendipeak.studio.region_refusals import refuse_in_form
+from serendipeak.studio.region_refusals import name_taken_message, refuse_in_form
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +45,10 @@ class RegionAdministration:
     update: UpdateMountainRegion
     move: MoveMountainRegion
     delete: DeleteMountainRegion
+    get_translation: GetRegionTranslation
+    save_translation: SaveRegionTranslation
+    review_translation: ReviewRegionTranslation
+    remove_translation: RemoveRegionTranslation
 
 
 def region_not_found(request):
@@ -79,6 +89,9 @@ class RegionDetailView(View):
             return region_not_found(request)
 
         context = representations.detail_context(detail, Role(request.user.role).can_write)
+        context["spanish"] = representations.spanish_name(
+            self.administration.get_translation.execute(detail.summary.id, "es")
+        )
 
         return render(request, "studio/region_detail.html", context)
 
@@ -207,9 +220,7 @@ class MoveRegionView(View):
 
             return self._choose(request, form, directory, summary)
         except RegionNameTaken as error:
-            parent = directory.summary(error.parent_id)
-            label = "The destination" if parent is None else parent.label
-            form.add_error("parent", texts.NAME_TAKEN.format(parent=label, name=error.name))
+            form.add_error("parent", name_taken_message(error, directory))
 
             return self._choose(request, form, directory, summary)
         except RegionWouldDescendFromItself:

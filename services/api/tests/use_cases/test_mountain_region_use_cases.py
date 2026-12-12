@@ -30,7 +30,7 @@ def store():
 
 
 def new(slug="karakoram", en="Karakoram", **fields):
-    return NewMountainRegion(slug=slug, name=LocalizedText(en=en), **fields)
+    return NewMountainRegion(slug=slug, english_name=en, **fields)
 
 
 class TestCreate:
@@ -64,20 +64,19 @@ class TestCreate:
             create.execute(new(slug="blanca-2", en="cordillera blanca", parent_id=id_of("andes")))
         with pytest.raises(RegionWikidataTaken):
             create.execute(
-                NewMountainRegion(slug="fresh", name=LocalizedText(en="Fresh"), wikidata_id="Q5456")
+                NewMountainRegion(slug="fresh", english_name="Fresh", wikidata_id="Q5456")
             )
         with pytest.raises(UnknownRegion):
             create.execute(new(parent_id=uuid.uuid4()))
 
 
 class TestUpdate:
-    def test_the_names_are_replaced(self, store):
+    def test_the_english_name_is_trimmed_and_replaced(self, store):
         updated = UpdateMountainRegion(store).execute(
-            id_of("annapurna"),
-            MountainRegionUpdate(name=LocalizedText(en=" Annapurna Massif ", es="Annapurna")),
+            id_of("annapurna"), MountainRegionUpdate(english_name=" Annapurna Massif ")
         )
 
-        assert updated.name == LocalizedText(en="Annapurna Massif", es="Annapurna")
+        assert updated.name == LocalizedText(en="Annapurna Massif")
         assert updated.slug == "annapurna"
         assert updated.parent_id == id_of("himalayas")
 
@@ -85,7 +84,7 @@ class TestUpdate:
         with pytest.raises(InvalidMountainRegion) as refused:
             UpdateMountainRegion(store).execute(
                 id_of("annapurna"),
-                MountainRegionUpdate(name=LocalizedText(en=""), wikidata_id="bad"),
+                MountainRegionUpdate(english_name="", wikidata_id="bad"),
             )
 
         assert refused.value.violations == (
@@ -98,16 +97,16 @@ class TestUpdate:
         update = UpdateMountainRegion(store)
 
         with pytest.raises(UnknownRegion):
-            update.execute(uuid.uuid4(), MountainRegionUpdate(name=LocalizedText(en="X")))
+            update.execute(uuid.uuid4(), MountainRegionUpdate(english_name="X"))
         with pytest.raises(RegionNameTaken):
             update.execute(
                 id_of("patagonian-andes"),
-                MountainRegionUpdate(name=LocalizedText(en="Cordillera Blanca")),
+                MountainRegionUpdate(english_name="Cordillera Blanca"),
             )
         with pytest.raises(RegionWikidataTaken):
             update.execute(
                 id_of("lone-range"),
-                MountainRegionUpdate(name=LocalizedText(en="Lone"), wikidata_id="Q4756"),
+                MountainRegionUpdate(english_name="Lone", wikidata_id="Q4756"),
             )
 
 

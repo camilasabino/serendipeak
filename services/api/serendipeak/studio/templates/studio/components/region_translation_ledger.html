@@ -1,0 +1,6 @@
+<dl class="ledger">
+	{% if with_english %}<div class="ledger__row"><dt>English name</dt><dd><span lang="en">{{ state.english_name }}</span></dd></div>{% endif %}
+	<div class="ledger__row"><dt>Spanish name</dt><dd>{% if translation %}<span lang="es">{{ translation.name }}</span>{% else %}<span class="empty-value">None: readers get “{{ state.english_name }}”</span>{% endif %}</dd></div>
+	{% if translation %}<div class="ledger__row"><dt>Article</dt><dd>{% if translation.article %}<span lang="es">{{ translation.article }}</span>{% else %}<span class="empty-value">None</span>{% endif %}</dd></div>{% endif %}
+	<div class="ledger__row"><dt>Review</dt><dd>{% include "studio/components/review_state.html" with review=review %}</dd></div>
+</dl>
