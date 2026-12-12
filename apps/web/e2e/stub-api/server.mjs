@@ -8,6 +8,7 @@ import {
 	localizedScenario,
 	PUBLIC_LOCALES
 } from './localization.mjs';
+import { previewAnswer } from './previews.mjs';
 import { mountainIndexEntry, serendipeakDocument } from './serendipeak-contract.mjs';
 
 const contractsDirectory = new URL('../../../../contracts/v1/', import.meta.url);
@@ -377,6 +378,17 @@ export function createStubApi() {
 		const locale = query.getAll('locale')[0] ?? null;
 		const translations = scenario === 'localized' ? localized.translations : NO_TRANSLATIONS;
 		const languageHeaders = locale === null ? {} : { 'Content-Language': locale };
+
+		const preview = previewAnswer(
+			pathname,
+			/^Bearer (.+)$/.exec(request.headers.authorization ?? '')?.[1],
+			mountainsBySlug
+		);
+		if (preview !== null && request.method === 'GET') {
+			requests.push(`${pathname}${search}`);
+			send(preview.status, preview.body, { 'Cache-Control': 'private, no-store' });
+			return;
+		}
 
 		const isIndex = pathname === INDEX_PATH;
 		const isArchive = pathname === DISCOVERIES_PATH;

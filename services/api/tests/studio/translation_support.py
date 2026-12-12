@@ -4,6 +4,7 @@ from django.urls import reverse
 
 from serendipeak.catalog.entities import MountainStatus
 from serendipeak.catalog.mountain_translations import (
+    DiscardTranslationDraft,
     PublishTranslation,
     ReviewTranslationDraft,
     SaveTranslationDraft,
@@ -110,6 +111,15 @@ def start_copy():
     seen = state()
     StartTranslationWorkingCopy(store, clock).execute(
         seen.mountain_id, "es", seen_version=seen.version
+    )
+
+    return state()
+
+
+def discard(loss_confirmed=True):
+    seen = state()
+    DiscardTranslationDraft(store).execute(
+        seen.mountain_id, "es", seen_version=seen.version, loss_confirmed=loss_confirmed
     )
 
     return state()

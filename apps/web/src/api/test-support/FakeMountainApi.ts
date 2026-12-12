@@ -13,6 +13,7 @@ export interface FakeMountainApiResults {
 	daily?: DailyMountainResult;
 	random?: RandomMountainResult;
 	preview?: MountainResult;
+	translationPreview?: MountainResult;
 	index?: MountainIndexResult;
 	pastDiscoveries?: PastDiscoveriesResult;
 }
@@ -20,6 +21,7 @@ export interface FakeMountainApiResults {
 export class FakeMountainApi implements MountainApi, MountainPreviewApi, DiscoveryArchiveApi {
 	readonly getMountainCalls: string[] = [];
 	readonly getMountainPreviewCalls: string[] = [];
+	readonly getTranslationPreviewCalls: string[] = [];
 	getDailyMountainCalls = 0;
 	getMountainIndexCalls = 0;
 	readonly getMountainIndexOptions: ({ fresh?: boolean; locale?: Locale } | undefined)[] = [];
@@ -49,6 +51,11 @@ export class FakeMountainApi implements MountainApi, MountainPreviewApi, Discove
 	async getMountainPreview(token: string): Promise<MountainResult> {
 		this.getMountainPreviewCalls.push(token);
 		return this.results.preview ?? { kind: 'unreachable' };
+	}
+
+	async getTranslationPreview(token: string): Promise<MountainResult> {
+		this.getTranslationPreviewCalls.push(token);
+		return this.results.translationPreview ?? { kind: 'unreachable' };
 	}
 
 	async getDailyMountain(locale?: Locale): Promise<DailyMountainResult> {

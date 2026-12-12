@@ -6,6 +6,7 @@ from serendipeak.catalog.entities import MountainStatus
 from serendipeak.catalog.get_mountain_detail import GetMountainDetail
 from serendipeak.catalog.get_mountain_form_options import GetMountainFormOptions
 from serendipeak.catalog.issue_preview_token import IssuePreviewToken
+from serendipeak.catalog.issue_translation_preview_token import IssueTranslationPreviewToken
 from serendipeak.catalog.list_mountains import ListMountains
 from serendipeak.discovery.history import ListDailyDiscoveries
 from serendipeak.studio.access import StudioAccess, declare_access
@@ -18,7 +19,7 @@ from serendipeak.studio.mountain_views import (
     MountainWrites,
     NewMountainView,
 )
-from serendipeak.studio.preview_views import MountainPreviewView
+from serendipeak.studio.preview_views import MountainPreviewView, MountainTranslationPreviewView
 from serendipeak.studio.region_translation_views import (
     EditRegionTranslationView,
     RegionTranslationView,
@@ -71,6 +72,7 @@ def studio_urlpatterns(
     writes: MountainWrites,
     change_camera: ChangeMountainCamera,
     issue_preview: IssuePreviewToken,
+    issue_translation_preview: IssueTranslationPreviewToken,
     regions: RegionAdministration,
     translations: TranslationAdministration,
     users: UserAdministration,
@@ -165,6 +167,18 @@ def studio_urlpatterns(
                 ),
             ),
             name="mountain_translation",
+        ),
+        path(
+            "mountains/<str:slug>/translations/es/preview/",
+            declare_access(
+                StudioAccess.VIEWER,
+                MountainTranslationPreviewView.as_view(
+                    issue_preview=issue_translation_preview,
+                    web_origin=web_origin,
+                    http_method_names=["get", "options"],
+                ),
+            ),
+            name="mountain_translation_preview",
         ),
         path(
             "mountains/<str:slug>/translations/es/edit/",

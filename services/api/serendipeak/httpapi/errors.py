@@ -4,7 +4,12 @@ from collections.abc import Mapping
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
-from serendipeak.catalog.errors import InvalidPreviewToken, MountainNotFound, PreviewUnavailable
+from serendipeak.catalog.errors import (
+    InvalidPreviewToken,
+    MountainNotFound,
+    PreviewUnavailable,
+    TranslationPreviewUnavailable,
+)
 from serendipeak.catalog.localization import PUBLIC_LOCALES, UnsupportedLocale
 from serendipeak.discovery.errors import NoEligibleMountains
 from serendipeak.errors import ApplicationError
@@ -24,6 +29,11 @@ APPLICATION_ERROR_RESPONSES: Mapping[type[ApplicationError], tuple[int, str, str
     # One answer for every way a token can be wrong, so a caller learns nothing about why.
     InvalidPreviewToken: (401, "PREVIEW_NOT_AUTHORIZED", "Preview is not authorized"),
     PreviewUnavailable: (404, "MOUNTAIN_NOT_FOUND", "Mountain not found"),
+    TranslationPreviewUnavailable: (
+        404,
+        "TRANSLATION_DRAFT_NOT_FOUND",
+        "Translation draft not found",
+    ),
     NoEligibleMountains: (503, "NO_ELIGIBLE_MOUNTAINS", "No mountains are available for discovery"),
     UnsupportedLocale: (
         400,

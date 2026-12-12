@@ -21,7 +21,8 @@ import {
 	type PastDiscoveriesPage,
 	type PastDiscovery,
 	type Region,
-	type RegionReference
+	type RegionReference,
+	type TranslationPreviewNotes
 } from './contract';
 
 type JsonRecord = Record<string, unknown>;
@@ -151,6 +152,7 @@ function isCountry(value: unknown): value is Country {
 
 const ARTICLES: ReadonlySet<unknown> = new Set(REGION_ARTICLES);
 const FALLBACK_FIELDS: ReadonlySet<unknown> = new Set(['summary', 'description']);
+const TRANSLATED_FIELDS: ReadonlySet<unknown> = new Set(['name', 'summary', 'description']);
 
 function isRegionReference(value: unknown): value is RegionReference {
 	return (
@@ -187,6 +189,24 @@ function areDistinctCountries(value: unknown): value is Country[] {
 	);
 }
 
+function isTranslatedFieldList(value: unknown): boolean {
+	return (
+		Array.isArray(value) &&
+		value.every((field) => TRANSLATED_FIELDS.has(field)) &&
+		new Set(value).size === value.length
+	);
+}
+
+function isTranslationPreviewNotes(value: unknown): value is TranslationPreviewNotes {
+	return (
+		isRecord(value) &&
+		isLocale(value.locale) &&
+		isTranslatedFieldList(value.inEnglish) &&
+		isTranslatedFieldList(value.needingReview) &&
+		isTranslatedFieldList(value.withoutEnglish)
+	);
+}
+
 export function isMountain(value: unknown): value is Mountain {
 	return (
 		isRecord(value) &&
@@ -207,7 +227,8 @@ export function isMountain(value: unknown): value is Mountain {
 		isLocalized(value) &&
 		isOptional(value, 'fallbackFields', (fields) =>
 			isListOf(fields, (field) => FALLBACK_FIELDS.has(field))
-		)
+		) &&
+		isOptional(value, 'translationPreview', isTranslationPreviewNotes)
 	);
 }
 

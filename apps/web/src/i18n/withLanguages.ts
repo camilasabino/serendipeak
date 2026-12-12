@@ -13,7 +13,8 @@ export function languageAvailability(
 	const stages = readLocaleStages(env);
 
 	return {
-		// A draft preview exists in the default language only: another language would be a 404.
+		// A preview offers no language switch: it is private, and a link to another language would
+		// lead to a page the visitor has no grant for.
 		choices: context.preview ? [] : languageChoices(locale, stages),
 		indexable: isIndexable(locale, stages)
 	};

@@ -233,6 +233,41 @@ describe('isMountain', () => {
 		});
 	});
 
+	describe('read as a translation preview', () => {
+		const notes = { locale: 'es', inEnglish: ['summary'], needingReview: [], withoutEnglish: [] };
+
+		it('accepts the notes a reviewer is given, with any list empty', () => {
+			expect(isMountain({ ...complete, translationPreview: notes })).toBe(true);
+			expect(
+				isMountain({
+					...complete,
+					translationPreview: {
+						...notes,
+						inEnglish: ['name', 'summary', 'description'],
+						needingReview: ['description'],
+						withoutEnglish: ['summary']
+					}
+				})
+			).toBe(true);
+		});
+
+		it.each([
+			['an unsupported language', { locale: 'pt' }],
+			['no language', { locale: undefined }],
+			['a field that is not an editorial text', { inEnglish: ['camera'] }],
+			['a repeated field', { needingReview: ['summary', 'summary'] }],
+			['a list that is not a list', { withoutEnglish: 'summary' }],
+			['a missing list', { inEnglish: undefined }]
+		])('rejects %s', (_name, changes) => {
+			expect(isMountain({ ...complete, translationPreview: { ...notes, ...changes } })).toBe(false);
+		});
+
+		it('rejects notes that are not an object', () => {
+			expect(isMountain({ ...complete, translationPreview: 'es' })).toBe(false);
+			expect(isMountain({ ...complete, translationPreview: null })).toBe(false);
+		});
+	});
+
 	it.each([null, undefined, 'aconcagua', 7, []])('rejects the non-object %j', (value) => {
 		expect(isMountain(value)).toBe(false);
 	});

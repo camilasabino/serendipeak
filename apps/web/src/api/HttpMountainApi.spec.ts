@@ -315,6 +315,51 @@ describe('HttpMountainApi preview', () => {
 		expect(requestedInit(fetch).cache).toBe('no-store');
 	});
 
+	it('reads a translation preview from its own door, with the same credential rules', async () => {
+		const fetch = serving({
+			...(mountain as object),
+			translationPreview: { locale: 'es', inEnglish: [], needingReview: [], withoutEnglish: [] }
+		});
+
+		const result = await new HttpMountainApi({
+			baseUrl: BASE_URL,
+			fetch
+		}).getTranslationPreview('abc:def');
+
+		expect(result.kind).toBe('found');
+		expect(requestedUrl(fetch)).toBe(`${BASE_URL}/api/v1/previews/mountain-translation`);
+		expect(requestedUrl(fetch)).not.toContain('locale');
+		expect(requestedInit(fetch).headers).toEqual({ Authorization: 'Bearer abc:def' });
+		expect(requestedInit(fetch).cache).toBe('no-store');
+	});
+
+	it.each(['MOUNTAIN_NOT_FOUND', 'TRANSLATION_DRAFT_NOT_FOUND'])(
+		'maps %s of a translation preview to not-found',
+		async (code) => {
+			const fetch = serving({ error: { code, message: 'x' } }, 404);
+
+			expect(
+				await new HttpMountainApi({ baseUrl: BASE_URL, fetch }).getTranslationPreview('t')
+			).toEqual({ kind: 'not-found' });
+		}
+	);
+
+	it('does not take a missing translation draft for a missing English draft', async () => {
+		const fetch = serving({ error: { code: 'TRANSLATION_DRAFT_NOT_FOUND', message: 'x' } }, 404);
+
+		expect(await new HttpMountainApi({ baseUrl: BASE_URL, fetch }).getMountainPreview('t')).toEqual(
+			{ kind: 'api-error', status: 404 }
+		);
+	});
+
+	it('maps a refused translation token to an api-error', async () => {
+		const fetch = serving({ error: { code: 'PREVIEW_NOT_AUTHORIZED', message: 'x' } }, 401);
+
+		expect(
+			await new HttpMountainApi({ baseUrl: BASE_URL, fetch }).getTranslationPreview('t')
+		).toEqual({ kind: 'api-error', status: 401 });
+	});
+
 	it('sends no credential on the public routes', async () => {
 		const fetch = serving(mountain);
 
@@ -357,7 +402,7 @@ describe('HttpMountainApi preview', () => {
 	});
 });
 
-const previewGrant = { token: 'abc:def', slug: 'draft-peak' };
+const previewGrant = { token: 'abc:def', slug: 'draft-peak', locale: 'en' } as const;
 
 describe('startPreviewSession', () => {
 	it('posts the grant as JSON to this site, never in a URL', async () => {

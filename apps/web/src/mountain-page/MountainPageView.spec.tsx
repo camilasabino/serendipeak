@@ -42,6 +42,30 @@ describe('MountainPageView head', () => {
 		expect(html).not.toContain('name="description"');
 	});
 
+	it('keeps a translation preview noindex, uncanonical and without alternates or social tags', () => {
+		const translated: Mountain = {
+			...mountain,
+			contentLocale: 'es',
+			translationPreview: { locale: 'es', inEnglish: [], needingReview: [], withoutEnglish: [] }
+		};
+
+		const html = renderToStaticMarkup(
+			<MountainPageView
+				model={{ kind: 'mountain', mountain: translated, preview: true }}
+				siteOrigin={ORIGIN}
+			/>
+		);
+
+		expect(html).toContain('<meta name="robots" content="noindex, nofollow"/>');
+		expect(html).toContain('Preview (Spanish)');
+		expect(html).not.toContain('canonical');
+		expect(html).not.toContain('alternate');
+		expect(html).not.toContain('hreflang');
+		expect(html).not.toContain('og:');
+		expect(html).not.toContain('name="description"');
+		expect(html).not.toContain(ORIGIN);
+	});
+
 	it('publishes no canonical or social tags for a failed load', () => {
 		const html = renderToStaticMarkup(
 			<MountainPageView model={{ kind: 'error', reason: 'not-found' }} siteOrigin={ORIGIN} />

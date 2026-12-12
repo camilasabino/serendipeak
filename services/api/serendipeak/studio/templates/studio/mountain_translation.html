@@ -13,6 +13,7 @@
 		</div>
 		<div class="page-header__aside">
 			{% if can_edit and not editing and not conflict %}<a class="button" href="{{ urls.edit }}">{% if state.draft %}Edit the draft{% else %}Start the translation{% endif %}</a>{% endif %}
+			{% if state.draft and not conflict %}<a class="button button--quiet" href="{{ urls.preview }}" target="_blank" rel="noopener"{% if editing %} data-saved-only aria-describedby="saved-draft-note"{% endif %}>Preview translation<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
 			<a class="button button--quiet" href="{% url 'studio:mountain_detail' mountain.slug %}">Back to the mountain</a>
 		</div>
 	</header>
@@ -177,8 +178,7 @@
 		{% endif %}
 
 		{% if form %}
-			<p class="panel__note" data-when-saved>Publishing, reviewing, discarding and withdrawing use the saved draft, not what is in the form.</p>
-			<p class="panel__note" data-when-unsaved hidden>You have unsaved edits. Save them first: publishing, reviewing, discarding and withdrawing use the saved draft.</p>
+			<p class="panel__note" id="saved-draft-note"><span data-when-saved>Previewing, publishing, reviewing, discarding and withdrawing use the saved draft, not what is in the form.</span><span data-when-unsaved hidden>You have unsaved edits. Save them first: previewing, publishing, reviewing, discarding and withdrawing use the saved draft.</span></p>
 		{% endif %}
 	{% endif %}
 {% endblock %}

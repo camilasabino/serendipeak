@@ -8,6 +8,7 @@ from serendipeak.catalog.errors import InvalidPreviewToken
 from serendipeak.catalog.get_mountain_by_slug import GetMountainBySlug
 from serendipeak.catalog.get_mountain_index import GetMountainIndex
 from serendipeak.catalog.get_mountain_preview import GetMountainPreview
+from serendipeak.catalog.get_translation_preview import GetTranslationPreview
 from serendipeak.catalog.localization import SOURCE_LOCALE
 from serendipeak.discovery.get_random_mountain import GetRandomMountain
 from serendipeak.discovery.get_todays_mountain import GetTodaysMountain
@@ -18,6 +19,7 @@ from serendipeak.httpapi.representations import (
     represent_mountain,
     represent_mountain_index,
     represent_past_discoveries,
+    represent_translation_preview,
 )
 
 # date.fromisoformat also reads compact and week forms (20261120, 2026-W47-5); the cursor is only
@@ -78,6 +80,18 @@ class MountainPreviewView(APIView):
         mountain = self.get_preview.execute(_bearer_token(request))
 
         return Response(represent_mountain(mountain, self.media_base_url))
+
+
+# The signed token alone says which mountain and which locale: nothing in the address chooses
+# either, so a locale there is ignored.
+class MountainTranslationPreviewView(APIView):
+    get_preview: GetTranslationPreview | None = None
+    media_base_url: str | None = None
+
+    def get(self, request):
+        preview = self.get_preview.execute(_bearer_token(request))
+
+        return Response(represent_translation_preview(preview, self.media_base_url))
 
 
 def _bearer_token(request) -> str:

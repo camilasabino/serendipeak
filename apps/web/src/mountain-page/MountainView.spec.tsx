@@ -212,6 +212,31 @@ describe('preview', () => {
 		expect(html).toContain('This mountain is not published');
 	});
 
+	it('tells the reviewer of a translation preview what the draft leaves undone, in English', () => {
+		const reviewed: Mountain = {
+			...complete,
+			contentLocale: 'es',
+			translationPreview: {
+				locale: 'es',
+				inEnglish: ['summary'],
+				needingReview: ['description'],
+				withoutEnglish: []
+			}
+		};
+
+		const html = render(reviewed, false, true);
+
+		expect(html).toContain('role="note" lang="en"');
+		expect(html).toContain('saved Spanish translation draft');
+		expect(html).toContain('Shown in English, the draft has no text for it: summary.');
+		expect(html).toContain('so it needs review: description.');
+		expect(html).not.toContain('This mountain is not published');
+	});
+
+	it('offers no share link on a preview, whose address is not for sharing', () => {
+		expect(render(complete, false, true)).not.toContain('Copy link');
+	});
+
 	it('shows no notice on a public page', () => {
 		expect(render(complete)).not.toContain('not published');
 	});

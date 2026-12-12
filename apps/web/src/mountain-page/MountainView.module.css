@@ -56,6 +56,15 @@
 	color: var(--sp-text);
 }
 
+.previewHeadline {
+	margin: 0;
+}
+
+.previewDetails {
+	margin: var(--sp-space-2) 0 0;
+	padding-inline-start: 1.25rem;
+}
+
 /* The band bleeds to the sheet's edges and floor, like the running head does at the top. */
 .closing {
 	position: relative;

@@ -236,6 +236,7 @@ def _urls(slug: str) -> dict[str, str]:
             ("publish", "_publish"),
             ("discard", "_discard"),
             ("withdraw", "_withdraw"),
+            ("preview", "_preview"),
         )
     }
 

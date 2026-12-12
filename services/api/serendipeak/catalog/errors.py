@@ -183,3 +183,15 @@ class PreviewUnavailable(ApplicationError):
     def __init__(self, mountain_id: UUID):
         super().__init__(f"no draft mountain has the id {mountain_id}")
         self.mountain_id = mountain_id
+
+
+class TranslationPreviewUnavailable(ApplicationError):
+    """The token is valid but its mountain has no saved draft in that locale right now: discarded,
+    published over, or never saved. The grant names a mountain and a locale, not one revision, so a
+    draft saved again before it expires is shown through the same token. Nothing else is shown in
+    the meantime."""
+
+    def __init__(self, mountain_id: UUID, locale: str):
+        super().__init__(f"the mountain {mountain_id} has no saved {locale} translation draft")
+        self.mountain_id = mountain_id
+        self.locale = locale

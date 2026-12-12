@@ -11,7 +11,7 @@ import {
 	OPENING_MESSAGE,
 	OPENING_TITLE
 } from './copy';
-import { parsePreviewFragment } from './previewGrant';
+import { parsePreviewFragment, previewPagePath } from './previewGrant';
 
 type Stage = 'opening' | 'invalid' | 'failed';
 
@@ -36,7 +36,7 @@ export function PreviewEntryPage() {
 
 		void exchange.then((result) => {
 			if (grant && result === 'started') {
-				window.location.replace(`/mountains/${grant.slug}`);
+				window.location.replace(previewPagePath(grant));
 				return;
 			}
 			setStage(result === 'failed' ? 'failed' : 'invalid');

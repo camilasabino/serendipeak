@@ -32,7 +32,7 @@ from tests.support.catalog import (
     translation_draft,
     with_translations,
 )
-from tests.support.fakes import FixedClock, unused_preview
+from tests.support.fakes import FixedClock, unused_preview, unused_translation_preview
 from tests.support.geography import countries
 from tests.support.regions import region_path
 
@@ -48,6 +48,7 @@ urlpatterns = mountain_urlpatterns(
     ),
     get_random_mountain=GetRandomMountain(DjangoMountainRepository(), lambda count: 0),
     get_preview=unused_preview(),
+    get_translation_preview=unused_translation_preview(),
     list_past_discoveries=ListPastDiscoveries(DjangoDiscoveryArchiveReader(), clock),
     media_base_url=MEDIA_BASE_URL,
 )

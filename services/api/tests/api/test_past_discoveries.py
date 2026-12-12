@@ -28,7 +28,7 @@ from serendipeak.persistence.models import DailyDiscoveryRecord, MountainRecord
 from serendipeak.persistence.mountain_repository import DjangoMountainRepository
 from tests.support.catalog import catalog_discovery, catalog_mountain, catalog_of
 from tests.support.contract_fixtures import load_fixture
-from tests.support.fakes import FixedClock, unused_preview
+from tests.support.fakes import FixedClock, unused_preview, unused_translation_preview
 from tests.support.geography import continent, countries
 
 PATH = "/api/v1/discoveries"
@@ -62,6 +62,7 @@ urlpatterns = mountain_urlpatterns(
     ),
     get_random_mountain=GetRandomMountain(DjangoMountainRepository(), lambda count: 0),
     get_preview=unused_preview(),
+    get_translation_preview=unused_translation_preview(),
     list_past_discoveries=ListPastDiscoveries(DjangoDiscoveryArchiveReader(), clock),
     media_base_url=MEDIA_BASE_URL,
 )

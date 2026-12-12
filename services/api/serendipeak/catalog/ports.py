@@ -18,6 +18,7 @@ from serendipeak.catalog.entities import (
 )
 from serendipeak.catalog.mountain_update import MountainUpdate
 from serendipeak.catalog.new_mountain import NewMountain
+from serendipeak.catalog.preview_claims import PreviewClaims
 from serendipeak.catalog.publication import PublicationViolation
 from serendipeak.catalog.region_changes import MountainRegionUpdate, NewMountainRegion
 from serendipeak.catalog.regions import MountainRegion
@@ -81,6 +82,17 @@ class MountainCatalogReader(Protocol):
         Returns None for an unknown id.
         """
 
+    def find_by_id_in_locale(self, mountain_id: UUID, locale: str) -> Mountain | None:
+        """Return the mountain with this id, whatever its status, as a reader of locale sees its
+        geography: continent and country names, and the names and articles of its regions that
+        are translated.
+
+        Its own name, summary and description are the English ones only: no translated text,
+        published or draft, is read, so the caller supplies whichever it means to show.
+
+        Returns None for an unknown id.
+        """
+
 
 class Clock(Protocol):
     def now(self) -> datetime:
@@ -91,11 +103,16 @@ class PreviewTokens(Protocol):
     """Capability tokens that let the holder read one mountain's saved draft for a short time."""
 
     def issue(self, mountain_id: UUID, now: datetime) -> str:
-        """Return a token for this mountain that stops working after the preview lifetime."""
+        """Return a token for the English draft of this mountain that stops working after the
+        preview lifetime."""
 
-    def verify(self, token: str, now: datetime) -> UUID | None:
-        """Return the mountain the token names, or None when it is forged, malformed, expired or
-        of another kind. The reasons are deliberately not distinguished."""
+    def issue_translation(self, mountain_id: UUID, locale: str, now: datetime) -> str:
+        """Return a token for the saved translation draft of this mountain in locale, which stops
+        working after the preview lifetime and is good for nothing else."""
+
+    def verify(self, token: str, now: datetime) -> PreviewClaims | None:
+        """Return what the token grants, or None when it is forged, malformed, expired or of
+        another kind. The reasons are deliberately not distinguished."""
 
 
 @dataclass(frozen=True, slots=True)

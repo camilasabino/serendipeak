@@ -16,7 +16,7 @@ import { MountainPhoto } from './MountainPhoto';
 import { ShareControl } from './ShareControl';
 import { useSheetScrollReset } from './sheetScroll';
 import { mountainShare } from './socialMetadata';
-import { PAGE_COPY, PREVIEW_NOTICE } from './pageCopy';
+import { PAGE_COPY, previewNotice } from './pageCopy';
 
 interface MountainViewProps {
 	mountain: Mountain;
@@ -49,11 +49,7 @@ export function MountainView({
 					{share && <ShareControl key={mountain.slug} title={mountain.name} share={share} />}
 				</div>
 			)}
-			{preview && (
-				<p className={styles.preview} role="note">
-					{PREVIEW_NOTICE}
-				</p>
-			)}
+			{preview && <PreviewNote mountain={mountain} />}
 			<MountainInfoPanel
 				mountain={mountain}
 				plate={primaryImage && <MountainPhoto image={primaryImage} mountainName={mountain.name} />}
@@ -70,6 +66,23 @@ export function MountainView({
 						<span aria-hidden="true"> →</span>
 					</Link>
 				</div>
+			)}
+		</div>
+	);
+}
+
+function PreviewNote({ mountain }: { mountain: Mountain }) {
+	const { headline, details } = previewNotice(mountain);
+
+	return (
+		<div className={styles.preview} role="note" lang="en">
+			<p className={styles.previewHeadline}>{headline}</p>
+			{details.length > 0 && (
+				<ul className={styles.previewDetails}>
+					{details.map((detail) => (
+						<li key={detail}>{detail}</li>
+					))}
+				</ul>
 			)}
 		</div>
 	);

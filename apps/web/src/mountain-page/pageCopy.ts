@@ -1,3 +1,4 @@
+import type { Mountain, TranslatedField } from '../api/contract';
 import { formatElevation } from '../formatElevation';
 import type { Catalog } from '../i18n/catalog';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
@@ -104,7 +105,7 @@ export function pageTitle(model: MountainPageModel, locale: Locale = DEFAULT_LOC
 		case 'mountain':
 			return documentTitle(
 				model.preview
-					? `Preview: ${model.mountain.name}`
+					? previewTitle(model.mountain)
 					: `${model.mountain.name} (${formatElevation(model.mountain.elevationMeters, 'metric', locale)})`
 			);
 		case 'daily':
@@ -114,9 +115,60 @@ export function pageTitle(model: MountainPageModel, locale: Locale = DEFAULT_LOC
 	}
 }
 
-// Draft previews are opened from the Studio, in English only.
+// Previews are opened from the Studio by editors, who work in English, so their notices stay
+// English whatever the language of the page they sit on.
 export const PREVIEW_NOTICE =
 	'Preview of the saved draft. This mountain is not published, so visitors cannot see this page.';
+
+const LANGUAGE_IN_ENGLISH: Readonly<Record<Locale, string>> = { en: 'English', es: 'Spanish' };
+
+export interface PreviewNotice {
+	headline: string;
+	/** What the reviewer should know about this draft, one fact each; none for a complete one. */
+	details: string[];
+}
+
+function fieldList(fields: readonly TranslatedField[]): string {
+	return fields.join(', ');
+}
+
+/**
+ * The notice a private preview carries. A translation preview says which language's saved draft it
+ * shows and that it is not public, even where the mountain itself is, and lists what the draft does
+ * not settle: text still in English, text written against older English, and text left out.
+ */
+export function previewNotice(mountain: Mountain): PreviewNotice {
+	const notes = mountain.translationPreview;
+	if (notes === undefined) {
+		return { headline: PREVIEW_NOTICE, details: [] };
+	}
+
+	const details = [];
+	if (notes.inEnglish.length > 0) {
+		details.push(`Shown in English, the draft has no text for it: ${fieldList(notes.inEnglish)}.`);
+	}
+	if (notes.needingReview.length > 0) {
+		details.push(
+			`Written against English that has since changed, so it needs review: ${fieldList(notes.needingReview)}.`
+		);
+	}
+	if (notes.withoutEnglish.length > 0) {
+		details.push(`Left out, the English no longer has it: ${fieldList(notes.withoutEnglish)}.`);
+	}
+
+	return {
+		headline: `Preview of the saved ${LANGUAGE_IN_ENGLISH[notes.locale]} translation draft. Only people with the Studio link can see this page; it is not published.`,
+		details
+	};
+}
+
+export function previewTitle(mountain: Mountain): string {
+	const notes = mountain.translationPreview;
+
+	return notes === undefined
+		? `Preview: ${mountain.name}`
+		: `Preview (${LANGUAGE_IN_ENGLISH[notes.locale]}): ${mountain.name}`;
+}
 
 export function revealLabel(daily: boolean, locale: Locale = DEFAULT_LOCALE): string {
 	const copy = PAGE_COPY[locale];

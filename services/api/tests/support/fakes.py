@@ -30,6 +30,7 @@ from serendipeak.catalog.errors import (
     UnknownMountain,
 )
 from serendipeak.catalog.get_mountain_preview import GetMountainPreview
+from serendipeak.catalog.get_translation_preview import GetTranslationPreview
 from serendipeak.catalog.localization import LocalizedText
 from serendipeak.catalog.media.keys import require_media_key
 from serendipeak.catalog.media.ports import PhotographFormat, ProcessedPhotograph
@@ -219,6 +220,9 @@ class InMemoryMountainCatalogReader:
             (mountain for mountain in self._mountains.values() if mountain.id == mountain_id),
             None,
         )
+
+    def find_by_id_in_locale(self, mountain_id, locale):
+        return self.find_by_id(mountain_id)
 
 
 class InMemoryGeographyOptionsReader:
@@ -1091,6 +1095,13 @@ class SyntheticPhotographProcessor:
 def unused_preview():
     """A preview use case for routes under test that never reach it."""
     return GetMountainPreview(InMemoryMountainCatalogReader(), object(), ManualClock(None))
+
+
+def unused_translation_preview():
+    """A translation preview use case for routes under test that never reach it."""
+    return GetTranslationPreview(
+        InMemoryMountainCatalogReader(), object(), object(), ManualClock(None)
+    )
 
 
 def unused_past_discoveries():

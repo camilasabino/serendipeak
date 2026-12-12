@@ -733,6 +733,19 @@ A sitemap that answers 500 means `SITE_ORIGIN` is missing or invalid on `web`; a
 
 **Preview**: in the Studio, preview a draft from its page. The web opens it with the draft visible; a fresh browser context requesting the same URL gets the public 404; the preview cookie is `Secure; HttpOnly`, scoped to that mountain and expires in 15 minutes; no token appears in a URL or in the page source.
 
+**Translation preview**: in the Studio, open a mountain's Spanish translation with a saved draft and use **Preview translation**. The tab opens `/es/mountains/<slug>` with the draft text and a notice naming the fields shown in English, even with `LOCALE_STAGE_ES=off`. A fresh browser context requesting the same URL gets `404`, as does every other `/es` address, and the English page and the public API are unchanged. The cookies are `Secure; HttpOnly`, scoped to `/es/mountains/<slug>` and expire in 15 minutes. There is no new variable, migration or service; `PREVIEW_SIGNING_KEY` signs both kinds of grant. A translation preview needs a saved draft: a stale published translation must first be copied to a working draft.
+
+*Order.* For a coordinated forward deployment, release the web before the API. The Studio, which belongs to the API, then offers **Preview translation** only once the web can open it. Railway does not promise that two services deploy in a given order, so either order must be safe, and it is: the draft text is never shown to anyone without a valid grant in either order. What differs is what an editor sees in between, checked with real requests between the old and the new code:
+
+| Mixed state | What happens |
+| --- | --- |
+| New web, old API | The Studio has no **Preview translation** action. A grant minted earlier by a newer API is not understood: the web gets a non-JSON `404` from the missing door and shows no private page. With Spanish off the editor sees the site's `404`; with Spanish hidden or public, the ordinary published page. |
+| Old web, new API | The Studio offers the action, and the old web reads the grant as an English one. It presents the translation token at the English door, which answers `401`, so the old web serves the ordinary English page of the mountain (the site's `404` for a mountain that is not public). The editor sees that page instead of the Spanish draft; no draft text is returned. |
+| API rolled back after the web | Translation previews stop working until the API returns; grants and links already issued fail as in the first row. |
+| English draft previews | Unchanged in every combination: their tokens keep the scope they always had, and the old web, the old API and the new code all accept them. |
+
+A web deployment may also end the editor's existing Preview Mode sessions (the cookies are bound to the build), so an editor reopens the preview from the Studio after a deployment.
+
 **HSTS.** Production `api` reads `SECURE_HSTS_SECONDS=31536000` when the process starts. Production `web` was built with the same value, so the header is fixed in that image. On the verified HTTPS endpoints the header appears exactly once, as `max-age=31536000`, without `includeSubDomains` or `preload`. Plain HTTP to the production web and API hosts answers `301` to HTTPS and does not carry the header. The platform health check on `healthcheck.railway.app` stays exempt.
 
 ```sh

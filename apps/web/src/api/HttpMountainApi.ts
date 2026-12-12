@@ -21,6 +21,7 @@ import {
 export const DEFAULT_TIMEOUT_MS = 5_000;
 
 const MOUNTAIN_NOT_FOUND = 'MOUNTAIN_NOT_FOUND';
+const TRANSLATION_DRAFT_NOT_FOUND = 'TRANSLATION_DRAFT_NOT_FOUND';
 const NO_ELIGIBLE_MOUNTAINS = 'NO_ELIGIBLE_MOUNTAINS';
 const INVALID_CURSOR = 'INVALID_CURSOR';
 
@@ -103,13 +104,29 @@ export class HttpMountainApi implements MountainApi, MountainPreviewApi, Discove
 		return apiError(exchange.status);
 	}
 
-	async getMountainPreview(token: string): Promise<MountainResult> {
-		const exchange = await this.get('/api/v1/previews/mountain', { noStore: true, bearer: token });
+	getMountainPreview(token: string): Promise<MountainResult> {
+		return this.readPreview('/api/v1/previews/mountain', token, [MOUNTAIN_NOT_FOUND]);
+	}
+
+	getTranslationPreview(token: string): Promise<MountainResult> {
+		return this.readPreview('/api/v1/previews/mountain-translation', token, [
+			MOUNTAIN_NOT_FOUND,
+			TRANSLATION_DRAFT_NOT_FOUND
+		]);
+	}
+
+	// Never cached, and the token travels only as a bearer credential: no address carries it.
+	private async readPreview(
+		path: string,
+		token: string,
+		notFound: readonly string[]
+	): Promise<MountainResult> {
+		const exchange = await this.get(path, { noStore: true, bearer: token });
 		if (exchange.kind === 'unreachable') {
 			return exchange;
 		}
 
-		if (exchange.status === 404 && hasErrorCode(exchange.body, MOUNTAIN_NOT_FOUND)) {
+		if (exchange.status === 404 && notFound.some((code) => hasErrorCode(exchange.body, code))) {
 			return { kind: 'not-found' };
 		}
 		if (exchange.ok && isMountain(exchange.body)) {

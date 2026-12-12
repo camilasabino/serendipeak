@@ -30,7 +30,9 @@ from serendipeak.catalog.get_mountain_index import GetMountainIndex
 from serendipeak.catalog.get_mountain_preview import GetMountainPreview
 from serendipeak.catalog.get_mountain_region import GetMountainRegion
 from serendipeak.catalog.get_region_directory import GetRegionDirectory
+from serendipeak.catalog.get_translation_preview import GetTranslationPreview
 from serendipeak.catalog.issue_preview_token import IssuePreviewToken
+from serendipeak.catalog.issue_translation_preview_token import IssueTranslationPreviewToken
 from serendipeak.catalog.list_mountain_regions import ListMountainRegions
 from serendipeak.catalog.list_mountains import ListMountains
 from serendipeak.catalog.media.ingestion import IngestionLimits, PhotographIngestion
@@ -173,6 +175,24 @@ def build_issue_preview_token() -> IssuePreviewToken:
 def build_get_mountain_preview() -> GetMountainPreview:
     return GetMountainPreview(
         DjangoMountainCatalogReader(),
+        SignedPreviewTokens(settings.PREVIEW_SIGNING_KEY),
+        AccountsClock(),
+    )
+
+
+def build_issue_translation_preview_token() -> IssueTranslationPreviewToken:
+    return IssueTranslationPreviewToken(
+        DjangoMountainCatalogReader(),
+        DjangoMountainTranslationStore(),
+        SignedPreviewTokens(settings.PREVIEW_SIGNING_KEY),
+        AccountsClock(),
+    )
+
+
+def build_get_translation_preview() -> GetTranslationPreview:
+    return GetTranslationPreview(
+        DjangoMountainCatalogReader(),
+        DjangoMountainTranslationStore(),
         SignedPreviewTokens(settings.PREVIEW_SIGNING_KEY),
         AccountsClock(),
     )

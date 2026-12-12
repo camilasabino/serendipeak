@@ -140,6 +140,21 @@ MATRIX = {
         VIEWER: ("status", 404),
         EDITOR: ("status", 404),
     },
+    "studio:mountain_translation_preview": {
+        "method": "get",
+        "kwargs": {"slug": "no-such-peak"},
+        "declares": StudioAccess.VIEWER,
+        ANONYMOUS: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/preview/",
+        ),
+        INACTIVE: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/preview/",
+        ),
+        VIEWER: ("status", 404),
+        EDITOR: ("status", 404),
+    },
     "studio:mountain_translation_edit": {
         "method": "get",
         "kwargs": {"slug": "no-such-peak"},

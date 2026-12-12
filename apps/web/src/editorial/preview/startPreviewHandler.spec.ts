@@ -25,11 +25,37 @@ describe('POST /api/preview', () => {
 		const response = call({ method: 'POST', body: { token: TOKEN, slug: 'draft-peak' } });
 
 		expect(response.setPreviewData).toHaveBeenCalledExactlyOnceWith(
-			{ token: TOKEN, slug: 'draft-peak' },
+			{ token: TOKEN, slug: 'draft-peak', locale: 'en' },
 			{ maxAge: 900, path: '/mountains/draft-peak' }
 		);
 		expect(response.status).toHaveBeenCalledWith(204);
 		expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+	});
+
+	it('scopes a Spanish grant to the Spanish page of the mountain, which the English cookie never reaches', () => {
+		const response = call({
+			method: 'POST',
+			body: { token: TOKEN, slug: 'draft-peak', locale: 'es' }
+		});
+
+		expect(response.setPreviewData).toHaveBeenCalledExactlyOnceWith(
+			{ token: TOKEN, slug: 'draft-peak', locale: 'es' },
+			{ maxAge: 900, path: '/es/mountains/draft-peak' }
+		);
+		expect(response.status).toHaveBeenCalledWith(204);
+	});
+
+	it('keeps nothing else the body carries in the cookie', () => {
+		const response = call({
+			method: 'POST',
+			body: { token: TOKEN, slug: 'draft-peak', locale: 'es', path: '/', admin: true }
+		});
+
+		expect(response.setPreviewData.mock.calls[0]![0]).toEqual({
+			token: TOKEN,
+			slug: 'draft-peak',
+			locale: 'es'
+		});
 	});
 
 	it.each(['GET', 'PUT', 'DELETE'])('refuses %s', (method) => {
@@ -57,7 +83,8 @@ describe('POST /api/preview', () => {
 	it.each([
 		['no body', undefined],
 		['a bad slug', { token: TOKEN, slug: '../x' }],
-		['a bad token', { token: 'a b', slug: 'draft-peak' }]
+		['a bad token', { token: 'a b', slug: 'draft-peak' }],
+		['an unsupported language', { token: TOKEN, slug: 'draft-peak', locale: 'pt' }]
 	])('refuses %s', (_name, body) => {
 		const response = call({ method: 'POST', body });
 

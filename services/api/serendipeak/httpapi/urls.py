@@ -7,6 +7,7 @@ from django.views.decorators.cache import cache_control
 from serendipeak.catalog.get_mountain_by_slug import GetMountainBySlug
 from serendipeak.catalog.get_mountain_index import GetMountainIndex
 from serendipeak.catalog.get_mountain_preview import GetMountainPreview
+from serendipeak.catalog.get_translation_preview import GetTranslationPreview
 from serendipeak.catalog.slug import RESERVED_SLUGS
 from serendipeak.discovery.get_random_mountain import GetRandomMountain
 from serendipeak.discovery.get_todays_mountain import GetTodaysMountain
@@ -15,6 +16,7 @@ from serendipeak.httpapi.views import (
     MountainBySlugView,
     MountainIndexView,
     MountainPreviewView,
+    MountainTranslationPreviewView,
     PastDiscoveriesView,
     RandomMountainView,
     TodaysMountainView,
@@ -94,6 +96,7 @@ def mountain_urlpatterns(
     get_todays_mountain: GetTodaysMountain,
     get_random_mountain: GetRandomMountain,
     get_preview: GetMountainPreview,
+    get_translation_preview: GetTranslationPreview,
     list_past_discoveries: ListPastDiscoveries,
     media_base_url: str,
 ):
@@ -108,6 +111,16 @@ def mountain_urlpatterns(
                 cache_control(private=True, no_store=True)(
                     MountainPreviewView.as_view(
                         get_preview=get_preview, media_base_url=media_base_url
+                    )
+                )
+            ),
+        ),
+        path(
+            "api/v1/previews/mountain-translation",
+            noindex(
+                cache_control(private=True, no_store=True)(
+                    MountainTranslationPreviewView.as_view(
+                        get_preview=get_translation_preview, media_base_url=media_base_url
                     )
                 )
             ),

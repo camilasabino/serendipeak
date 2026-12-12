@@ -28,7 +28,7 @@ describe('languageAvailability', () => {
 		expect(languageAvailability(context('es'), env).indexable).toBe(true);
 	});
 
-	it('offers no choice on a draft preview, which exists in the default language only', () => {
+	it('offers no choice on a preview, which is private to its own page', () => {
 		expect(
 			languageAvailability(context('en', true), { LOCALE_STAGE_ES: 'public' }).choices
 		).toEqual([]);

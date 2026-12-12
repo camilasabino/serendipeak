@@ -24,7 +24,7 @@ from serendipeak.persistence.models import MountainRecord
 from serendipeak.persistence.mountain_repository import DjangoMountainRepository
 from serendipeak.persistence.mountain_translation_store import DjangoMountainTranslationStore
 from tests.support.catalog import catalog_mountain, catalog_of
-from tests.support.fakes import FixedClock, unused_preview
+from tests.support.fakes import FixedClock, unused_preview, unused_translation_preview
 from tests.support.translations import SteppingClock
 
 clock = FixedClock(datetime.date(2026, 12, 11))
@@ -36,6 +36,7 @@ urlpatterns = mountain_urlpatterns(
     ),
     get_random_mountain=GetRandomMountain(DjangoMountainRepository(), lambda count: 0),
     get_preview=unused_preview(),
+    get_translation_preview=unused_translation_preview(),
     list_past_discoveries=ListPastDiscoveries(DjangoDiscoveryArchiveReader(), clock),
     media_base_url="https://media.example.test",
 )

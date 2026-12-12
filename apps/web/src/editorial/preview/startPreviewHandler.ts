@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { parsePreviewGrant, PREVIEW_MAX_AGE_SECONDS } from './previewGrant';
+import { parsePreviewGrant, PREVIEW_MAX_AGE_SECONDS, previewPagePath } from './previewGrant';
 
 // Only the shape is checked here. The mountain API is the judge of the token; this route just
 // remembers it for the next request to the mountain's own page.
@@ -22,10 +22,12 @@ export function startPreviewHandler(request: NextApiRequest, response: NextApiRe
 		return;
 	}
 
-	// Scoped to the one mountain page, so the cookie is not sent anywhere else on the site.
+	// Scoped to the one mountain page in its own language, so the cookie is not sent anywhere else on
+	// the site: not to another mountain, not to the same mountain in another language, and not to
+	// Next's data requests, which live under /_next/data.
 	response.setPreviewData(grant, {
 		maxAge: PREVIEW_MAX_AGE_SECONDS,
-		path: `/mountains/${grant.slug}`
+		path: previewPagePath(grant)
 	});
 	response.status(204).end();
 }

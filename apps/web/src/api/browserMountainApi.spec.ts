@@ -16,6 +16,15 @@ describe('createBrowserMountainApi', () => {
 		expect(() => createBrowserMountainApi()).not.toThrow();
 	});
 
+	it('has no door to a preview, so a token can never be sent from the browser', () => {
+		expect(Object.keys(createBrowserMountainApi()).sort()).toEqual([
+			'getDailyMountain',
+			'getMountain',
+			'getMountainIndex',
+			'getRandomMountain'
+		]);
+	});
+
 	it('rejects a call, instead of guessing a URL, when the base URL is not configured', async () => {
 		vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', '');
 

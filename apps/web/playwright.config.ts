@@ -1,6 +1,10 @@
 import { defineConfig } from '@playwright/test';
 import { LANGUAGES_OFF_WEB_PORT, SITE_ORIGIN, STUB_API_PORT, WEB_PORT } from './e2e/support/ports';
 
+// The main server releases Spanish as hidden. SSR_LOCALE_STAGE=public runs the same suites against
+// a launched language, which the preview coverage does on request.
+const MAIN_SERVER_STAGE = process.env.SSR_LOCALE_STAGE === 'public' ? 'public' : 'hidden';
+
 // WebGL scene tests live in playwright.webgl.config.ts: they need a different build and server.
 export default defineConfig({
 	testDir: './e2e',
@@ -22,7 +26,7 @@ export default defineConfig({
 			command: `next start --hostname 127.0.0.1 --port ${WEB_PORT}`,
 			url: `http://127.0.0.1:${WEB_PORT}/`,
 			// Read per request on the server, so they need no build of their own.
-			env: { SITE_ORIGIN: SITE_ORIGIN, LOCALE_STAGE_ES: 'hidden' }
+			env: { SITE_ORIGIN: SITE_ORIGIN, LOCALE_STAGE_ES: MAIN_SERVER_STAGE }
 		},
 		{
 			command: `next start --hostname 127.0.0.1 --port ${LANGUAGES_OFF_WEB_PORT}`,

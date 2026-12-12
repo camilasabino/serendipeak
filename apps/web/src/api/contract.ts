@@ -62,6 +62,22 @@ export interface Region extends RegionReference {
 /** The editorial texts that can fall back to English inside a translated mountain document. */
 export type FallbackField = 'summary' | 'description';
 
+/** An editorial text of a mountain a translation can be written for. */
+export type TranslatedField = 'name' | FallbackField;
+
+/**
+ * What a reviewer of a saved translation draft is told besides the document itself, which only the
+ * private translation preview carries: the fields the page shows in English because the draft has
+ * no text for them, those shown from the draft but written against older English, and those the
+ * draft holds although the English no longer has them, so the page leaves them out.
+ */
+export interface TranslationPreviewNotes {
+	locale: Locale;
+	inEnglish: TranslatedField[];
+	needingReview: TranslatedField[];
+	withoutEnglish: TranslatedField[];
+}
+
 /**
  * The members a document read in a named locale adds. `contentLocale` is the language its editorial
  * text is actually in: the requested one when a translation is published, English otherwise.
@@ -88,6 +104,8 @@ export interface Mountain extends Localized {
 	sources?: MountainSources;
 	/** Texts served in English inside a translated document: English written after the translation. */
 	fallbackFields?: FallbackField[];
+	/** Present only in a private translation preview. */
+	translationPreview?: TranslationPreviewNotes;
 }
 
 /** The part of a mountain that names and locates it, served for every active mountain at once. */

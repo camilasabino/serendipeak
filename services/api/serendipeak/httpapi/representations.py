@@ -27,6 +27,8 @@ from serendipeak.catalog.localization import (
 )
 from serendipeak.catalog.media.keys import public_url
 from serendipeak.catalog.regions import RegionPath, RegionRef
+from serendipeak.catalog.translation_preview import TranslationPreview
+from serendipeak.catalog.translations import TranslatedField
 from serendipeak.discovery.entities import (
     ArchivedMountain,
     DailyMountain,
@@ -62,6 +64,38 @@ def represent_mountain(
 
     # Always present, and null without a region, unlike every other member that has no value.
     return {**members, "region": _region(mountain.region, locale)}
+
+
+def represent_translation_preview(preview: TranslationPreview, media_base_url: str) -> dict:
+    """The mountain document of a locale with the saved draft laid over it, and what a reviewer
+    needs to know about that draft: which fields the page shows in English because the draft has
+    no text for them, which it shows from older English, and which text it holds without English.
+
+    contentLocale says the document is in the locale as soon as any text is the draft's, and
+    fallbackFields lists the summary and description still in English, as for a public page. The
+    name is not a fallback field of the public contract, so a missing name is told only in
+    translationPreview.
+    """
+    document = represent_mountain(preview.mountain, media_base_url, preview.locale)
+
+    drafted = bool(preview.translated)
+    document["contentLocale"] = preview.locale if drafted else SOURCE_LOCALE
+    english = [
+        field.value for field in preview.in_english if field is not TranslatedField.NAME and drafted
+    ]
+    if english:
+        document["fallbackFields"] = english
+    else:
+        document.pop("fallbackFields", None)
+
+    document["translationPreview"] = {
+        "locale": preview.locale,
+        "inEnglish": [field.value for field in preview.in_english],
+        "needingReview": [field.value for field in preview.needing_review],
+        "withoutEnglish": [field.value for field in preview.without_english],
+    }
+
+    return document
 
 
 def represent_mountain_index(

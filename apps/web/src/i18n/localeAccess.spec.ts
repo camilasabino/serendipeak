@@ -42,4 +42,56 @@ describe('localeAccess', () => {
 	it('refuses a language the site does not have', () => {
 		expect(localeAccess('pt', '/', stages('public'))).toBe('not-found');
 	});
+
+	describe('with the cookies of a preview session', () => {
+		const withSession = (stage: LocaleStages['es'], pathname: string) =>
+			localeAccess('es', pathname, stages(stage), true);
+
+		it('lets a language that is off reach a mountain page, to be judged there', () => {
+			expect(withSession('off', '/mountains/aconcagua')).toBe('serve-private');
+		});
+
+		it.each([
+			'/',
+			'/atlas',
+			'/about',
+			'/discoveries',
+			'/mountains',
+			'/mountains/',
+			'/mountains/aconcagua/extra',
+			'/mountains/today',
+			'/mountains/Aconcagua',
+			'/mountains/../atlas',
+			'/mountain/aconcagua'
+		])('still withholds %s from a language that is off', (pathname) => {
+			expect(withSession('off', pathname)).toBe('not-found');
+		});
+
+		it('never opens a language that is off without the cookies', () => {
+			expect(localeAccess('es', '/mountains/aconcagua', stages('off'), false)).toBe('not-found');
+			expect(localeAccess('es', '/mountains/aconcagua', stages('off'))).toBe('not-found');
+		});
+
+		it.each(['/preview', '/editorial/camera'])(
+			'keeps %s out of reach of any session',
+			(pathname) => {
+				expect(withSession('off', pathname)).toBe('not-found');
+				expect(withSession('public', pathname)).toBe('not-found');
+			}
+		);
+
+		it('changes nothing for a language that is served', () => {
+			expect(withSession('hidden', '/mountains/aconcagua')).toBe('serve-unindexed');
+			expect(withSession('public', '/mountains/aconcagua')).toBe('serve');
+			expect(withSession('hidden', '/atlas')).toBe('serve-unindexed');
+		});
+
+		it('never touches the default language', () => {
+			expect(localeAccess('en', '/mountains/aconcagua', stages('off'), true)).toBe('serve');
+		});
+
+		it('refuses a language the site does not have', () => {
+			expect(localeAccess('pt', '/mountains/aconcagua', stages('off'), true)).toBe('not-found');
+		});
+	});
 });
