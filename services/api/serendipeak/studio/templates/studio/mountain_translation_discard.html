@@ -1,0 +1,40 @@
+{% extends "studio/base.html" %}
+{% block title %}Discard the Spanish draft of {{ mountain.name.en }}{% endblock %}
+{% block content %}
+	<nav class="breadcrumb" aria-label="Breadcrumb">
+		<a href="{% url 'studio:mountain_list' %}">Mountains</a><span aria-hidden="true"> / </span><a href="{% url 'studio:mountain_detail' mountain.slug %}">{{ mountain.name.en }}</a><span aria-hidden="true"> / </span><a href="{{ urls.page }}">Spanish translation</a>
+	</nav>
+	<header class="page-header">
+		<p class="kicker">{{ mountain.slug }}</p>
+		<h1 class="page-title">Discard the Spanish draft of {{ mountain.name.en }}?</h1>
+	</header>
+	<section class="panel panel--narrow" aria-labelledby="discard-title">
+		<h2 class="panel__title" id="discard-title">What discarding does</h2>
+		{% if form.errors %}
+			<div class="error-summary" role="alert" tabindex="-1" autofocus aria-labelledby="refusal-title">
+				<h3 class="error-summary__title" id="refusal-title">The draft was not discarded</h3>
+				<ul class="error-summary__list">{% for error in form.loss_confirmed.errors %}<li><a href="#id_loss_confirmed">{{ error }}</a></li>{% endfor %}</ul>
+			</div>
+		{% endif %}
+		<ul class="plain-list">
+			<li>The working draft is deleted for good: the texts below, and the English they were reviewed against.</li>
+			{% if loses_only_copy %}
+				<li><strong>This draft is the only copy of the Spanish text.</strong> No Spanish translation is published, so nothing else holds it, and the mountain is left with no Spanish translation.</li>
+			{% else %}
+				<li>The published translation stays exactly as it is, and readers are not affected.</li>
+			{% endif %}
+			<li>The English and the mountain are not touched.</li>
+		</ul>
+		<h3 class="panel__subtitle">The draft that will be deleted</h3>
+		{% include "studio/components/translation_texts.html" with texts=draft %}
+		<form method="post" action="{{ urls.discard }}">
+			{% csrf_token %}
+			{% include "studio/components/translation_tokens.html" %}
+			{% if loses_only_copy %}{% include "studio/components/checkbox.html" with field=form.loss_confirmed %}{% endif %}
+			<div class="actions">
+				<button class="button button--danger" type="submit">Discard the draft</button>
+				<a class="button button--quiet" href="{{ urls.page }}">Cancel</a>
+			</div>
+		</form>
+	</section>
+{% endblock %}

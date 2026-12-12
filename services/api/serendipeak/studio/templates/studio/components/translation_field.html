@@ -1,0 +1,35 @@
+{# One field: its English beside the Spanish text or control, and whether the Spanish was reviewed. #}
+<section class="translation-field{% if f.english_changed %} translation-field--changed{% endif %}" aria-labelledby="translation-{{ f.field.value }}-title">
+	<h3 class="translation-field__title" id="translation-{{ f.field.value }}-title">{{ f.label }}</h3>
+	<div class="translation-field__pair">
+		<div class="source-block">
+			<p class="source-block__label">English (source, read-only){% if f.english_changed %} <span class="status status--review">Changed</span>{% endif %}</p>
+			{% if f.english %}
+				<div class="source-block__text" lang="en">{{ f.english|linebreaks }}</div>
+				{% if f.is_summary %}<p class="field__counter">{{ f.english_length }} characters</p>{% elif f.is_description %}<p class="field__counter">{{ f.english_words }} words</p>{% endif %}
+			{% else %}
+				<p class="source-block__text empty-value">The English has no {{ f.label|lower }}.</p>
+			{% endif %}
+		</div>
+		<div class="translation-field__spanish">
+			{% if f.bound %}
+				<div class="field{% if f.bound.errors %} field--invalid{% endif %}">
+					<label class="field__label" for="{{ f.bound.id_for_label }}">{{ f.bound.label }}</label>
+					{% if f.bound.help_text %}<p class="field__help" id="{{ f.bound.auto_id }}_helptext">{{ f.bound.help_text }}</p>{% endif %}
+					{{ f.bound.errors }}
+					{{ f.bound }}
+				</div>
+			{% else %}
+				<p class="source-block__label">Spanish {{ f.label|lower }}</p>
+				{% if f.saved %}<div class="translation-text" lang="es">{{ f.saved|linebreaks }}</div>{% else %}<p class="empty-value">Not translated yet.</p>{% endif %}
+			{% endif %}
+			<p class="translation-review" id="id_{{ f.field.value }}_review"><span class="status status--{{ f.indicator.key }}">{{ f.indicator.label }}</span> {{ f.indicator.explanation }}</p>
+		</div>
+	</div>
+	{% if f.compares %}
+		<details class="translation-compare" open>
+			<summary>The English this text was reviewed against</summary>
+			{% include "studio/components/translation_compare.html" with before=f.reviewed_against now=f.english %}
+		</details>
+	{% endif %}
+</section>

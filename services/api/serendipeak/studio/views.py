@@ -10,12 +10,19 @@ from serendipeak.accounts.roles import Role
 from serendipeak.catalog.errors import MountainSlugNotFound
 from serendipeak.catalog.get_mountain_detail import GetMountainDetail
 from serendipeak.catalog.list_mountains import SEARCH_MAX_LENGTH, ListMountains
-from serendipeak.studio import navigation, representations, security_log
+from serendipeak.catalog.mountain_translations import GetMountainTranslation
+from serendipeak.studio import (
+    navigation,
+    representations,
+    security_log,
+    translation_representations,
+)
 from serendipeak.studio.access import is_studio_path
 from serendipeak.studio.client_address import client_address
 from serendipeak.studio.forms import StudioAuthenticationForm, StudioPasswordChangeForm
 
 THROTTLED_STATUS = 429
+TRANSLATION_LOCALE = "es"
 
 
 class StudioLoginView(LoginView):
@@ -141,6 +148,7 @@ class MountainListView(View):
 
 class MountainDetailView(View):
     get_mountain_detail: GetMountainDetail | None = None
+    get_translation: GetMountainTranslation | None = None
     media_base_url: str = ""
     web_origin: str = ""
 
@@ -156,6 +164,8 @@ class MountainDetailView(View):
             web_origin=self.web_origin,
             can_write=Role(request.user.role).can_write,
         )
+        state = self.get_translation.execute(detail.mountain.id, TRANSLATION_LOCALE)
+        context["translation"] = translation_representations.panel_context(state, detail.mountain)
 
         return render(request, "studio/mountain_detail.html", context)
 

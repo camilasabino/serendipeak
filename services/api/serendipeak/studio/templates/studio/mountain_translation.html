@@ -1,0 +1,190 @@
+{% extends "studio/base.html" %}
+{% load static %}
+{% block title %}Spanish translation of {{ mountain.name.en }}{% endblock %}
+{% block content %}
+	<nav class="breadcrumb" aria-label="Breadcrumb">
+		<a href="{% url 'studio:mountain_list' %}">Mountains</a><span aria-hidden="true"> / </span><a href="{% url 'studio:mountain_detail' mountain.slug %}">{{ mountain.name.en }}</a><span aria-hidden="true"> / </span><span aria-current="page">Spanish translation</span>
+	</nav>
+	<header class="page-header page-header--detail">
+		<div>
+			<p class="kicker">{{ mountain.slug }}</p>
+			<h1 class="page-title">Spanish translation of {{ mountain.name.en }}</h1>
+			<p class="badges">{% for badge in badges %}<span class="status status--{{ badge.key }}">{{ badge.label }}</span> {% endfor %}<span class="status status--{{ mountain_status.key }}">Mountain: {{ mountain_status.label }}</span></p>
+		</div>
+		<div class="page-header__aside">
+			{% if can_edit and not editing and not conflict %}<a class="button" href="{{ urls.edit }}">{% if state.draft %}Edit the draft{% else %}Start the translation{% endif %}</a>{% endif %}
+			<a class="button button--quiet" href="{% url 'studio:mountain_detail' mountain.slug %}">Back to the mountain</a>
+		</div>
+	</header>
+
+	<p class="lede">The Spanish text is saved as a draft and published on its own, separately from the mountain's own status. Saving a draft never changes the published translation.</p>
+
+	{% if form %}{% include "studio/components/error_summary.html" %}{% endif %}
+
+	{% if english_changed %}
+		<section class="notice" role="alert" aria-labelledby="english-changed-title">
+			<h2 class="notice__title" id="english-changed-title">The English changed while you were editing</h2>
+			<p>Nothing was saved. Your Spanish text is below, beside the English that is current{% if changed_labels %} (changed: {{ changed_labels }}){% endif %}. Check it against that English, then save again.</p>
+		</section>
+	{% endif %}
+
+	{% if conflict %}
+		<section class="notice" role="alert" aria-labelledby="conflict-title">
+			<h2 class="notice__title" id="conflict-title">Your Spanish text was not saved</h2>
+			<p>The Spanish translation of this mountain was saved, published, discarded or withdrawn after you opened the page. Nothing was overwritten. Copy what you wrote if you still need it, then reload the saved version.</p>
+		</section>
+		<div class="source-pair">
+			<section class="panel" aria-labelledby="yours-title">
+				<h2 class="panel__title" id="yours-title">What you wrote</h2>
+				{% include "studio/components/translation_texts.html" with texts=conflict.submitted %}
+			</section>
+			<section class="panel" aria-labelledby="saved-title">
+				<h2 class="panel__title" id="saved-title">Saved now</h2>
+				{% if conflict.draft %}
+					<h3 class="panel__subtitle">Working draft</h3>
+					{% include "studio/components/translation_texts.html" with texts=conflict.draft %}
+				{% else %}
+					<p class="empty-value">There is no working draft.</p>
+				{% endif %}
+				{% if conflict.published %}
+					<h3 class="panel__subtitle">Published translation</h3>
+					{% include "studio/components/translation_texts.html" with texts=conflict.published %}
+				{% else %}
+					<p class="empty-value">There is no published translation.</p>
+				{% endif %}
+			</section>
+		</div>
+		<div class="actions">
+			{% if can_edit or can_start_copy %}<a class="button" href="{{ urls.edit }}">Reload the saved version</a>{% endif %}
+			<a class="button button--quiet" href="{{ urls.page }}">Back to the Spanish translation</a>
+		</div>
+	{% else %}
+		<div class="translation-overview">
+			<section class="panel" aria-labelledby="status-title">
+				<h2 class="panel__title" id="status-title">Status</h2>
+				<dl class="ledger">
+					<div class="ledger__row"><dt>Translation</dt><dd>{{ state_label }}</dd></div>
+					<div class="ledger__row"><dt>Working draft</dt><dd>{% if draft_saved_at %}<time class="numeric" datetime="{{ draft_saved_at|date:'c' }}">saved {{ draft_saved_at|date:"j M Y, H:i" }} UTC</time>{% else %}<span class="empty-value">None</span>{% endif %}</dd></div>
+					<div class="ledger__row"><dt>Published</dt><dd>{% if published_at %}<time class="numeric" datetime="{{ published_at|date:'c' }}">{{ published_at|date:"j M Y, H:i" }} UTC</time>{% else %}<span class="empty-value">None</span>{% endif %}</dd></div>
+					<div class="ledger__row"><dt>Mountain</dt><dd>{{ mountain_status.label }}</dd></div>
+				</dl>
+				<p class="panel__note">{{ reach }}</p>
+			</section>
+
+			<section class="panel" aria-labelledby="publication-title">
+				<h2 class="panel__title" id="publication-title">Publication</h2>
+				{% if state.draft %}
+					{% if ready %}
+						<p class="readiness readiness--ready">Ready to publish</p>
+					{% else %}
+						<p class="readiness readiness--blocked">Not ready to publish</p>
+						<ul class="readiness__list">
+							{% for reason in reasons %}<li>{{ reason }}</li>{% endfor %}
+						</ul>
+					{% endif %}
+					{% if can_publish %}
+						<form method="post" action="{{ urls.publish }}">
+							{% csrf_token %}
+							{% include "studio/components/translation_tokens.html" %}
+							<div class="actions actions--panel">
+								<button class="button" type="submit"{% if not ready %} disabled{% endif %} aria-describedby="publication-note"{% if editing %} data-saved-only{% endif %}>Publish the saved draft</button>
+							</div>
+						</form>
+						<p class="panel__note" id="publication-note">Publication judges the saved draft, not unsaved edits.{% if state.published %} It replaces the published translation and removes the draft.{% else %} It removes the draft once it is published.{% endif %}</p>
+					{% endif %}
+				{% elif state.published %}
+					<p>The published translation has no working draft. To change it, start a working copy: the published text stays as it is until a copy is published.</p>
+					{% if can_start_copy %}
+						<form method="post" action="{{ urls.copy }}">
+							{% csrf_token %}
+							{% include "studio/components/translation_tokens.html" %}
+							<div class="actions actions--panel">
+								<button class="button" type="submit">Start a working copy</button>
+							</div>
+						</form>
+					{% endif %}
+				{% else %}
+					<p>There is nothing to publish: no Spanish text has been saved yet.</p>
+				{% endif %}
+			</section>
+		</div>
+
+		{% if form %}
+			<form class="translation-form" method="post" action="{{ urls.edit }}" novalidate data-unsaved-guard{% if form.is_bound %} data-unsaved-on-load{% endif %}>
+				{% csrf_token %}
+				{% include "studio/components/translation_tokens.html" with tokens=text_tokens %}
+				<fieldset class="form-section">
+					<legend class="form-section__title">{% if state.published %}Working draft{% else %}Spanish draft{% endif %}</legend>
+					{% if state.published %}<p class="panel__note">You are editing the working draft. Readers get the published text; saving here never changes it.</p>{% endif %}
+					<p class="panel__note">Saving a text you wrote or changed records it as reviewed against the English beside it. A text you leave as it is keeps its review state.</p>
+					{% for f in fields %}{% include "studio/components/translation_field.html" %}{% endfor %}
+				</fieldset>
+				<div class="actions actions--form">
+					<button class="button" type="submit" data-submit>Save the draft</button>
+					<a class="button button--quiet" href="{{ urls.page }}">Cancel</a>
+				</div>
+			</form>
+		{% else %}
+			<section class="panel translation-texts" aria-labelledby="texts-title">
+				<h2 class="panel__title" id="texts-title">{% if viewing == "draft" %}Working draft{% elif viewing == "published" %}Published translation{% else %}Spanish text{% endif %}</h2>
+				{% if viewing == "draft" and state.published %}<p class="panel__note">This is the working draft. Readers get the published text, shown below.</p>{% endif %}
+				{% if viewing %}
+					{% for f in fields %}{% include "studio/components/translation_field.html" %}{% endfor %}
+				{% else %}
+					<p class="empty-value">No Spanish text has been saved for this mountain.</p>
+					{% if can_edit %}<p>Readers of Spanish get the English text. <a href="{{ urls.edit }}">Start the translation</a>, with the English beside it.</p>{% endif %}
+				{% endif %}
+			</section>
+		{% endif %}
+
+		{% if published_fields %}
+			<section class="panel translation-panel" aria-labelledby="published-title">
+				<h2 class="panel__title" id="published-title">Published translation</h2>
+				<p class="panel__note">What readers of Spanish get, published {{ published_at|date:"j M Y, H:i" }} UTC. It stays until a draft is published over it or it is withdrawn.</p>
+				{% for f in published_fields %}{% include "studio/components/translation_field.html" %}{% endfor %}
+			</section>
+		{% endif %}
+
+		{% if can_review %}
+			<section class="panel translation-panel" aria-labelledby="review-title">
+				<h2 class="panel__title" id="review-title">Mark as reviewed</h2>
+				<p>Tick a field only when you compared the saved Spanish with the English above and it is right. It reviews the saved draft, not unsaved edits.</p>
+				<form method="post" action="{{ urls.review }}">
+					{% csrf_token %}
+					{% include "studio/components/translation_tokens.html" with tokens=text_tokens %}
+					<fieldset class="field radio-group">
+						<legend class="field__label">Fields to mark</legend>
+						{% for f in review_fields %}
+							<div class="check"><input type="checkbox" name="fields" value="{{ f.field.value }}" id="review-{{ f.field.value }}"{% if f.field.value in review_selected %} checked{% endif %}><label class="check__label" for="review-{{ f.field.value }}">{{ f.label }}: <span class="status status--{{ f.indicator.key }}">{{ f.indicator.label }}</span></label></div>
+						{% endfor %}
+					</fieldset>
+					<div class="actions actions--panel">
+						<button class="button" type="submit"{% if editing %} data-saved-only{% endif %}>Mark the selected fields as reviewed</button>
+					</div>
+				</form>
+			</section>
+		{% endif %}
+
+		{% if can_discard or can_withdraw %}
+			<section class="panel translation-panel" aria-labelledby="remove-title">
+				<h2 class="panel__title" id="remove-title">Discard or withdraw</h2>
+				<div class="actions actions--panel">
+					{% if can_discard %}<a class="button button--quiet" href="{{ urls.discard }}"{% if editing %} data-saved-only{% endif %}>Discard the draft…</a>{% endif %}
+					{% if can_withdraw %}<a class="button button--quiet" href="{{ urls.withdraw }}"{% if editing %} data-saved-only{% endif %}>Withdraw the published translation…</a>{% endif %}
+				</div>
+				<p class="panel__note">Both ask you to confirm first, on a page of their own.</p>
+			</section>
+		{% endif %}
+
+		{% if form %}
+			<p class="panel__note" data-when-saved>Publishing, reviewing, discarding and withdrawing use the saved draft, not what is in the form.</p>
+			<p class="panel__note" data-when-unsaved hidden>You have unsaved edits. Save them first: publishing, reviewing, discarding and withdrawing use the saved draft.</p>
+		{% endif %}
+	{% endif %}
+{% endblock %}
+{% block scripts %}
+	{% if form %}
+		<script src="{% static 'studio/unsaved-changes.js' %}" defer></script>
+		<script src="{% static 'studio/word-counter.js' %}" defer></script>
+	{% endif %}
+{% endblock %}

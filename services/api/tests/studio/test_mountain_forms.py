@@ -514,3 +514,29 @@ def test_a_summary_within_the_limit_shows_the_ordinary_help_text():
 
     assert "at most 130 characters" in form.fields["summary"].help_text
     assert "allowed now" not in form.fields["summary"].help_text
+
+
+FORGED_CONFIRMATIONS = ["0", "false", "off", "no", "true", "1", "yes", "ON", " on"]
+
+
+@pytest.mark.parametrize("value", FORGED_CONFIRMATIONS)
+def test_only_the_value_the_page_posts_confirms_the_camera_reset(value):
+    peak = stored()
+
+    form = mountain_form(data_of(peak, latitude="10.5", confirm_camera_reset=value), stored=peak)
+
+    assert not form.is_valid()
+    assert form.errors["confirm_camera_reset"] == [messages.CAMERA_RESET_REQUIRED]
+    assert not form.camera_reset_confirmed
+
+
+@pytest.mark.parametrize("value", FORGED_CONFIRMATIONS)
+def test_only_the_value_the_page_posts_confirms_that_the_credit_still_applies(value):
+    form = photograph_form(
+        stored_data(**{"photograph-credit_reviewed": value}),
+        {"photograph-file": jpeg_file()},
+        stored=STORED,
+    )
+
+    assert not form.is_valid()
+    assert form.errors["credit_reviewed"] == [messages.CREDIT_NOT_REVIEWED]

@@ -34,6 +34,16 @@ from serendipeak.studio.region_views import (
     RegionDetailView,
     RegionListView,
 )
+from serendipeak.studio.translation_views import (
+    DiscardMountainTranslationView,
+    EditMountainTranslationView,
+    MountainTranslationView,
+    PublishMountainTranslationView,
+    ReviewMountainTranslationView,
+    StartMountainTranslationCopyView,
+    TranslationAdministration,
+    WithdrawMountainTranslationView,
+)
 from serendipeak.studio.user_views import (
     UserAdministration,
     UserEditView,
@@ -62,6 +72,7 @@ def studio_urlpatterns(
     change_camera: ChangeMountainCamera,
     issue_preview: IssuePreviewToken,
     regions: RegionAdministration,
+    translations: TranslationAdministration,
     users: UserAdministration,
     list_discoveries: ListDailyDiscoveries,
     media_base_url: str,
@@ -106,6 +117,7 @@ def studio_urlpatterns(
                 StudioAccess.VIEWER,
                 MountainDetailView.as_view(
                     get_mountain_detail=get_mountain_detail,
+                    get_translation=translations.get_translation,
                     media_base_url=media_base_url,
                     web_origin=web_origin,
                 ),
@@ -141,6 +153,90 @@ def studio_urlpatterns(
                 ),
             ),
             name="mountain_preview",
+        ),
+        path(
+            "mountains/<str:slug>/translations/es/",
+            declare_access(
+                StudioAccess.VIEWER,
+                MountainTranslationView.as_view(
+                    get_mountain_detail=get_mountain_detail,
+                    administration=translations,
+                    http_method_names=["get", "head", "options"],
+                ),
+            ),
+            name="mountain_translation",
+        ),
+        path(
+            "mountains/<str:slug>/translations/es/edit/",
+            declare_access(
+                StudioAccess.EDITOR,
+                EditMountainTranslationView.as_view(
+                    get_mountain_detail=get_mountain_detail,
+                    administration=translations,
+                    http_method_names=["get", "post", "options"],
+                ),
+            ),
+            name="mountain_translation_edit",
+        ),
+        path(
+            "mountains/<str:slug>/translations/es/copy/",
+            declare_access(
+                StudioAccess.EDITOR,
+                StartMountainTranslationCopyView.as_view(
+                    get_mountain_detail=get_mountain_detail,
+                    administration=translations,
+                    http_method_names=["post", "options"],
+                ),
+            ),
+            name="mountain_translation_copy",
+        ),
+        path(
+            "mountains/<str:slug>/translations/es/review/",
+            declare_access(
+                StudioAccess.EDITOR,
+                ReviewMountainTranslationView.as_view(
+                    get_mountain_detail=get_mountain_detail,
+                    administration=translations,
+                    http_method_names=["post", "options"],
+                ),
+            ),
+            name="mountain_translation_review",
+        ),
+        path(
+            "mountains/<str:slug>/translations/es/publish/",
+            declare_access(
+                StudioAccess.EDITOR,
+                PublishMountainTranslationView.as_view(
+                    get_mountain_detail=get_mountain_detail,
+                    administration=translations,
+                    http_method_names=["post", "options"],
+                ),
+            ),
+            name="mountain_translation_publish",
+        ),
+        path(
+            "mountains/<str:slug>/translations/es/discard/",
+            declare_access(
+                StudioAccess.EDITOR,
+                DiscardMountainTranslationView.as_view(
+                    get_mountain_detail=get_mountain_detail,
+                    administration=translations,
+                    http_method_names=["get", "post", "options"],
+                ),
+            ),
+            name="mountain_translation_discard",
+        ),
+        path(
+            "mountains/<str:slug>/translations/es/withdraw/",
+            declare_access(
+                StudioAccess.EDITOR,
+                WithdrawMountainTranslationView.as_view(
+                    get_mountain_detail=get_mountain_detail,
+                    administration=translations,
+                    http_method_names=["get", "post", "options"],
+                ),
+            ),
+            name="mountain_translation_withdraw",
         ),
         path(
             "mountains/<str:slug>/publish/",

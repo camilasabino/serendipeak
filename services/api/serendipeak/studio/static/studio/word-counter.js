@@ -1,7 +1,9 @@
 "use strict";
 
-// A textarea marked data-word-counter gets a visible count against its data-word-limit. The
-// server judges the text whatever this script does: the count only saves a round trip.
+// A textarea marked data-word-counter gets a visible count of words against its data-word-limit;
+// one marked data-char-counter gets a count of characters against its data-char-limit. The count
+// never stops or cuts the text: a longer text is kept as typed or pasted and the server judges
+// it, so the count only saves a round trip.
 //
 // The visible count is not a live region, since announcing every keystroke would drown the
 // editor. A hidden status announces only when the text crosses the limit, after a pause.
@@ -13,10 +15,19 @@
     return trimmed === "" ? 0 : trimmed.split(/\s+/).length;
   };
 
+  // The server counts characters as Unicode code points of the trimmed text, which is not the
+  // number of UTF-16 units a string reports for an accent written as two code points or an emoji.
+  const countCharacters = (text) => [...text.trim()].length;
+
+  const MODES = {
+    words: { count: countWords, unit: "words", subject: "description" },
+    characters: { count: countCharacters, unit: "characters", subject: "summary" },
+  };
+
   const ANNOUNCE_AFTER_MS = 800;
 
-  const enhance = (textarea) => {
-    const limit = Number(textarea.dataset.wordLimit);
+  const enhance = (textarea, mode, limitValue) => {
+    const limit = Number(limitValue);
     if (!Number.isInteger(limit) || limit <= 0) {
       return;
     }
@@ -35,19 +46,19 @@
     let over = null;
     let announcing;
     const update = () => {
-      const words = countWords(textarea.value);
-      const isOver = words > limit;
+      const total = mode.count(textarea.value);
+      const isOver = total > limit;
       counter.classList.toggle("field__counter--over", isOver);
       counter.textContent = isOver
-        ? `${words} of ${limit} words: ${words - limit} over the limit.`
-        : `${words} of ${limit} words.`;
+        ? `${total} of ${limit} ${mode.unit}: ${total - limit} over the limit.`
+        : `${total} of ${limit} ${mode.unit}.`;
 
       if (over !== null && over !== isOver) {
         clearTimeout(announcing);
         announcing = setTimeout(() => {
           status.textContent = isOver
-            ? `The description is over the ${limit} word limit.`
-            : `The description is within the ${limit} word limit.`;
+            ? `The ${mode.subject} is over the ${limit} ${mode.unit.slice(0, -1)} limit.`
+            : `The ${mode.subject} is within the ${limit} ${mode.unit.slice(0, -1)} limit.`;
         }, ANNOUNCE_AFTER_MS);
       }
       over = isOver;
@@ -57,5 +68,10 @@
     update();
   };
 
-  document.querySelectorAll("textarea[data-word-counter]").forEach(enhance);
+  document
+    .querySelectorAll("textarea[data-word-counter]")
+    .forEach((textarea) => enhance(textarea, MODES.words, textarea.dataset.wordLimit));
+  document
+    .querySelectorAll("textarea[data-char-counter]")
+    .forEach((textarea) => enhance(textarea, MODES.characters, textarea.dataset.charLimit));
 })();

@@ -1,0 +1,46 @@
+{% extends "studio/base.html" %}
+{% block title %}Withdraw the Spanish translation of {{ mountain.name.en }}{% endblock %}
+{% block content %}
+	<nav class="breadcrumb" aria-label="Breadcrumb">
+		<a href="{% url 'studio:mountain_list' %}">Mountains</a><span aria-hidden="true"> / </span><a href="{% url 'studio:mountain_detail' mountain.slug %}">{{ mountain.name.en }}</a><span aria-hidden="true"> / </span><a href="{{ urls.page }}">Spanish translation</a>
+	</nav>
+	<header class="page-header">
+		<p class="kicker">{{ mountain.slug }}</p>
+		<h1 class="page-title">Withdraw the Spanish translation of {{ mountain.name.en }}?</h1>
+	</header>
+	<section class="panel panel--narrow" aria-labelledby="withdraw-title">
+		<h2 class="panel__title" id="withdraw-title">What withdrawing does</h2>
+		{% if form.errors %}
+			<div class="error-summary" role="alert" tabindex="-1" autofocus aria-labelledby="refusal-title">
+				<h3 class="error-summary__title" id="refusal-title">The translation was not withdrawn</h3>
+				<ul class="error-summary__list">{% for error in form.loss_confirmed.errors %}<li><a href="#id_loss_confirmed">{{ error }}</a></li>{% endfor %}</ul>
+			</div>
+		{% endif %}
+		<ul class="plain-list">
+			<li>The published translation stops being served: a request for Spanish gets the English text. The localized index and archive answers can take up to five minutes to follow.</li>
+			{% if not has_draft %}
+				<li>Its text becomes a private working draft, with its review state, so nothing is lost. You can publish it again later.</li>
+			{% elif loses_text %}
+				<li><strong>The published text will be lost.</strong> Your working draft is different, and it is kept exactly as it is. The published text is stored nowhere else.</li>
+			{% else %}
+				<li>Your working draft already holds the same text, so it is kept as it is and nothing is lost.</li>
+			{% endif %}
+			<li>The English and the mountain are not touched.</li>
+		</ul>
+		<h3 class="panel__subtitle">{% if loses_text %}The published text that will be lost{% else %}The published text{% endif %}</h3>
+		{% include "studio/components/translation_texts.html" with texts=published %}
+		{% if loses_text %}
+			<h3 class="panel__subtitle">The working draft that is kept</h3>
+			{% include "studio/components/translation_texts.html" with texts=draft %}
+		{% endif %}
+		<form method="post" action="{{ urls.withdraw }}">
+			{% csrf_token %}
+			{% include "studio/components/translation_tokens.html" %}
+			{% if loses_text %}{% include "studio/components/checkbox.html" with field=form.loss_confirmed %}{% endif %}
+			<div class="actions">
+				<button class="button button--danger" type="submit">Withdraw the translation</button>
+				<a class="button button--quiet" href="{{ urls.page }}">Cancel</a>
+			</div>
+		</form>
+	</section>
+{% endblock %}

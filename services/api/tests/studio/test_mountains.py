@@ -398,7 +398,13 @@ def test_missing_optional_fields_are_shown_as_absent_not_as_blanks(db, viewer_cl
     assert "No summary yet." in body
     assert "No country" in body
     assert "No region" in body
-    assert body.count("None</span>") == 2
+    without_translations = re.sub(
+        r'<section class="panel" aria-labelledby="translations-title">.*?</section>',
+        "",
+        body,
+        flags=re.S,
+    )
+    assert without_translations.count("None</span>") == 2
     assert "This mountain has no photograph." in body
     assert "No camera has been saved" in body
 
@@ -416,7 +422,7 @@ def test_the_license_and_source_are_plain_text_when_they_have_no_link(db, viewer
     assert body.count("Not stated") == 2
 
 
-def test_translations_are_shown_in_their_language_for_text_and_geography(db, viewer_client):
+def test_only_the_geography_is_shown_in_other_languages_on_the_detail(db, viewer_client):
     alps = RegionRef(slug="alps", name=LocalizedText(en="Alps", es="Alpes", pt="Alpes"))
     massif = RegionRef(slug="mont-blanc-massif", name=LocalizedText(en="Mont Blanc Massif"))
     load(
@@ -432,10 +438,11 @@ def test_translations_are_shown_in_their_language_for_text_and_geography(db, vie
 
     body = text_of(viewer_client.get(detail_url("mont-blanc")))
 
-    assert '<span lang="es">Montblanc</span>' in body
-    assert '<span lang="pt">Monte Branco</span>' in body
-    assert '<span lang="es">La más alta de los Alpes.</span>' in body
-    assert '<span lang="pt">La más' not in body
+    # The name and the summary are read from the translation records, never from the columns that
+    # mirror them, which may hold a draft.
+    assert "Montblanc" not in body
+    assert "Monte Branco" not in body
+    assert "La más alta de los Alpes." not in body
     assert '<span lang="es">Europa</span>' in body
     assert '<span lang="es">Francia</span>' in body
     assert '<span lang="pt">Itália</span>' in body
@@ -490,7 +497,7 @@ def test_a_mountain_name_with_markup_is_escaped(db, viewer_client):
 def test_the_detail_costs_two_queries_for_the_session_and_three_for_the_mountain(
     catalog, viewer_client
 ):
-    assert query_count(viewer_client, detail_url("aconcagua")) == 5
+    assert query_count(viewer_client, detail_url("aconcagua")) == 6
 
 
 def test_a_viewers_detail_has_no_forms_or_change_controls(catalog, viewer_client):
@@ -537,7 +544,7 @@ def test_a_description_is_escaped_not_rendered_as_markup(db, viewer_client):
     assert "A &lt;script&gt;alert(1)&lt;/script&gt; &amp; more." in body
 
 
-def test_a_translated_description_is_shown_in_its_language(db, viewer_client):
+def test_a_description_translated_in_the_mirror_columns_is_not_shown_as_text(db, viewer_client):
     load(
         catalog_mountain(
             "described-peak", description=LocalizedText(en="In English.", es="En espa\u00f1ol.")
@@ -546,7 +553,7 @@ def test_a_translated_description_is_shown_in_its_language(db, viewer_client):
 
     body = text_of(viewer_client.get(detail_url("described-peak")))
 
-    assert '<span lang="es">En espa\u00f1ol.</span>' in body
+    assert "En espa\u00f1ol." not in body
 
 
 def test_a_summary_over_the_limit_is_flagged_for_review_and_a_short_one_is_not(db, viewer_client):

@@ -239,8 +239,6 @@ def detail_context(
         "is_published": mountain.status is MountainStatus.ACTIVE,
         "is_unlisted": mountain.status is MountainStatus.INACTIVE,
         "status": status_presentation(mountain.status),
-        "name_translations": translations(mountain.name),
-        "summary_translations": translations(mountain.summary),
         "summary_length": None if mountain.summary is None else len(mountain.summary.en),
         "max_summary_length": SUMMARY_MAX_LENGTH,
         "description_paragraphs": paragraphs(mountain.description),
@@ -248,7 +246,6 @@ def detail_context(
         if mountain.description is None
         else word_count(mountain.description.en),
         "max_description_words": DESCRIPTION_MAX_WORDS,
-        "description_translations": translations(mountain.description),
         "continent_translations": translations(mountain.continent.name),
         "region_refs": refs,
         "region_translations": [

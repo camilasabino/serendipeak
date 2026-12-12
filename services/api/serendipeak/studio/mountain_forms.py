@@ -31,6 +31,7 @@ from serendipeak.catalog.relocation import RelocationOutcome, judge_relocation
 from serendipeak.catalog.slug import is_valid_slug
 from serendipeak.catalog.summary import SUMMARY_MAX_LENGTH, summary_violations
 from serendipeak.studio import mountain_messages as messages
+from serendipeak.studio.form_fields import ExactCheckbox
 
 ACCEPTED_PHOTOGRAPH_TYPES = "image/jpeg,image/png,image/webp"
 CREDIT_FIELDS = ("author", "source_page_url", "license_name", "license_url")
@@ -113,6 +114,7 @@ class MountainForm(forms.Form):
     confirm_camera_reset = forms.BooleanField(
         label="Clear the camera if the coordinates change",
         required=False,
+        widget=ExactCheckbox,
         help_text=(
             "Tick it when you change the latitude or longitude. The saved camera is composed on "
             "the current location, so it is cleared with the move and has to be set again in the "
@@ -422,6 +424,7 @@ class PhotographForm(forms.Form):
     credit_reviewed = forms.BooleanField(
         label="The author and license also describe the new photograph",
         required=False,
+        widget=ExactCheckbox,
         help_text="Needed only when they have not changed.",
     )
     remove = forms.BooleanField(

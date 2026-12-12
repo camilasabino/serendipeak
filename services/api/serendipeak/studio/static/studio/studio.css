@@ -1770,3 +1770,119 @@ summary.region-node__row:focus-visible {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
+
+/* Mountain translations: status badges, overview, field pairs and review lines */
+.badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--sp-space-2);
+	margin-top: var(--sp-space-2);
+}
+
+.translation-overview {
+	display: grid;
+	gap: var(--sp-space-5);
+	grid-template-columns: 1fr;
+	margin-bottom: var(--sp-space-5);
+}
+
+.translation-overview > .panel,
+.translation-texts,
+.translation-form {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.translation-texts {
+	margin-bottom: var(--sp-space-5);
+}
+
+.translation-form {
+	margin-bottom: var(--sp-space-5);
+}
+
+.translation-field {
+	align-self: stretch;
+	width: 100%;
+	padding-top: var(--sp-space-4);
+	border-top: 1px solid var(--sp-rule-on-paper);
+}
+
+.translation-field + .translation-field {
+	margin-top: var(--sp-space-4);
+}
+
+.translation-field__title {
+	margin-bottom: var(--sp-space-3);
+	font-size: 1rem;
+	font-weight: 600;
+}
+
+.translation-field__pair {
+	display: grid;
+	gap: var(--sp-space-4);
+	grid-template-columns: 1fr;
+}
+
+.translation-field__pair > * {
+	min-width: 0;
+}
+
+.translation-field--changed {
+	border-top-color: var(--sp-warning);
+}
+
+.translation-review {
+	margin-top: var(--sp-space-2);
+	color: var(--sp-text-muted);
+	font-size: var(--sp-text-ui);
+}
+
+.translation-text {
+	max-width: var(--sp-measure-narrow);
+	overflow-wrap: anywhere;
+}
+
+.translation-text p + p,
+.source-block__text p + p {
+	margin-top: var(--sp-space-3);
+}
+
+.translation-compare {
+	margin-top: var(--sp-space-3);
+}
+
+.translation-compare > summary {
+	margin-bottom: var(--sp-space-3);
+	cursor: pointer;
+	font-size: var(--sp-text-ui);
+	font-weight: 600;
+}
+
+@media (min-width: 52rem) {
+	.translation-overview {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 48rem) {
+	.translation-field__pair {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+.translation-panel {
+	min-width: 0;
+	margin-bottom: var(--sp-space-5);
+	overflow-wrap: anywhere;
+}
+
+.translation-form .actions--form,
+.translation-form + .translation-panel,
+.translation-panel + .panel__note {
+	margin-top: var(--sp-space-4);
+}
+
+.translation-panel ~ .panel__note {
+	margin-top: var(--sp-space-3);
+}

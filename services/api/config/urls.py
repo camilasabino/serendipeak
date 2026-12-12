@@ -16,12 +16,14 @@ from config.composition import (
     build_deactivate_mountain,
     build_delete_draft_mountain,
     build_delete_mountain_region,
+    build_discard_translation_draft,
     build_get_mountain_by_slug,
     build_get_mountain_detail,
     build_get_mountain_form_options,
     build_get_mountain_index,
     build_get_mountain_preview,
     build_get_mountain_region,
+    build_get_mountain_translation,
     build_get_random_mountain,
     build_get_region_directory,
     build_get_region_translation,
@@ -35,13 +37,18 @@ from config.composition import (
     build_list_users,
     build_move_mountain_region,
     build_publish_mountain,
+    build_publish_translation,
     build_reactivate_mountain,
     build_remove_region_translation,
     build_review_region_translation,
+    build_review_translation_draft,
     build_save_region_translation,
+    build_save_translation_draft,
     build_set_user_password,
+    build_start_translation_working_copy,
     build_update_mountain,
     build_update_mountain_region,
+    build_withdraw_translation,
 )
 from config.health import healthz
 from serendipeak.httpapi.urls import mountain_urlpatterns
@@ -49,6 +56,7 @@ from serendipeak.media.filesystem_media_store import PUBLIC_DIRECTORY
 from serendipeak.studio.access import STUDIO_PATH_PREFIX
 from serendipeak.studio.mountain_views import MountainWrites
 from serendipeak.studio.region_views import RegionAdministration
+from serendipeak.studio.translation_views import TranslationAdministration
 from serendipeak.studio.urls import studio_urlpatterns
 from serendipeak.studio.user_views import UserAdministration
 
@@ -106,6 +114,15 @@ urlpatterns = [
                         save_translation=build_save_region_translation(),
                         review_translation=build_review_region_translation(),
                         remove_translation=build_remove_region_translation(),
+                    ),
+                    translations=TranslationAdministration(
+                        get_translation=build_get_mountain_translation(),
+                        save=build_save_translation_draft(),
+                        review=build_review_translation_draft(),
+                        start_working_copy=build_start_translation_working_copy(),
+                        publish=build_publish_translation(),
+                        discard=build_discard_translation_draft(),
+                        withdraw=build_withdraw_translation(),
                     ),
                     users=UserAdministration(
                         list_users=build_list_users(),

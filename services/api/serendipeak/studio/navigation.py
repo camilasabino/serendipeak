@@ -25,6 +25,13 @@ NAVIGATION = (
             "studio:mountain_edit",
             "studio:mountain_unlist",
             "studio:mountain_delete",
+            "studio:mountain_translation",
+            "studio:mountain_translation_edit",
+            "studio:mountain_translation_copy",
+            "studio:mountain_translation_review",
+            "studio:mountain_translation_publish",
+            "studio:mountain_translation_discard",
+            "studio:mountain_translation_withdraw",
         ),
     ),
     NavigationItem(

@@ -6,6 +6,7 @@ from serendipeak.catalog.region_changes import MountainRegionUpdate, NewMountain
 from serendipeak.catalog.region_directory import MoveChoices, RegionDirectory, RegionSummary
 from serendipeak.catalog.regions import MountainRegion, RegionOption, derive_region_slug
 from serendipeak.studio import region_messages as messages
+from serendipeak.studio.form_fields import ExactCheckbox
 
 ROOT = "root"
 
@@ -56,7 +57,9 @@ class RegionForm(_NameFields):
         ),
     )
     confirm_same_name = forms.BooleanField(
-        label="This is a different region from those listed above", required=False
+        label="This is a different region from those listed above",
+        required=False,
+        widget=ExactCheckbox,
     )
     field_order = ("parent", "name_en", "slug", "wikidata_id")
 

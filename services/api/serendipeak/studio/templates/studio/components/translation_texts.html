@@ -1,0 +1,9 @@
+{# The texts of a record, one after the other and selectable; an absent text says so. #}
+<dl class="ledger ledger--stacked">
+	{% for label, text in texts %}
+		<div class="ledger__row">
+			<dt>{{ label }}</dt>
+			<dd>{% if text %}<div class="translation-text" lang="es">{{ text|linebreaks }}</div>{% else %}<span class="empty-value">None</span>{% endif %}</dd>
+		</div>
+	{% endfor %}
+</dl>

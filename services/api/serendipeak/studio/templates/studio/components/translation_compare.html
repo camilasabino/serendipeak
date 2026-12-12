@@ -1,0 +1,11 @@
+{# The English a translated text was reviewed against and the English now, in blocks of their own. #}
+<div class="source-pair">
+	<div class="source-block">
+		<p class="source-block__label">English when this was reviewed</p>
+		{% if before %}<div class="source-block__text" lang="en">{{ before|linebreaks }}</div>{% else %}<p class="source-block__text empty-value">Never reviewed against the English.</p>{% endif %}
+	</div>
+	<div class="source-block">
+		<p class="source-block__label">English now</p>
+		{% if now %}<div class="source-block__text" lang="en">{{ now|linebreaks }}</div>{% else %}<p class="source-block__text empty-value">The English no longer has this text.</p>{% endif %}
+	</div>
+</div>

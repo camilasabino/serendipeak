@@ -193,6 +193,21 @@ class TestCreate:
         # What was typed is kept.
         assert 'value="Glacier Group"' in body
 
+    @pytest.mark.parametrize("value", ["0", "false", "off", "no", "true", "1", "yes", "ON"])
+    def test_only_the_value_the_page_posts_confirms_a_name_that_exists_elsewhere(
+        self, taxonomy, editor_client, value
+    ):
+        response = editor_client.post(
+            NEW_URL,
+            payload(
+                parent=str(id_of("himalayas")), name_en="Glacier Group", confirm_same_name=value
+            ),
+        )
+
+        assert response.status_code == 200
+        assert count() == len(TAXONOMY)
+        assert "Confirm that this is a different region" in errors_of(response)
+
     def test_confirming_creates_the_region_and_a_qualified_slug_needs_no_confirmation(
         self, taxonomy, editor_client
     ):

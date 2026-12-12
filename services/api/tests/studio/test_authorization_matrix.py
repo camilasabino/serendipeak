@@ -3,11 +3,17 @@ from django.test import Client, RequestFactory, override_settings
 from django.urls import get_resolver, reverse
 
 from serendipeak.accounts.roles import Role
-from serendipeak.persistence.models import MountainRegionRecord, UserRecord
+from serendipeak.persistence.models import (
+    MountainRegionRecord,
+    MountainTranslationDraftRecord,
+    MountainTranslationRecord,
+    UserRecord,
+)
 from serendipeak.studio.access import ACCESS_ATTRIBUTE, StudioAccess, declare_access
 from serendipeak.studio.middleware import StudioAccessMiddleware
 from tests.studio.region_support import parents, region_of, seed
 from tests.studio.support import LOGIN_URL
+from tests.support.records import mountain_record
 from tests.support.region_taxonomy import region
 from tests.support.users import create_user
 
@@ -119,6 +125,108 @@ MATRIX = {
         "declares": StudioAccess.EDITOR,
         ANONYMOUS: ("redirect", f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/delete/"),
         INACTIVE: ("redirect", f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/delete/"),
+        VIEWER: FORBIDDEN,
+        EDITOR: ("status", 404),
+    },
+    "studio:mountain_translation": {
+        "method": "get",
+        "kwargs": {"slug": "no-such-peak"},
+        "declares": StudioAccess.VIEWER,
+        ANONYMOUS: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/",
+        ),
+        INACTIVE: ("redirect", f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/"),
+        VIEWER: ("status", 404),
+        EDITOR: ("status", 404),
+    },
+    "studio:mountain_translation_edit": {
+        "method": "get",
+        "kwargs": {"slug": "no-such-peak"},
+        "declares": StudioAccess.EDITOR,
+        ANONYMOUS: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/edit/",
+        ),
+        INACTIVE: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/edit/",
+        ),
+        VIEWER: FORBIDDEN,
+        EDITOR: ("status", 404),
+    },
+    "studio:mountain_translation_copy": {
+        "method": "get",
+        "kwargs": {"slug": "no-such-peak"},
+        "declares": StudioAccess.EDITOR,
+        ANONYMOUS: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/copy/",
+        ),
+        INACTIVE: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/copy/",
+        ),
+        VIEWER: FORBIDDEN,
+        EDITOR: ("status", 405),
+    },
+    "studio:mountain_translation_review": {
+        "method": "get",
+        "kwargs": {"slug": "no-such-peak"},
+        "declares": StudioAccess.EDITOR,
+        ANONYMOUS: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/review/",
+        ),
+        INACTIVE: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/review/",
+        ),
+        VIEWER: FORBIDDEN,
+        EDITOR: ("status", 405),
+    },
+    "studio:mountain_translation_publish": {
+        "method": "get",
+        "kwargs": {"slug": "no-such-peak"},
+        "declares": StudioAccess.EDITOR,
+        ANONYMOUS: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/publish/",
+        ),
+        INACTIVE: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/publish/",
+        ),
+        VIEWER: FORBIDDEN,
+        EDITOR: ("status", 405),
+    },
+    "studio:mountain_translation_discard": {
+        "method": "get",
+        "kwargs": {"slug": "no-such-peak"},
+        "declares": StudioAccess.EDITOR,
+        ANONYMOUS: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/discard/",
+        ),
+        INACTIVE: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/discard/",
+        ),
+        VIEWER: FORBIDDEN,
+        EDITOR: ("status", 404),
+    },
+    "studio:mountain_translation_withdraw": {
+        "method": "get",
+        "kwargs": {"slug": "no-such-peak"},
+        "declares": StudioAccess.EDITOR,
+        ANONYMOUS: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/withdraw/",
+        ),
+        INACTIVE: (
+            "redirect",
+            f"{LOGIN_URL}?next=/studio/mountains/no-such-peak/translations/es/withdraw/",
+        ),
         VIEWER: FORBIDDEN,
         EDITOR: ("status", 404),
     },
@@ -410,6 +518,38 @@ def test_only_an_active_editor_can_post_to_the_user_screens(db, name, data, acto
         assert response.headers["Location"] == LOGIN_URL
     assert (
         UserRecord.objects.values_list("role", "is_active", "password").get(pk=target.pk) == before
+    )
+
+
+MOUNTAIN_TRANSLATION_WRITES = (
+    ("studio:mountain_translation_edit", {"name": "Cumbre"}),
+    ("studio:mountain_translation_copy", {}),
+    ("studio:mountain_translation_review", {"fields": "name"}),
+    ("studio:mountain_translation_publish", {}),
+    ("studio:mountain_translation_discard", {"loss_confirmed": "on"}),
+    ("studio:mountain_translation_withdraw", {"loss_confirmed": "on"}),
+)
+
+
+@pytest.mark.parametrize("actor", [ANONYMOUS, INACTIVE, VIEWER])
+@pytest.mark.parametrize(("name", "data"), MOUNTAIN_TRANSLATION_WRITES)
+def test_only_an_active_editor_can_post_to_the_translation_screens(db, name, data, actor):
+    record = mountain_record(slug="lone-peak", name_en="Lone Peak")
+    record.save()
+    before = translation_rows()
+
+    response = client_for(actor).post(reverse(name, kwargs={"slug": "lone-peak"}), data)
+
+    assert response.status_code in (302, 403)
+    if response.status_code == 302:
+        assert response.headers["Location"] == LOGIN_URL
+    assert translation_rows() == before
+
+
+def translation_rows():
+    return (
+        MountainTranslationRecord.objects.count(),
+        MountainTranslationDraftRecord.objects.count(),
     )
 
 

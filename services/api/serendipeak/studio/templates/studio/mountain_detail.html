@@ -8,7 +8,6 @@
 		<div>
 			<p class="kicker">{{ mountain.slug }}</p>
 			<h1 class="page-title">{{ mountain.name.en }}</h1>
-			{% include "studio/components/localized.html" with items=name_translations %}
 		</div>
 		<div class="page-header__aside">
 			{% include "studio/components/status_badge.html" with status=status %}
@@ -82,7 +81,6 @@
 			<h2 class="panel__title" id="content-title">Content</h2>
 			{% if mountain.summary %}
 				<p class="summary">{{ mountain.summary.en }}</p>
-				{% include "studio/components/localized.html" with items=summary_translations %}
 				{% if summary_length > max_summary_length %}
 					<p class="panel__note">This summary has {{ summary_length }} characters, more than the {{ max_summary_length }} allowed now. It stays as it is until you shorten it in the editor.</p>
 				{% endif %}
@@ -95,7 +93,6 @@
 					<div class="description__text">
 						{% for paragraph in description_paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
 					</div>
-					{% include "studio/components/localized.html" with items=description_translations %}
 				{% else %}
 					<p class="empty-value">No description yet.</p>
 				{% endif %}
@@ -106,6 +103,20 @@
 				<div class="ledger__row"><dt>Wikidata</dt><dd>{% if wikidata_url %}<a href="{{ wikidata_url }}" target="_blank" rel="noopener">{{ mountain.wikidata_id }}<span class="visually-hidden"> (opens in a new tab)</span></a>{% else %}<span class="empty-value">None</span>{% endif %}</dd></div>
 				<div class="ledger__row"><dt>OpenStreetMap node</dt><dd class="numeric">{% if mountain.osm_node_id %}{{ mountain.osm_node_id }}{% else %}<span class="empty-value">None</span>{% endif %}</dd></div>
 			</dl>
+		</section>
+
+		<section class="panel" aria-labelledby="translations-title">
+			<h2 class="panel__title" id="translations-title">Translations</h2>
+			<h3 class="panel__subtitle">Spanish</h3>
+			<p class="badges">{% for badge in translation.badges %}<span class="status status--{{ badge.key }}">{{ badge.label }}</span> {% endfor %}</p>
+			<dl class="ledger">
+				<div class="ledger__row"><dt>Published</dt><dd>{% if translation.published_at %}<time class="numeric" datetime="{{ translation.published_at|date:'c' }}">{{ translation.published_at|date:"j M Y, H:i" }} UTC</time>{% else %}<span class="empty-value">None</span>{% endif %}</dd></div>
+				<div class="ledger__row"><dt>Working draft</dt><dd>{% if translation.draft_saved_at %}<time class="numeric" datetime="{{ translation.draft_saved_at|date:'c' }}">saved {{ translation.draft_saved_at|date:"j M Y, H:i" }} UTC</time>{% else %}<span class="empty-value">None</span>{% endif %}</dd></div>
+			</dl>
+			<p class="panel__note">{{ translation.reach }}</p>
+			<div class="actions actions--panel">
+				<a class="button{% if not can_write %} button--quiet{% endif %}" href="{{ translation.url }}">{% if can_write %}Open the Spanish translation{% else %}View the Spanish translation{% endif %}</a>
+			</div>
 		</section>
 
 		<section class="panel" aria-labelledby="geography-title">

@@ -35,6 +35,15 @@ from serendipeak.catalog.list_mountain_regions import ListMountainRegions
 from serendipeak.catalog.list_mountains import ListMountains
 from serendipeak.catalog.media.ingestion import IngestionLimits, PhotographIngestion
 from serendipeak.catalog.media.ports import MediaStore, PhotographProcessor
+from serendipeak.catalog.mountain_translations import (
+    DiscardTranslationDraft,
+    GetMountainTranslation,
+    PublishTranslation,
+    ReviewTranslationDraft,
+    SaveTranslationDraft,
+    StartTranslationWorkingCopy,
+    WithdrawTranslation,
+)
 from serendipeak.catalog.move_mountain_region import MoveMountainRegion
 from serendipeak.catalog.publish_mountain import PublishMountain
 from serendipeak.catalog.reactivate_mountain import ReactivateMountain
@@ -74,6 +83,7 @@ from serendipeak.persistence.mountain_region_reader import DjangoMountainRegionR
 from serendipeak.persistence.mountain_region_store import DjangoMountainRegionStore
 from serendipeak.persistence.mountain_repository import DjangoMountainRepository
 from serendipeak.persistence.mountain_status_store import DjangoMountainStatusStore
+from serendipeak.persistence.mountain_translation_store import DjangoMountainTranslationStore
 from serendipeak.persistence.mountain_update_store import DjangoMountainUpdateStore
 from serendipeak.persistence.user_reader import DjangoUserReader
 from serendipeak.persistence.user_store import DjangoUserStore
@@ -250,6 +260,34 @@ def build_review_region_translation() -> ReviewRegionTranslation:
 
 def build_remove_region_translation() -> RemoveRegionTranslation:
     return RemoveRegionTranslation(DjangoMountainRegionStore())
+
+
+def build_get_mountain_translation() -> GetMountainTranslation:
+    return GetMountainTranslation(DjangoMountainTranslationStore())
+
+
+def build_save_translation_draft() -> SaveTranslationDraft:
+    return SaveTranslationDraft(DjangoMountainTranslationStore(), AccountsClock())
+
+
+def build_review_translation_draft() -> ReviewTranslationDraft:
+    return ReviewTranslationDraft(DjangoMountainTranslationStore(), AccountsClock())
+
+
+def build_start_translation_working_copy() -> StartTranslationWorkingCopy:
+    return StartTranslationWorkingCopy(DjangoMountainTranslationStore(), AccountsClock())
+
+
+def build_publish_translation() -> PublishTranslation:
+    return PublishTranslation(DjangoMountainTranslationStore(), AccountsClock())
+
+
+def build_discard_translation_draft() -> DiscardTranslationDraft:
+    return DiscardTranslationDraft(DjangoMountainTranslationStore())
+
+
+def build_withdraw_translation() -> WithdrawTranslation:
+    return WithdrawTranslation(DjangoMountainTranslationStore(), AccountsClock())
 
 
 def build_create_user() -> CreateUser:
