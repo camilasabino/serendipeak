@@ -94,7 +94,7 @@ class TestRead:
         assert "<form" not in body.split("<main")[1]
         assert "Edit" not in body.split("<main")[1].split("</header>")[0]
         assert "Remove the Spanish name" not in body
-        assert "Reviewed" in body
+        assert "Up to date" in body
 
     def test_an_editor_is_offered_the_actions(self, translated, editor_client):
         body = text_of(editor_client.get(PAGE))

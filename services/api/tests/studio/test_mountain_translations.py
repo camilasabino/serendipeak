@@ -697,7 +697,7 @@ class TestFieldReview:
         name_block = body.split("translation-name-title")[2].split("</section>")[0]
         summary_block = body.split("translation-summary-title")[2].split("</section>")[0]
         description_block = body.split("translation-description-title")[2].split("</section>")[0]
-        assert "Reviewed" in name_block
+        assert "Up to date" in name_block
         assert "Needs review" in summary_block and "The English changed" in summary_block
         assert "Not translated" in description_block
 

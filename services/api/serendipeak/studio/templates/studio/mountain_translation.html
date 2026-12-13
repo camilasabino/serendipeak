@@ -117,7 +117,7 @@
 				<fieldset class="form-section">
 					<legend class="form-section__title">{% if state.published %}Working draft{% else %}Spanish draft{% endif %}</legend>
 					{% if state.published %}<p class="panel__note">You are editing the working draft. Readers get the published text; saving here never changes it.</p>{% endif %}
-					<p class="panel__note">Saving a text you wrote or changed records it as reviewed against the English beside it. A text you leave as it is keeps its review state.</p>
+					<p class="panel__note">Saving a text you wrote or changed records it as up to date with the English beside it. A text you leave as it is keeps its state. Up to date says only which English the text was written or checked against; it is not an approval of its quality.</p>
 					{% for f in fields %}{% include "studio/components/translation_field.html" %}{% endfor %}
 				</fieldset>
 				<div class="actions actions--form">

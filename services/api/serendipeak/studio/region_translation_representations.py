@@ -20,7 +20,10 @@ UNTRANSLATED = Review(
     "Readers of Spanish get the English name.",
 )
 REVIEWED = Review(
-    "reviewed", "Reviewed", "It was reviewed against the English name that is current."
+    "reviewed",
+    "Up to date",
+    "It was recorded against the English name that is current. "
+    "It does not mean a person approved the quality.",
 )
 NEEDS_REVIEW = Review(
     "review",

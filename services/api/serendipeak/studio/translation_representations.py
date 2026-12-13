@@ -37,7 +37,11 @@ PUBLISHED = Indicator("published", "Published")
 TEXT_MISSING = Indicator(
     "untranslated", "Not translated", "The English has it and the Spanish does not yet."
 )
-TEXT_REVIEWED = Indicator("reviewed", "Reviewed", "Reviewed against the English that is current.")
+TEXT_REVIEWED = Indicator(
+    "reviewed",
+    "Up to date",
+    "Recorded against the English that is current. It does not mean a person approved the quality.",
+)
 TEXT_CHANGED = Indicator(
     "review",
     "Needs review",
