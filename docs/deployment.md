@@ -200,7 +200,7 @@ The tunnel is encrypted by SSH, so neither a TCP proxy nor server-side TLS is ne
 
 - **Provider backups**: scheduled and manual volume backups exist only on a plan that offers them (the entry-level plan rejects them), and point-in-time recovery supports only the provider's own PostgreSQL images, not the PostGIS one. Without them, the logical dumps below are the only database backup; do not treat the volume as one.
 - **Automated logical dumps**: the `backup` service, below.
-- **Manual logical dumps**: `pg_dump --format=custom` through the tunnel, before every deploy that ships a migration. Store dumps outside Railway, in the directory the owner backs up, with their SHA-256.
+- **Manual logical dumps**: `pg_dump --format=custom` through the tunnel, before every deploy that ships a migration. Store dumps outside Railway, in the directory the owner backs up, with their SHA-256. Deploy Railway does not take this dump and does not treat a green CI run as a substitute: an `api` deploy whose diff contains a Django migration stops until the dump is confirmed (see [Continuous deployment](#continuous-deployment)).
 
   ```sh
   docker run --rm -e PGPASSWORD -v "<custody>":/out postgis/postgis:18-3.6 \
@@ -509,7 +509,87 @@ Daily discoveries are kept permanently: after migration `0026_daily_discovery_pe
 
 Every deploy of `api` runs `python manage.py migrate --noinput` as the pre-deploy command, in a separate container with the service's variables and private network, before the new version starts. A non-zero exit cancels the deploy and the previous deployment stays live. While the migration runs the previous version keeps serving, so a migration must be compatible with it (add before use, remove after). Take a dump first for any deploy that ships a migration. `migrate` is forward-only; a rollback of the image does not undo it.
 
-A push to `main` can deploy before CI finishes. On 2026-12-13 the production deployment triggers for `web`, `api` and `backup` (GitHub, branch `main`) had `checkSuites` set to false. That flag is the one previously read as `source.checkSuites`; the public schema now exposes it on the deployment trigger, and `source` no longer has the field. With it false, Railway does not wait for GitHub check suites. The setting was not changed. Whether a deploy should wait for the aggregate `CI` check is being decided on Blendify first and is not applied here until that decision is carried over.
+Until the cutover below is done, a push to `main` can still deploy before CI finishes. On 2026-12-13 the production deployment triggers for `web`, `api` and `backup` (GitHub, branch `main`, `camilasabino/serendipeak`) had `checkSuites` set to false, and `postgres` had no trigger. That flag lives on the deployment trigger; `source` no longer has the field. With it false, Railway does not wait for GitHub check suites. `validCheckSuites` was 2 and was not a wait. Nothing in this repository was changed on Railway.
+
+### Continuous deployment
+
+`.github/workflows/deploy-railway.yml` ("Deploy Railway") deploys `web`, `api` and `backup` from the SHA that CI validated. It stays off until the repository variable `RAILWAY_DEPLOY_ENABLED` is exactly `true`. Any other value, including an unset variable, skips the job before it calls GitHub or Railway. Merging the workflow does not deploy and does not turn autodeploy off.
+
+The workflow runs from `workflow_run` after the "CI" workflow completes on a push to `main`, and only when that conclusion is `success`. `workflow_dispatch` takes a full SHA and runs the same checks again: the SHA must still be an ancestor of `origin/main`, and a push of `.github/workflows/ci.yml` for that SHA must have concluded `success`. A pull request run, another branch, or another workflow does not authorize it. Dispatch does not bypass the flag, the branch, or CI. CodeQL, Dependabot and any other workflow are not this gate.
+
+The job checks out `main` and does not persist credentials, so the script it runs is the default branch, not the candidate tree. Both steps pass the same SHA (`workflow_run.head_sha` after a push, or the dispatch input). The Railway mutation deploys that SHA only after those checks accept it.
+
+Pushes to `main` run every CI job. Pull requests stay path-routed. A green workflow conclusion is not enough when the accumulated diff still needs a suite the run skipped. The reconcile step reads that run's jobs and refuses the deploy (`ci-jobs-skipped`) unless every job that `scripts/ci-changes.mjs` would require for those paths finished `success`. Running the whole gate on `main` is what makes the conclusion cover changes that landed in earlier commits and are still waiting to deploy. Trusting an older green job would need a second copy of the routing rules, to prove the later commits did not touch that job's inputs. The full gate is the same rule the aggregate job already enforces, and a push to `main` is the only event that can authorize a deploy.
+
+The diff is `git diff` from the active deployment's commit to the candidate: the tree difference, not the last commit and not the push range. A change still present in the candidate is included when an intermediate deployment was skipped, cancelled or failed. A service deploys only when that diff touches its watch path. On 2026-12-13 those paths, and the rest of the effective config, were:
+
+| Service | Root | Watch path | Health check | What else stays |
+| --- | --- | --- | --- | --- |
+| `web` | `apps/web` | `/apps/web/**` | `/brand/serendipeak-mark.png`, 120 s | restart `ON_FAILURE`, no pre-deploy command |
+| `api` | `services/api` | `/services/api/**` | `/healthz`, 120 s | pre-deploy `python manage.py migrate --noinput`, draining 35 s, restart `ON_FAILURE` |
+| `backup` | `services/backup` | `/services/backup/**` | none | cron `30 3 * * *` UTC, restart `NEVER` |
+
+Each service builds from the `Dockerfile` in that root. The active deployment manifests record builder `DOCKERFILE` and `dockerfilePath` `Dockerfile`. On the same read, the service instance `builder` field was `RAILPACK`. The workflow does not send a builder, a start command, a watch path or a health check, and this repository has no Railway config-as-code file, so neither value is changed. `postgres` is not deployed from here. `offsite-backup` is not a service in the project and this workflow does not create one.
+
+The baseline is `serviceInstance.activeDeployments` for that service. Every row must be `SUCCESS` with the same full `meta.commitHash`. Replicas of that commit are one baseline. An empty list is an unknown baseline. Two commits, a non-`SUCCESS` row or an unreadable hash stops the job, which covers the overlap while a rollback is still promoting. A historical `SUCCESS` is not the baseline, including one whose `createdAt` is later than the deployment a rollback left active.
+
+Automatic and manual runs share one group per service: `deploy-railway-web`, `deploy-railway-api` and `deploy-railway-backup`. GitHub keeps one running job and one pending job in that group. A newer pending job replaces the previous pending job. `cancel-in-progress` is false, so a running migration or a backup wait is not cancelled. The job that survives diffs from the active deployment through its own SHA, which still contains the commits the replaced run would have shipped. An older SHA does not deploy over a newer active deployment or a newer in-progress deployment. An in-progress deployment of the same SHA is polled instead of creating another. An in-progress deployment is not ignored because its commit is older than the active one, including when it is still queued. The job polls it to a terminal status and computes the plan again. It does not cancel it. A mutation is sent at most once. Immediately before it, the job reads `RAILWAY_DEPLOY_ENABLED` from the repository again. The step environment still holds the value from when the job started, so this read is what sees the variable turned off during a wait. If the read fails or the value is not `true`, the mutation is not sent. A mutation that already left is not sent again. If the response is missing, malformed or the connection drops, the script lists deployments again and adopts the single in-progress or `SUCCESS` deployment for that SHA. If it cannot find exactly one, it stops without sending the mutation again. Each poll is 15 seconds and capped at 20 minutes. The job timeout is 70 minutes so one waited deployment, the backup quiet window and the deployment this job starts can each use that cap.
+
+Logs are one JSON line with the service, action, reason, SHA, deployment id and status. The script does not print the token, variable values or response bodies, and it does not call a variable or log API.
+
+### Secrets and variables
+
+| Name | Where | Value |
+| --- | --- | --- |
+| `RAILWAY_DEPLOY_ENABLED` | repository variable | `true` only after the cutover below. Any other value skips the job |
+| `RAILWAY_TOKEN` | Actions secret | a project token scoped to the production environment. Not an account or workspace token. Not created by landing this workflow |
+| `RAILWAY_PROJECT_ID` | repository variable | `f20e8933-569b-4c85-8f0b-eb1642b35d42` |
+| `RAILWAY_ENVIRONMENT_ID` | repository variable | `f69558dc-9d8c-4f0a-8721-0abb65ef06c0` (`production`) |
+| `RAILWAY_WEB_SERVICE_ID` | repository variable | `395f2c69-cf2d-4f0b-86ab-905b297e28c4` |
+| `RAILWAY_API_SERVICE_ID` | repository variable | `c2043957-db33-4f25-b633-03931f7c23bf` |
+| `RAILWAY_BACKUP_SERVICE_ID` | repository variable | `c5384ca2-ff27-4851-8839-72bfe57d1950` |
+
+The ids were read on 2026-12-13 from project `serendipeak`. Confirm them with `railway status` before writing the variables. Do not commit the token.
+
+### Activating it
+
+Do this only after the workflow is on `main` and a push to `main` has run the full CI gate. Until step 6, autodeploy is still the deployer.
+
+1. Leave `RAILWAY_DEPLOY_ENABLED` unset, or set to a value other than `true`. The workflow skips.
+2. Store the project token as the Actions secret `RAILWAY_TOKEN`.
+3. Set the five id variables above.
+4. Disable automatic deployments for `web`, `api` and `backup` without redeploying. On the Blendify cutover the control was staged and then confirmed with Alt held, so the running deployment stayed. Read each service's active deployment id before and after; it must be the same id.
+5. Read the triggers. An empty list is the steady state. `checkSuites` is a field of the trigger, so deleting the trigger removes it. The GitHub repository, branch `main`, root directory and watch patterns stay connected. Do not turn Wait for CI back on to keep the workflow as the only deployer: that setting is absent once the trigger is gone, and turning it on recreates the trigger.
+
+   ```sh
+   railway api 'query { project(id: "f20e8933-569b-4c85-8f0b-eb1642b35d42") { deploymentTriggers { edges { node { id branch provider repository checkSuites serviceId environmentId } } } } }'
+   ```
+
+6. Set `RAILWAY_DEPLOY_ENABLED` to `true` only after those triggers are gone. Setting it earlier runs a second deployer beside autodeploy.
+7. Validate with `workflow_dispatch` of the `main` SHA whose "CI" push concluded `success` and whose jobs were not skipped. On 2026-12-13 the active commits were web `d776cc25fe65159fe414b628d52f0c8b7f34c7f7`, api `da68b150eae11940d28fa26d9527409ecd9ddd4f` and backup `473685d2743d74be72b600a82ed4b3468642572a`. The tree at `a5925ca5a5cd1065916355429e1bfbee247e6f54` had no watched changes against those commits, and the workflow's own files sit outside the watch paths, so dispatching a SHA that only adds this mechanism skips every service (`no-watched-changes`). That skip is the expected first result, not a failed deploy. The first real deployment is a later commit that touches a watch path. Do not replay older SHAs by hand.
+8. A deployment this job creates must reach `SUCCESS`. If it is created and then left `WAITING` or `SKIPPED`, stop. Do not send the mutation again. Roll back as below.
+
+### Backup service
+
+`backup` is included. It is a cron, not a long-running server. Between runs the active deployment stays `SUCCESS`; the runs are executions of that deployment, not new deployments. On 2026-12-13 the active backup deployment was the one created on 2026-11-15, and every later run in the retained history was an `EXITED` execution of it around 03:30 UTC, on the schedule `30 3 * * *`. From 2026-11-10 on, a new backup deployment was not followed by an off-schedule run: the next execution was the scheduled one. The script never calls the API that starts a run outside the schedule.
+
+Before it deploys, it reads the newest executions and `nextCronRunAt`. It waits, without deploying, while an execution is `CREATED`, `INITIALIZING`, `RESTARTING`, `RUNNING` or `UNRESPONSIVE`, and while the clock is inside the quiet window: 30 minutes before the next scheduled time, or the 10 minutes after it, unless that run has already finished. The 30 minutes are the 20 minute deployment poll cap plus 10 minutes of slack. Railway does not fire the cron on an exact minute (retained runs have started a few minutes after 03:30), and a build can keep going after this job stops polling, so the window only lowers the chance that a deploy this job starts is still in progress when the schedule fires. It does not guarantee the two will not overlap. The wait uses the same 20 minute cap. If the cap expires the job stops and leaves the running backup alone; a dump can take up to `BACKUP_DUMP_TIMEOUT_SECONDS` (1500), which is longer than the cap, so a deploy that arrives during a slow dump refuses and can be repeated by the next green CI or a dispatch. `SUCCESS` on this deploy means the new image is the one the scheduler will use. It does not mean a dump ran, and it does not send the heartbeat. After it, `railway cron list --service backup` must show no extra run. The schedule, the restart policy `NEVER`, and `backup check` stay as they are.
+
+`SKIPPED` rows in the backup history are autodeploy ignoring commits outside `/services/backup/**`. They are not the active deployment. If the deployment this job is polling becomes `SKIPPED`, `CRASHED` or `FAILED`, the job stops.
+
+### Migrations
+
+The `api` pre-deploy command stays `python manage.py migrate --noinput`. CI does not dump the database. If the accumulated diff contains a `services/api/**/migrations/*.py` file other than `__init__.py`, a `workflow_run` deploy refuses with `migration-backup-required` and does not call the deploy mutation. Take the dump under [Manual logical dumps](#2-postgresqlpostgis-and-backup-strategy), then `workflow_dispatch` that same SHA with `migration_backup_confirmed` set. The input does not bypass CI, the branch check or a skipped job. `web` and `backup` are not held for it. A migration must still be compatible with the version that keeps serving while it runs. Rolling the image back does not undo it.
+
+There is no Railway approval gate to turn on for this, and none was added. The confirmation is the dispatch input, after the dump, because the dump cannot be checked from the workflow without reading production data.
+
+### Rolling this deployer back
+
+1. Set `RAILWAY_DEPLOY_ENABLED` to a value other than `true` first. Jobs that have not started no-op. A job that is still waiting reads the variable again before it mutates and then no-ops. A job that has already sent its one mutation keeps the concurrency lock until Railway reaches a terminal status or the poll cap. Do not cancel it: the `api` pre-deploy command may be migrating, and a backup job may be waiting out a run.
+2. Let that already-started mutation settle before restoring native autodeploy. Wait until the deployment is no longer `INITIALIZING`, `QUEUED`, `WAITING`, `BUILDING`, `DEPLOYING` or `NEEDS_APPROVAL`. Re-enabling autodeploy while it is still in progress runs two deployers against the same service.
+3. Do not restore autodeploy while the diff from the active `api` deployment to `main` still contains a Django migration that has not been reviewed and dumped. Native autodeploy, including Wait for CI (`checkSuites`), does not read `migration_backup_confirmed` and does not check that the dump exists. Shipping that diff through autodeploy would run `migrate` without the confirmation this workflow enforces. Take the dump and ship those commits, or revert them, first.
+4. Re-enable autodeploy for `web`, `api` and `backup`. Then read `deploymentTriggers` and confirm each service has its GitHub trigger again with `checkSuites: true`. That check is required: disabling autodeploy removes the triggers, so Wait for CI returns only when re-enabling autodeploy recreates them. If the triggers are still absent, the previous gate is not restored. `checkSuites: true` still does not enforce the dump confirmation in step 3.
+5. To undo a SHA the workflow already shipped, roll that service back in the Railway dashboard to the previous successful deployment. If the release shipped a migration, the older image must still work with the new schema; otherwise roll forward, or restore the dump taken before the release. Do not apply a Railway config file as part of this. This repository does not have one.
 
 **Former mountain slugs.** The migration that adds `mountain_slug_alias` is additive and touches no mountain row, so the previous version keeps working against it (it does not read the table, and the triggers record a rename it makes). Deploy it, and the web release that issues the redirects, before any editorial work that changes the slug of a published mountain: only renames made after the migration are remembered, so a slug changed earlier has no former address to redirect. The web release can go out before or after the API one; until the API one is live, a former slug simply answers 404 as it did. Take a dump before the deploy (the table is in it, so a restore keeps every former slug); a catalog snapshot does not carry former slugs, so loading one into an environment starts with none. Reversing the migration drops the table and every former slug in it; roll forward instead.
 
@@ -769,6 +849,7 @@ The value must not contain `includeSubDomains` or `preload`. `www` and `$MEDIA` 
 | Situation                                        | Action                                                                                                                                                                                                                                                                                                 |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Build, pre-deploy or health check fails          | The previous deployment keeps serving. Fix and redeploy.                                                                                                                                                                                                                                               |
+| Deploy Railway must stop                         | Set `RAILWAY_DEPLOY_ENABLED` to a value other than `true` first. Let an already-started mutation settle before restoring autodeploy. Native Wait for CI does not enforce the manual migration dump confirmation, so do not restore autodeploy while an unreviewed migration is still pending ([Rolling this deployer back](#rolling-this-deployer-back)). |
 | A released version misbehaves                    | Use Railway's rollback to the previous deployment of that service. If the release shipped a migration, the older version must still work with the new schema (that was the rule); if it does not, roll forward instead, or restore the dump taken before the release.                                  |
 | A load or import is wrong or half done           | Recreate the database: new `postgres` service or empty database, `migrate`, load again and repeat the media transfer. Never patch a loaded catalog.                                                                                                                                                    |
 | The database is lost or corrupt                  | Restore the latest provider backup or logical dump (see "Automated database backups") into a new database, point `DATABASE_URL` at it, then run `check_catalog`. Users and sessions come back with the dump; from a snapshot only, run `create_editor` again.                                          |

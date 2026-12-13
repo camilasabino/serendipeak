@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { diffRange, gateProblems, route } from './ci-changes.mjs';
+import { diffRange, gateProblems, route, selectRouting } from './ci-changes.mjs';
 
 const ALL = { api: true, web: true, contracts: true, scripts: true };
 const NONE = { api: false, web: false, contracts: false, scripts: false };
@@ -96,6 +96,73 @@ describe('route', () => {
 
 	test('an empty diff cannot be classified and runs everything', () => {
 		assert.deepEqual(route([]), ALL);
+	});
+});
+
+describe('selectRouting', () => {
+	test('a push to main runs every job even when the commit is documentation', () => {
+		assert.deepEqual(
+			selectRouting({
+				eventName: 'push',
+				ref: 'refs/heads/main',
+				files: ['docs/deployment.md', 'README.md'],
+			}),
+			ALL,
+		);
+	});
+
+	test('a push with no ref fails closed to every job', () => {
+		assert.deepEqual(selectRouting({ eventName: 'push', files: ['docs/deployment.md'] }), ALL);
+		assert.deepEqual(
+			selectRouting({ eventName: 'push', ref: '', files: ['apps/web/src/index.ts'] }),
+			ALL,
+		);
+	});
+
+	test('a pull request keeps path routing', () => {
+		assert.deepEqual(
+			selectRouting({
+				eventName: 'pull_request',
+				ref: 'refs/pull/12/merge',
+				files: ['docs/deployment.md'],
+			}),
+			NONE,
+		);
+		assert.deepEqual(
+			selectRouting({
+				eventName: 'pull_request',
+				ref: 'refs/heads/main',
+				files: ['services/api/manage.py'],
+			}),
+			{ ...NONE, api: true },
+		);
+	});
+
+	test('a documentation push to main cannot pass the gate while application jobs are skipped', () => {
+		const routing = selectRouting({
+			eventName: 'push',
+			ref: 'refs/heads/main',
+			files: ['docs/deployment.md'],
+		});
+		const outputs = Object.fromEntries(
+			Object.entries(routing).map(([job, selected]) => [job, String(selected)]),
+		);
+		const problems = gateProblems({
+			changes: { result: 'success', outputs },
+			commitlint: { result: 'success' },
+			contracts: { result: 'skipped' },
+			api: { result: 'skipped' },
+			web: { result: 'skipped' },
+			scripts: { result: 'skipped' },
+		});
+
+		assert.deepEqual(routing, ALL);
+		assert.deepEqual(problems.sort(), [
+			'api: skipped, expected success',
+			'contracts: skipped, expected success',
+			'scripts: skipped, expected success',
+			'web: skipped, expected success',
+		]);
 	});
 });
 
@@ -193,6 +260,7 @@ describe('workflow wiring', () => {
 	test('fetches full history so push and pull request ranges resolve', () => {
 		const changes = workflow.split(/^  changes:$/m)[1].split(/^  \w[\w-]*:$/m)[0];
 		assert.match(changes, /fetch-depth: 0/);
+		assert.match(changes, /GITHUB_REF: \$\{\{ github\.ref \}\}/);
 	});
 
 	test('the gate consumes every other job', () => {

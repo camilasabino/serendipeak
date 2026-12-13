@@ -24,6 +24,28 @@ const RULES = [
 ];
 
 /**
+ * Pushes to `main` run every job. The deploy workflow treats that push's CI
+ * conclusion as authority for every change still pending since the active
+ * deployment, so a path-filtered success would ship code its own run did not
+ * test. Pull requests keep path routing. A push whose ref is missing fails
+ * closed to every job.
+ *
+ * @param {{eventName?: string, ref?: string, files?: string[]}} input
+ * @returns {Record<'api' | 'web' | 'contracts' | 'scripts', boolean>}
+ */
+export function selectRouting({ eventName, ref, files }) {
+	if (eventName === 'push' && (ref === 'refs/heads/main' || ref === undefined || ref === '')) {
+		return allJobs();
+	}
+
+	if (!Array.isArray(files)) {
+		return allJobs();
+	}
+
+	return route(files);
+}
+
+/**
  * @param {string[]} files repository-relative paths from `git diff --name-only`
  * @returns {Record<'api' | 'web' | 'contracts' | 'scripts', boolean>}
  */
@@ -128,14 +150,22 @@ function main() {
 
 	let routing;
 	let reason;
+	const ref = process.env.GITHUB_REF;
 
-	if (!range) {
+	if (process.env.EVENT_NAME === 'push' && (ref === 'refs/heads/main' || !ref)) {
+		routing = selectRouting({ eventName: process.env.EVENT_NAME, ref: ref ?? '', files: [] });
+		reason = 'push to main runs every job';
+	} else if (!range) {
 		routing = allJobs();
 		reason = 'no usable diff range';
 	} else {
 		try {
 			const files = changedFiles(range);
-			routing = route(files);
+			routing = selectRouting({
+				eventName: process.env.EVENT_NAME,
+				ref,
+				files,
+			});
 			reason = `${files.length} changed file(s) in ${range}`;
 		} catch (error) {
 			routing = allJobs();

@@ -34,12 +34,14 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      # Unclassified paths, shared configuration and workflow edits run every job; see
-      # scripts/ci-changes.mjs for the routing table.
+      # Pushes to main run every job: a path-filtered success would not cover
+      # changes still pending deployment. Pull requests stay path-routed.
+      # Unclassified paths also run every job; see scripts/ci-changes.mjs.
       - name: Route jobs by changed paths
         id: route
         env:
           EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BEFORE_SHA: ${{ github.event.before }}
