@@ -114,6 +114,79 @@ test.describe('@nogl Mountain search', () => {
 		expect(watched.pageErrors).toEqual([]);
 	});
 
+	test('refreshes a stale index in the background without blanking the open dialog', async ({
+		page
+	}) => {
+		const watched = await watch(page);
+		const clientAnswers: ('stub' | 'extra' | 'fail')[] = ['stub', 'extra', 'fail', 'extra', 'stub'];
+		let release: (() => void) | undefined;
+		let asked = 0;
+		await page.route(INDEX_ENDPOINT, async (route) => {
+			const answer = clientAnswers[asked++] ?? 'stub';
+			if (answer === 'fail') {
+				return route.abort('connectionfailed');
+			}
+			const response = await route.fetch();
+			if (answer === 'extra') {
+				const body = (await response.json()) as { mountains: { slug: string; name: string }[] };
+				const first = body.mountains[0]!;
+				const mountains = [
+					...body.mountains,
+					{ ...first, slug: 'cerro-nuevo', name: 'Cerro Nuevo' }
+				];
+				if (asked === 2) {
+					await new Promise<void>((resolve) => (release = resolve));
+				}
+				return route.fulfill({ response, json: { mountains } });
+			}
+			return route.fulfill({ response });
+		});
+		await page.clock.install();
+		await page.goto('/about');
+
+		await openSearch(page);
+		await searchBox(page).fill('olymp');
+		await expect(option(page, /Mount Olympus/)).toBeVisible();
+		await expect(status(page)).toHaveText('1 mountain found.');
+		await page.keyboard.press('Escape');
+		await page.clock.fastForward('06:00');
+
+		// Stale: the old index stays searchable while the new one is on its way.
+		await openSearch(page);
+		await expect.poll(() => asked).toBe(2);
+		await searchBox(page).fill('olymp');
+		await expect(option(page, /Mount Olympus/)).toBeVisible();
+		release?.();
+		await expect(status(page)).toHaveText('1 mountain found.');
+		await searchBox(page).fill('cerro');
+		await expect(option(page, /Cerro Nuevo/)).toBeVisible();
+
+		// A failed background refresh leaves the results, the highlight and the message alone.
+		await page.keyboard.press('ArrowDown');
+		await expect(option(page, /Cerro Nuevo/)).toHaveAttribute('aria-selected', 'true');
+		await page.clock.fastForward('06:00');
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		await expect.poll(() => asked).toBe(3);
+		await expect(status(page)).toHaveText('1 mountain found.');
+		await expect(option(page, /Cerro Nuevo/)).toHaveAttribute('aria-selected', 'true');
+		await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		expect(asked).toBe(3);
+
+		// Once the backoff passes, the next return refreshes; a mountain that left is gone with no
+		// stale highlight, and nothing was reported to the reader.
+		await page.clock.fastForward('01:00');
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		await expect.poll(() => asked).toBe(4);
+		await expect(option(page, /Cerro Nuevo/)).toBeVisible();
+		await page.clock.fastForward('06:00');
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		await expect.poll(() => asked).toBe(5);
+		await expect(status(page)).toHaveText('No mountain matches “cerro”.');
+		await expect(dialog(page)).not.toContainText(/error|unavailable|could not/i);
+		expect(watched.pageErrors).toEqual([]);
+	});
+
 	test('is operated entirely by keyboard from a permalink', async ({ page }) => {
 		await watch(page);
 		await page.goto(`/mountains/${ACONCAGUA.slug}`);

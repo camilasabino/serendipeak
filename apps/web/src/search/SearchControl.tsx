@@ -52,10 +52,7 @@ export function SearchControl() {
 	// A navigation that starts elsewhere (browser Back, a link) leaves no search over the new page.
 	useEffect(() => bindRouteChanges(Router.events, () => setOpen(false)), []);
 
-	const openSearch = () => {
-		void store.request();
-		setOpen(true);
-	};
+	const openSearch = () => setOpen(true);
 
 	const dismiss = () => {
 		setOpen(false);

@@ -34,6 +34,10 @@ export function SearchDialog({ store, onClose, onSelect }: SearchDialogProps) {
 	const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 	const copy = useCopy(SEARCH_COPY);
 
+	// Watching asks for the index and keeps it fresh while the dialog shows it, as the store
+	// follows the tab coming back to the foreground.
+	useEffect(() => store.watch(), [store]);
+
 	// The modal opens from an effect because showModal() is imperative; the guard keeps a second
 	// Strict Mode mount from calling it on an open dialog, which throws.
 	useEffect(() => {
@@ -107,12 +111,15 @@ export function SearchCombobox({
 	const copy = SEARCH_COPY[locale];
 	const listId = `${id}-results`;
 	const [query, setQuery] = useState(initialQuery);
-	const [active, setActive] = useState(-1);
+	// Kept by slug: a refreshed index can shift positions under the reader, and an option that left
+	// the index is no longer active.
+	const [activeSlug, setActiveSlug] = useState<string | null>(null);
 	const index = useMemo(
 		() => (state.status === 'ready' ? prepareIndex(state.mountains) : undefined),
 		[state]
 	);
 	const results = useMemo(() => (index ? findMountains(index, query) : []), [index, query]);
+	const active = results.findIndex((entry) => entry.slug === activeSlug);
 	const activeEntry: MountainIndexEntry | undefined = results[active];
 	const optionId = (slug: string) => `${id}-option-${slug}`;
 	const activeId = activeEntry ? optionId(activeEntry.slug) : undefined;
@@ -127,7 +134,7 @@ export function SearchCombobox({
 		const { key } = event;
 		if (key === 'ArrowDown' || key === 'ArrowUp') {
 			event.preventDefault();
-			setActive((current) => moveActiveOption(current, results.length, key));
+			setActiveSlug(results[moveActiveOption(active, results.length, key)]?.slug ?? null);
 		} else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
 			event.preventDefault();
 			// Typing never selects: only an option made active with the arrow keys is opened.
@@ -168,7 +175,7 @@ export function SearchCombobox({
 					value={query}
 					onChange={(event) => {
 						setQuery(event.target.value);
-						setActive(-1);
+						setActiveSlug(null);
 					}}
 					onKeyDown={onKeyDown}
 				/>
