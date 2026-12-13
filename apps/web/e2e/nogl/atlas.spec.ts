@@ -447,8 +447,7 @@ test.describe('@nogl Atlas history', () => {
 		]);
 
 		await expect(page).toHaveURL(new RegExp(`/mountains/${OLYMPUS.slug}$`));
-		await opened.waitForLoadState();
-		expect(new URL(opened.url()).pathname).toBe('/atlas');
+		await expect(opened).toHaveURL(/\/atlas$/);
 		await opened.close();
 	});
 
