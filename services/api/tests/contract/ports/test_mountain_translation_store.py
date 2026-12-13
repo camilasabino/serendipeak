@@ -27,6 +27,7 @@ from serendipeak.catalog.translation_changes import (
     TranslationNotReviewable,
     TranslationTexts,
     WithdrawalLosesPublishedText,
+    saved_draft,
 )
 from serendipeak.catalog.translations import (
     SourceText,
@@ -42,7 +43,7 @@ from serendipeak.persistence.models import MountainRecord
 from serendipeak.persistence.mountain_translation_store import DjangoMountainTranslationStore
 from tests.support.catalog import catalog_mountain, catalog_of
 from tests.support.fakes import InMemoryMountainTranslationStore
-from tests.support.translations import FrozenClock, SteppingClock
+from tests.support.translations import START, FrozenClock, SteppingClock
 
 pytestmark = pytest.mark.django_db
 
@@ -55,6 +56,7 @@ SPANISH = TranslationTexts(name="Pico Alto", summary="Un pico alto.")
 class Workflow:
     def __init__(self, store, change_english, clock=None):
         clock = clock or SteppingClock()
+        self.store = store
         self.change_english = change_english
         self.get = GetMountainTranslation(store)
         self._save = SaveTranslationDraft(store, clock)
@@ -454,3 +456,53 @@ def test_only_spanish_is_edited(workflow, locale):
 def test_an_unknown_mountain_is_refused(workflow):
     with pytest.raises(UnknownMountain):
         workflow.get.execute(uuid.uuid4(), "es")
+
+
+class TestChangingSeveralMountains:
+    def test_each_mountain_that_exists_is_changed_from_its_current_state(self, workflow):
+        absent = uuid.uuid4()
+        received = {}
+
+        def change(states):
+            received.update(states)
+
+            return {MOUNTAIN_ID: saved_draft(states[MOUNTAIN_ID], SPANISH, START)}
+
+        after = workflow.store.change_many("es", [MOUNTAIN_ID, absent], change)
+
+        assert set(received) == {MOUNTAIN_ID}
+        assert received[MOUNTAIN_ID].draft is None
+        assert after[MOUNTAIN_ID].draft.text.name == "Pico Alto"
+        assert workflow.state().draft == after[MOUNTAIN_ID].draft
+
+    def test_a_mountain_the_change_leaves_out_is_not_written(self, workflow):
+        after = workflow.store.change_many("es", [MOUNTAIN_ID], lambda states: {})
+
+        assert after == {MOUNTAIN_ID: workflow.state()}
+        assert workflow.state().draft is None
+
+    def test_a_change_that_raises_writes_nothing(self, workflow):
+        def change(states):
+            raise TranslationChanged("es")
+
+        with pytest.raises(TranslationChanged):
+            workflow.store.change_many("es", [MOUNTAIN_ID], change)
+
+        assert workflow.state().draft is None
+
+    def test_the_published_translation_is_kept_when_only_the_draft_changes(self, workflow):
+        published(workflow)
+        before = workflow.state()
+
+        workflow.store.change_many(
+            "es",
+            [MOUNTAIN_ID],
+            lambda states: {
+                MOUNTAIN_ID: saved_draft(
+                    states[MOUNTAIN_ID], replace(SPANISH, name="Pico Nuevo"), START
+                )
+            },
+        )
+
+        assert workflow.state().published == before.published
+        assert workflow.state().draft.text.name == "Pico Nuevo"

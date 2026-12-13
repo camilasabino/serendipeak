@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Mapping
 from uuid import UUID
 
 from django.db import transaction
@@ -56,11 +56,60 @@ class DjangoMountainTranslationStore:
             if after == before:
                 return before
 
-            _write_draft(mountain_id, locale, before.draft, after.draft)
-            _write_published(mountain_id, locale, before.published, after.published)
-            _write_mirror(record, after)
+            _store(record, locale, before, after)
 
             return after
+
+    def change_many(
+        self,
+        locale: str,
+        mountain_ids: Collection[UUID],
+        change: Callable[
+            [Mapping[UUID, MountainTranslationState]], Mapping[UUID, MountainTranslationState]
+        ],
+    ) -> Mapping[UUID, MountainTranslationState]:
+        with translate_database_errors(), transaction.atomic():
+            # One statement, in primary key order: every caller takes the rows in that order, so
+            # none waits for a row held by one that waits for a row of its own.
+            records = {
+                record.pk: record
+                for record in MountainRecord.objects.select_for_update(of=("self",), no_key=True)
+                .filter(pk__in=mountain_ids)
+                .order_by("pk")
+            }
+            before = _states(list(records), locale)
+            changed = change(before)
+
+            after = dict(before)
+            for mountain_id, state in changed.items():
+                if mountain_id not in records:
+                    raise ValueError(f"{mountain_id} is not a mountain that was read")
+                after[mountain_id] = state
+            for mountain_id, state in after.items():
+                if state != before[mountain_id]:
+                    _store(records[mountain_id], locale, before[mountain_id], state)
+
+            return after
+
+
+def _store(
+    record: MountainRecord,
+    locale: str,
+    before: MountainTranslationState,
+    after: MountainTranslationState,
+) -> None:
+    _write_draft(record.pk, locale, before.draft, after.draft)
+    _write_published(record.pk, locale, before.published, after.published)
+    _write_mirror(record, after)
+
+
+def _states(mountain_ids: Collection[UUID], locale: str) -> dict[UUID, MountainTranslationState]:
+    """One statement, so the English and the records of every mountain are of the same instant."""
+    rows = with_translation_relations(
+        MountainRecord.objects.filter(pk__in=mountain_ids), locale
+    ).values("id", *TRANSLATION_STATE_FIELDS)
+
+    return {row["id"]: to_translation_state(row["id"], locale, row) for row in rows}
 
 
 def _state(mountain_id: UUID, locale: str) -> MountainTranslationState:

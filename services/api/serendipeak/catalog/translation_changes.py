@@ -4,7 +4,7 @@ Nothing here records a text as reviewed against English its author was not shown
 the version and the English it was looking at, and a change from an older one is refused.
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
@@ -16,6 +16,7 @@ from serendipeak.catalog.translations import (
     MountainTranslationState,
     MountainTranslationText,
     RegionTranslationState,
+    SourceText,
     TranslatedField,
     TranslationVersion,
     TranslationViolation,
@@ -147,8 +148,7 @@ def saved_draft(
     Only what changes is judged, so an old text does not keep the others from being saved;
     publication judges all of them. Raises InvalidTranslation and EmptyTranslationDraft.
     """
-    started_from = state.draft or state.published
-    before = MountainTranslationText() if started_from is None else started_from.text
+    before = working_text(state)
     values: dict[str, str | None] = {}
     violations = []
 
@@ -172,6 +172,43 @@ def saved_draft(
         raise EmptyTranslationDraft()
 
     return _with_draft_text(state, MountainTranslationText(**values), now)
+
+
+def working_text(state: MountainTranslationState) -> MountainTranslationText:
+    """The text a draft edit starts from: the draft's, or else the published translation's, which
+    a new draft copies, or nothing."""
+    started_from = state.draft or state.published
+
+    return MountainTranslationText() if started_from is None else started_from.text
+
+
+def imported_draft(
+    state: MountainTranslationState,
+    edits: Mapping[TranslatedField, str | None],
+    seen: SourceText,
+    now: datetime,
+) -> MountainTranslationState:
+    """The state once edits are saved into the draft, for texts written against English that was
+    shown earlier rather than the English now stored.
+
+    An edit maps a field to its new text, or to None to remove it; a field without an edit keeps
+    its text and source. Each text written or changed is recorded as reviewed against seen, so it
+    needs review as soon as the stored English differs, and a text equal to the stored one keeps
+    its source, as when saving. Judged like saved_draft, which it is: a field written without
+    English in seen is refused.
+
+    Raises InvalidTranslation and EmptyTranslationDraft.
+    """
+    before = working_text(state)
+    texts = TranslationTexts(
+        **{
+            field.value: edits[field] if field in edits else getattr(before, field.value)
+            for field in TranslatedField
+        }
+    )
+    saved = saved_draft(replace(state, source=seen), texts, now)
+
+    return replace(saved, source=state.source)
 
 
 def reviewed_draft(

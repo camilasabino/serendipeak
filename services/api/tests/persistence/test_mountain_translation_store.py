@@ -4,6 +4,8 @@ locales, the mountain's English edits and the query counts."""
 from dataclasses import replace
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from serendipeak.catalog.mountain_update import MountainUpdate, public_edit_violations
 from serendipeak.catalog.translation_changes import (
@@ -212,3 +214,106 @@ def test_a_region_translation_follows_into_its_column_and_leaves_the_others():
 
 def published_region_name(name, english):
     return MountainRegionTranslation(locale="es", name=name, name_source=english)
+
+
+OTHER = catalog_mountain(
+    "short-peak", name="Short Peak", summary="A short peak.", description=ENGLISH_DESCRIPTION
+)
+
+
+def save_in(states, texts):
+    return {mountain_id: saved_draft(state, texts, START) for mountain_id, state in states.items()}
+
+
+class TestChangingSeveralMountains:
+    @pytest.fixture(autouse=True)
+    def catalog(self):
+        DjangoCatalogStore().load(catalog_of(PEAK, OTHER))
+
+    def test_every_draft_and_its_columns_are_written_together(self):
+        ids = [MOUNTAIN_ID, OTHER.mountain.id]
+
+        after = store.change_many("es", ids, lambda states: save_in(states, SPANISH))
+
+        for mountain_id in ids:
+            assert store.read(mountain_id, "es").draft == after[mountain_id].draft
+        other_columns = MountainRecord.objects.values("name_es", "summary_es").get(
+            pk=OTHER.mountain.id
+        )
+        assert other_columns == {"name_es": "Pico Alto", "summary_es": "Un pico alto."}
+
+    def test_a_write_that_fails_for_the_second_mountain_leaves_the_first_unwritten(self):
+        ids = sorted([MOUNTAIN_ID, OTHER.mountain.id])
+
+        def change(states):
+            changed = save_in(states, SPANISH)
+            blank = replace(
+                changed[ids[1]].draft, text=replace(changed[ids[1]].draft.text, name="  ")
+            )
+            changed[ids[1]] = replace(changed[ids[1]], draft=blank)
+
+            return changed
+
+        with pytest.raises(InfrastructureError):
+            store.change_many("es", ids, change)
+
+        assert all(store.read(mountain_id, "es").draft is None for mountain_id in ids)
+        assert MountainRecord.objects.filter(name_es__isnull=False).count() == 0
+
+    def test_a_published_translation_and_the_other_locale_are_not_touched(self):
+        save()
+        publish()
+        before = store.read(MOUNTAIN_ID, "es").published
+
+        store.change_many(
+            "es",
+            [MOUNTAIN_ID],
+            lambda states: save_in(states, replace(SPANISH, name="Pico Nuevo")),
+        )
+
+        assert store.read(MOUNTAIN_ID, "es").published == before
+        assert store.read(MOUNTAIN_ID, "es").draft.text.name == "Pico Nuevo"
+        assert columns()["name_es"] == "Pico Alto"
+
+    def test_the_mountains_are_locked_in_primary_key_order_by_one_statement(self):
+        ids = [OTHER.mountain.id, MOUNTAIN_ID]
+
+        with CaptureQueriesContext(connection) as queries:
+            store.change_many("es", ids, lambda states: {})
+
+        locking = [q["sql"] for q in queries if "FOR NO KEY UPDATE" in q["sql"]]
+        assert len(locking) == 1
+        assert 'ORDER BY "mountain"."id"' in locking[0]
+
+    def test_the_queries_do_not_grow_with_the_mountains_read(self):
+
+        with CaptureQueriesContext(connection) as unchanged:
+            store.change_many("es", [MOUNTAIN_ID, OTHER.mountain.id], lambda states: {})
+        with CaptureQueriesContext(connection) as alone:
+            store.change_many("es", [MOUNTAIN_ID], lambda states: {})
+
+        assert len(unchanged) == len(alone)
+
+    def test_a_mountain_that_changes_costs_two_writes_beyond_one_lock_and_one_read(
+        self, django_assert_num_queries
+    ):
+        ids = [MOUNTAIN_ID, OTHER.mountain.id]
+
+        # The lock, the read, the savepoint and its release, and per mountain the insert of its
+        # draft and the update of its columns.
+        with django_assert_num_queries(8):
+            store.change_many("es", ids, lambda states: save_in(states, SPANISH))
+
+    def test_one_mountain_costs_the_same_fixed_overhead(self, django_assert_num_queries):
+        with django_assert_num_queries(6):
+            store.change_many("es", [MOUNTAIN_ID], lambda states: save_in(states, SPANISH))
+
+    def test_a_mountain_returned_unchanged_writes_nothing(self):
+        save()
+
+        with CaptureQueriesContext(connection) as queries:
+            store.change_many("es", [MOUNTAIN_ID], lambda states: dict(states))
+
+        assert not [
+            q for q in queries if q["sql"].lstrip().startswith(("INSERT", "UPDATE", "DELETE"))
+        ]

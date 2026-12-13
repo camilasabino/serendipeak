@@ -1,4 +1,4 @@
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -295,6 +295,25 @@ class MountainTranslationStore(Protocol):
         nothing, and no other locale is touched.
 
         Raises UnknownMountain, and whatever change raises, writing nothing.
+        """
+
+    def change_many(
+        self,
+        locale: str,
+        mountain_ids: Collection[UUID],
+        change: Callable[
+            [Mapping[UUID, MountainTranslationState]], Mapping[UUID, MountainTranslationState]
+        ],
+    ) -> Mapping[UUID, MountainTranslationState]:
+        """Apply change to the states of several mountains in locale, all or none.
+
+        The mountains that exist are locked in a fixed order, so two calls over overlapping
+        mountains never wait for each other in a cycle, and so are the other writers of each
+        mountain as in change. change receives their states as they are under the locks, of one
+        instant; an id with no mountain is absent from them. It returns the states to store, and
+        a mountain it leaves out or returns unchanged writes nothing. The per-language columns
+        follow, all in one transaction: whatever change raises, or any write fails, writes
+        nothing.
         """
 
 

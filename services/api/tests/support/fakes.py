@@ -814,6 +814,18 @@ class InMemoryMountainTranslationStore:
 
         return after
 
+    def change_many(self, locale, mountain_ids, change):
+        before = {
+            mountain_id: self.read(mountain_id, locale)
+            for mountain_id in sorted(set(mountain_ids))
+            if mountain_id in self.sources
+        }
+        after = {**before, **change(before)}
+        for mountain_id, state in after.items():
+            self._records[(mountain_id, locale)] = (state.published, state.draft)
+
+        return after
+
 
 class InMemoryRegionTranslationStore:
     """regions maps a region id to its parent id and English name."""

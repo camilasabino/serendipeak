@@ -1,10 +1,10 @@
 import json
-import os
 from pathlib import Path
 
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand
 
 from serendipeak.cli.errors import command_error
+from serendipeak.cli.private_file import private_output_path, write_new_private_file
 from serendipeak.cli.snapshot_report import write_summary
 from serendipeak.errors import ApplicationError, InfrastructureError
 
@@ -52,13 +52,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         from config import composition
 
-        output = options["output"].expanduser().resolve()
-        repository = composition.SERVICE_ROOT.parents[1]
-        if output.is_relative_to(repository):
-            raise CommandError(
-                f"{output} is inside the repository: write the snapshot to a private location"
-                " outside it"
-            )
+        output = private_output_path(options["output"], "snapshot")
 
         self.stdout.write(f"Source: {composition.describe_database()}.")
         try:
@@ -70,7 +64,9 @@ class Command(BaseCommand):
         except (ApplicationError, InfrastructureError) as error:
             raise command_error(error) from error
 
-        self.write_file(output, export.document)
+        write_new_private_file(
+            output, json.dumps(export.document, indent=2, ensure_ascii=False) + "\n"
+        )
 
         write_summary(self.stdout.write, export.summary)
         for slug in export.excluded_mountains:
@@ -81,16 +77,3 @@ class Command(BaseCommand):
             self.stdout.write(f"Region without mountains: {slug}.")
         self.stdout.write(f"Wrote {output}")
         self.stdout.write(f"content_sha256: {export.document['content_sha256']}")
-
-    def write_file(self, path: Path, document: dict) -> None:
-        text = json.dumps(document, indent=2, ensure_ascii=False) + "\n"
-
-        try:
-            descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        except FileExistsError as error:
-            raise CommandError(f"{path} already exists and is not replaced") from error
-        except OSError as error:
-            raise CommandError(f"cannot write {path}: {error}") from error
-
-        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
-            file.write(text)

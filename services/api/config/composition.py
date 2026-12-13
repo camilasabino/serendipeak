@@ -24,6 +24,10 @@ from serendipeak.catalog.create_mountain_region import CreateMountainRegion
 from serendipeak.catalog.deactivate_mountain import DeactivateMountain
 from serendipeak.catalog.delete_draft_mountain import DeleteDraftMountain
 from serendipeak.catalog.delete_mountain_region import DeleteMountainRegion
+from serendipeak.catalog.export_translation_worksheet import (
+    ExportMountainWorksheet,
+    ExportRegionWorksheet,
+)
 from serendipeak.catalog.get_mountain_by_slug import GetMountainBySlug
 from serendipeak.catalog.get_mountain_detail import GetMountainDetail
 from serendipeak.catalog.get_mountain_form_options import GetMountainFormOptions
@@ -32,6 +36,7 @@ from serendipeak.catalog.get_mountain_preview import GetMountainPreview
 from serendipeak.catalog.get_mountain_region import GetMountainRegion
 from serendipeak.catalog.get_region_directory import GetRegionDirectory
 from serendipeak.catalog.get_translation_preview import GetTranslationPreview
+from serendipeak.catalog.import_translation_drafts import ImportTranslationDrafts
 from serendipeak.catalog.issue_preview_token import IssuePreviewToken
 from serendipeak.catalog.issue_translation_preview_token import IssueTranslationPreviewToken
 from serendipeak.catalog.list_mountain_regions import ListMountainRegions
@@ -136,6 +141,20 @@ def build_check_catalog() -> CheckCatalog:
 
 def build_check_translations() -> CheckTranslations:
     return CheckTranslations(DjangoTranslationCoverageReader(), DjangoCatalogStore())
+
+
+def build_export_mountain_worksheet() -> ExportMountainWorksheet:
+    return ExportMountainWorksheet(DjangoTranslationCoverageReader())
+
+
+def build_export_region_worksheet() -> ExportRegionWorksheet:
+    return ExportRegionWorksheet(DjangoTranslationCoverageReader())
+
+
+def build_import_translation_drafts() -> ImportTranslationDrafts:
+    return ImportTranslationDrafts(
+        DjangoTranslationCoverageReader(), DjangoMountainTranslationStore(), AccountsClock()
+    )
 
 
 def build_get_mountain_by_slug() -> GetMountainBySlug:
