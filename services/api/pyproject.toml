@@ -18,6 +18,8 @@ dependencies = [
 dev = [
     "pytest>=9.1.1,<10",
     "pytest-django>=4.14.0,<5",
+    "pytest-cov>=7.1.0,<8",
+    "coverage>=7.10.6,<8",
     "ruff>=0.17.0,<0.18",
 ]
 
@@ -32,6 +34,31 @@ addopts = "-ra --strict-markers -m 'not r2_smoke'"
 markers = [
     "r2_smoke: talks to the real development R2 buckets; needs MEDIA_STORE=s3 and credentials",
 ]
+
+# Selected on the command line so a plain `pytest` run does not write a report.
+# `npm run test:cov:api` and CI pass the same reporters:
+# --cov --cov-report=term-missing --cov-report=html:coverage/html
+# --cov-report=json:coverage/coverage.json --cov-report=lcov:coverage/lcov.info
+[tool.coverage.run]
+branch = true
+relative_files = true
+source = ["serendipeak", "config"]
+# Schema history, including one-shot data transforms. Applied by migrate and by the test
+# database; not part of the application score.
+omit = ["*/migrations/*"]
+
+[tool.coverage.report]
+show_missing = true
+exclude_also = ["if TYPE_CHECKING:"]
+
+[tool.coverage.html]
+directory = "coverage/html"
+
+[tool.coverage.json]
+output = "coverage/coverage.json"
+
+[tool.coverage.lcov]
+output = "coverage/lcov.info"
 
 [tool.ruff]
 line-length = 100

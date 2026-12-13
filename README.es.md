@@ -206,6 +206,16 @@ uv run ruff check .
 uv run --env-file ../../.env pytest
 ```
 
+La cobertura usa esas mismas suites de Vitest y pytest y escribe un reporte ignorado por Git. Desde la raíz del repositorio, con PostGIS en ejecución para la mitad de la API:
+
+```bash
+npm run test:cov:web
+npm run test:cov:api
+npm run test:cov
+```
+
+`npm test` y `pytest` no escriben un reporte. Playwright queda aparte, así que las suites de SSR, sin WebGL y de WebGL no entran en estas cifras. Qué se mide, cómo leer los dos reporteros y dónde CI conserva los reportes está en la [referencia para desarrolladores](docs/engineering/developer-reference.md#test-coverage).
+
 Verificación del contrato congelado, desde la raíz del repositorio:
 
 ```bash
@@ -213,7 +223,7 @@ npm ci
 npm run contracts:verify
 ```
 
-Las pruebas de la API se ejecutan contra una base de datos PostGIS real en lugar de mocks. **CI** (GitHub Actions, en pull requests y pushes a `main`) ejecuta verificaciones de mensajes de commit, del contrato congelado, de la API, de la web (lint, verificación de tipos, pruebas unitarias, build de producción y su gate, pruebas de navegador de SSR y sin WebGL) y de los scripts. La cobertura con WebGL real se limita a las pruebas smoke locales y opcionales descritas arriba. Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/) mediante Husky y commitlint.
+Las pruebas de la API se ejecutan contra una base de datos PostGIS real en lugar de mocks. **CI** (GitHub Actions, en pull requests y pushes a `main`) ejecuta verificaciones de mensajes de commit, del contrato congelado, de la API, de la web (lint, verificación de tipos, pruebas unitarias con cobertura, build de producción y su gate, pruebas de navegador de SSR y sin WebGL) y de los scripts. La cobertura se recoge en esos jobs existentes de API y web, se resume en el job y se conserva 7 días; no se exige ningún porcentaje, y el enrutado por rutas no cambia. La cobertura con WebGL real se limita a las pruebas smoke locales y opcionales descritas arriba. Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/) mediante Husky y commitlint.
 
 ## Despliegue
 

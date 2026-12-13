@@ -204,6 +204,16 @@ uv run ruff check .
 uv run --env-file ../../.env pytest
 ```
 
+Coverage uses those same Vitest and pytest suites and writes a gitignored report. From the repository root, with PostGIS running for the API half:
+
+```bash
+npm run test:cov:web
+npm run test:cov:api
+npm run test:cov
+```
+
+`npm test` and `pytest` do not write a report. Playwright stays separate, so the SSR, no-WebGL and WebGL suites are not part of these numbers. What is measured, how to read the two reporters, and where CI keeps the reports is in the [developer reference](docs/engineering/developer-reference.md#test-coverage).
+
 Frozen contract check, from the repository root:
 
 ```bash
@@ -211,7 +221,7 @@ npm ci
 npm run contracts:verify
 ```
 
-API tests run against a real PostGIS database rather than mocks. **CI** (GitHub Actions, on pull requests and pushes to `main`) runs commit-message, frozen-contract, API, web (lint, type check, unit tests, production build and gate, SSR and no-WebGL browser tests) and script checks. Real-WebGL coverage is limited to the optional local smoke tests above. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) through Husky and commitlint.
+API tests run against a real PostGIS database rather than mocks. **CI** (GitHub Actions, on pull requests and pushes to `main`) runs commit-message, frozen-contract, API, web (lint, type check, unit tests with coverage, production build and gate, SSR and no-WebGL browser tests) and script checks. Coverage is collected in those existing API and web jobs, summarized on the job and kept for 7 days; no percentage is required, and path routing is unchanged. Real-WebGL coverage is limited to the optional local smoke tests above. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) through Husky and commitlint.
 
 ## Deployment
 

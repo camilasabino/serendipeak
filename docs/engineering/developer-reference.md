@@ -252,6 +252,45 @@ uv run ruff check .
 
 Use `uv run ruff format .` and `uv run ruff check --fix .` to apply fixes.
 
+### Test coverage
+
+Coverage is collected by the same Vitest and pytest suites, each with its own reporter. Nothing is sent to Codecov, Coveralls or SonarCloud, and no percentage is required to pass.
+
+From the repository root, with PostGIS running for the API half:
+
+```sh
+npm run test:cov:web
+npm run test:cov:api
+npm run test:cov
+```
+
+`npm test` (from `apps/web`) and `uv run --env-file ../../.env pytest` (from `services/api`) stay the plain runs and do not write a report. `npm run test:cov` runs the web suite, then the API suite. The API command is that same pytest invocation: it still deselects `r2_smoke`, still uses the repository-root `.env`, and still runs against the test database pytest-django creates. CI does not read `.env`; the workflow already exports the variables and runs `uv run pytest` with the coverage reporters from `services/api`. `apps/web` also accepts `npm run test:cov` for the Vitest half alone.
+
+Playwright is not part of these reports. `test:ssr`, `test:nogl`, `test:webgl` and `test:webgl:prod` stay as they are, so a module with little Vitest coverage may still be exercised by a browser suite. The WebGL smoke tests remain local-only.
+
+Each coverage command prints a summary and writes a gitignored report:
+
+| Workspace | HTML | Machine-readable |
+| --------- | ---- | ---------------- |
+| Web | `apps/web/coverage/lcov-report/index.html` | `coverage-summary.json`, `lcov.info` |
+| API | `services/api/coverage/html/index.html` | `coverage.json`, `lcov.info` |
+
+Read each workspace on its own. Web numbers come from Vitest's V8 provider: lines, statements, branches and functions. API numbers come from coverage.py. Line coverage is the statement ratio (`percent_statements_covered`). Branch coverage is separate. `percent_covered` is the combined ratio, executed statements and branches over both denominators, and only when branch measurement is on. That combined figure is not the line coverage. The percentage in pytest's `TOTAL` row is this combined ratio; the job summary prints line, branch and combined on separate rows, with covered and total counts. Averaging a Vitest percentage with a coverage.py percentage is not a repository score.
+
+A file counts even when no current test imports it, so an untested module lowers the percentage. The HTML report embeds the measured source. `.gitignore` ignores `coverage/`, `.coverage` and `htmlcov/`, and the service Docker builds ignore the same reports so a local run is not copied into an image.
+
+CI runs the coverage command inside the existing API job and the existing web job, and only when path routing selects that job. It does not run either suite a second time. Each of those jobs appends the totals to the GitHub Actions step summary and uploads its `coverage` directory, kept for 7 days. The summary and the upload run when the test step itself succeeded or failed, so a failed assertion still publishes the report (`reportOnFailure` for Vitest; pytest-cov writes the report on a failed run by default). They do not run when an earlier step skipped the suite, and they do not set `continue-on-error`, so the failed test keeps the job failed. A job that routing skips never reaches the upload and does not fail for a missing artifact. The aggregate gate still expects the same job results. The jobs have no timeout of their own; coverage is instrumentation of the run that was already there.
+
+No threshold is configured. A later floor would be chosen per workspace from SerendiPeak's own baseline, separately for the Vitest metrics and for coverage.py's line, branch and combined ratios. It would not be copied from another project. The first measured run suggests these regression floors, recorded here and not enforced: web lines 70, statements 69, branches 70, functions 65; API line coverage 95, branch coverage 90, combined coverage 95. Each sits a few points under that run, so a dropped area fails the floor and a small addition does not.
+
+What is measured, and what is left out:
+
+- **Web.** `apps/web/src/**/*.{ts,tsx}`: pages, components, hooks, the stage and the Cesium adapter, the topographic map and the MapLibre adapter, the API client, internationalization, the atlas, editorial preview, search, inspection and the rest of the application source. Setting `coverage.include` is what makes a module count when no test imports it. Left out: `*.spec.ts` and `*.spec.tsx` (the tests themselves), `src/**/test-support/**` and `src/**/test-support.ts` (fixtures, fakes and markup helpers), `src/test/**` (the fake globe), `*.d.ts` (type declarations), and everything outside `src`. That last group is Playwright, the generated `.next` output, and the Cesium `Workers`, `ThirdParty`, `Assets` and `Widgets` copied into `public/cesium`. Stylesheets are not in this tree. Cesium, MapLibre and the 3D stage stay in it.
+- **API.** The packages `serendipeak` and `config`: catalog, discovery, persistence, geospatial storage, the REST API, the Studio, accounts, tokens, media, management commands and process settings, including `config/wsgi.py`. A module counts when no test imports it. `if TYPE_CHECKING:` blocks are omitted because they are not executed. Left out: `serendipeak/persistence/migrations` (schema history, including the one-shot data transforms; `makemigrations --check` and `migrate` still run, and the test database still applies the migrations), `tests/` (the suite, including `tests/support`), and `tools/` (the offline geography-reference generator, and the local scratch server that forces the filesystem media store so a browser check cannot write to R2). Those tools are not part of the running service. `manage.py` and `gunicorn.conf.py` sit beside the packages. coverage.py only walks directories named in `source`, and naming the API root would also walk `.venv`, so these two files are outside the score. `manage.py` only selects the settings module and hands off to Django. `gunicorn.conf.py` is the production process configuration (bind, workers, timeouts, the empty proxy-scheme map); the behavior it protects is tested through the settings and the Studio, not through importing that file.
+- **Backup.** `services/backup` and `services/offsite-backup` are shell programs. The scripts job tests them with Node, without a coverage reporter. They are outside both reports above, not removed from a percentage.
+
+Do not drop a production module from these lists to raise a percentage.
+
 ### Catalog snapshot
 
 The PostgreSQL/PostGIS database is the canonical catalog, and mutable editorial data is not versioned in Git. An empty environment is initialized from a **private catalog snapshot**: a JSON file kept outside the repository, covered by the owner's backups and verified by checksum. Three commands read or write it; none takes a default path.
@@ -556,7 +595,7 @@ The R2 smoke test checks a real S3-compatible store and is deselected by default
 
 One GitHub Actions workflow covers the repository.
 
-- **CI** (`.github/workflows/ci.yml`, pull requests and pushes to `main`): commit messages (commitlint), frozen-contract integrity, the API (Ruff, `manage.py check` under development and production-shaped settings, `makemigrations --check`, `migrate`, pytest against PostGIS `18-3.6`), the web app (lint, type check, Vitest, production build, `check:production-gate`, `test:ssr`, `test:nogl`) and the Node tests of the repository, backup and offsite-backup scripts. This is the required gate and it needs no real WebGL.
+- **CI** (`.github/workflows/ci.yml`, pull requests and pushes to `main`): commit messages (commitlint), frozen-contract integrity, the API (Ruff, `manage.py check` under development and production-shaped settings, `makemigrations --check`, `migrate`, pytest with coverage against PostGIS `18-3.6`), the web app (lint, type check, Vitest with coverage, production build, `check:production-gate`, `test:ssr`, `test:nogl`) and the Node tests of the repository, backup and offsite-backup scripts. Path routing is unchanged: a job still runs only when its paths changed, and the aggregate gate still requires a routed job to succeed and an unrouted one to be skipped. The API and web jobs append coverage totals to the step summary and upload the report for 7 days, including after a failed assertion. No percentage is required. This is the required gate and it needs no real WebGL.
 
 ### Dependency updates
 
@@ -609,7 +648,8 @@ The server also reads runtime values, so changing one needs a restart but no new
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run lint`                  | Prettier check and ESLint (`eslint-config-next`)                                                                                                                                                                                                                        |
 | `npm run typecheck`             | `tsc --noEmit`, strict                                                                                                                                                                                                                                                  |
-| `npm test`                      | Vitest unit tests (`src/**/*.spec.{ts,tsx}`)                                                                                                                                                                                                                                  |
+| `npm test`                      | Vitest unit tests (`src/**/*.spec.{ts,tsx}`), without a coverage report                                                                                                                                                                                                      |
+| `npm run test:cov`              | The same Vitest run, with a V8 coverage report under `coverage/` (see [Test coverage](#test-coverage))                                                                                                                                                                       |
 | `npm run build`                 | Next production build                                                                                                                                                                                                                                                   |
 | `npm run cesium:assets`         | Copies Cesium `Workers`, `ThirdParty`, `Assets` and `Widgets` into `public/cesium` (gitignored), served under `CESIUM_BASE_URL` `/cesium/`; runs before `dev` and `build`                                                                                               |
 | `npm run test:ssr`              | Builds with `NEXT_PUBLIC_API_BASE_URL` pointing at the stub API, starts `next start` and the stub, and runs the HTTP-level SSR tests (status, title, heading, `Cache-Control`) plus the Try again browser flow; overwrites `.next`, so run it after the production gate |

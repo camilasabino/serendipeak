@@ -9,6 +9,12 @@ __pycache__/
 .ruff_cache/
 .media/
 
+# Test coverage reports. HTML embeds the measured source.
+coverage/
+.coverage
+.coverage.*
+htmlcov/
+
 # Environment variables
 .env
 .env.*

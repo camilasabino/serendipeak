@@ -198,4 +198,29 @@ describe('workflow wiring', () => {
 	test('the gate consumes every other job', () => {
 		assert.match(workflow, /needs: \[changes, commitlint, contracts, api, web, scripts\]/);
 	});
+
+	test('coverage is collected inside the existing api and web jobs', () => {
+		const api = workflow.split(/^  api:$/m)[1]?.split(/^  \w[\w-]*:$/m)[0];
+		const web = workflow.split(/^  web:$/m)[1]?.split(/^  \w[\w-]*:$/m)[0];
+
+		assert.match(api, /uv run pytest --cov /);
+		assert.match(api, /name: coverage-api/);
+		assert.match(api, /retention-days: 7/);
+		assert.match(api, /if-no-files-found: error/);
+		assert.match(api, /steps\.unit\.outcome == 'success' \|\| steps\.unit\.outcome == 'failure'/);
+		assert.doesNotMatch(api, /continue-on-error/);
+
+		assert.match(web, /npm run test:cov/);
+		assert.match(web, /name: coverage-web/);
+		assert.match(web, /retention-days: 7/);
+		assert.match(web, /if-no-files-found: error/);
+		assert.match(web, /steps\.unit\.outcome == 'success' \|\| steps\.unit\.outcome == 'failure'/);
+		assert.match(web, /npm run test:ssr/);
+		assert.match(web, /npm run test:nogl/);
+		assert.doesNotMatch(web, /test:webgl/);
+		assert.doesNotMatch(web, /continue-on-error/);
+
+		assert.doesNotMatch(workflow, /r2_smoke/);
+		assert.doesNotMatch(workflow, /codecov|coveralls|sonarqube/i);
+	});
 });

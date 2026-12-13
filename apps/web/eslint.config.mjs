@@ -67,7 +67,8 @@ export default defineConfig([
 		'next-env.d.ts',
 		'playwright-report/**',
 		'test-results/**',
-		'public/cesium/**'
+		'public/cesium/**',
+		'coverage/**'
 	]),
 	{
 		files: ['**/*.{js,mjs,cjs,ts,tsx}'],
