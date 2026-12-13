@@ -48,13 +48,23 @@ const CATALOGS: Record<string, Catalog<object>> = {
 // Words Spanish writes the same way, and paths, which are not words.
 const SHARED = [/^(Atlas|3D|Topo|Zoom|Mouse|N|NE|E|SE|S|WGS 84)$/, /^\/about\//];
 
-// Message builders are called with a count of two and a stand-in text, which every one accepts.
+// Message builders are called with a count of two and a stand-in text, which most accept; those
+// that take a place or a trail of places are given one.
+const PLACE = { code: 'EU', name: '2', article: 'los' };
+const PLACE_ARGUMENTS: Record<string, unknown[]> = {
+	'atlas.browseRangesIn': [PLACE],
+	'atlas.continentMountains': [PLACE],
+	'atlas.continentRanges': [PLACE],
+	'atlas.backToPlace': [PLACE],
+	'atlas.withinTrail': [['2'], 'los']
+};
+
 function textsOf(value: unknown, path: string): [string, string][] {
 	if (typeof value === 'string') {
 		return [[path, value]];
 	}
 	if (typeof value === 'function') {
-		return textsOf(value(2, '2', 'metric'), `${path}()`);
+		return textsOf(value(...(PLACE_ARGUMENTS[path] ?? [2, '2', 'metric'])), `${path}()`);
 	}
 	if (typeof value === 'object' && value !== null) {
 		return Object.entries(value).flatMap(([key, child]) => textsOf(child, `${path}.${key}`));

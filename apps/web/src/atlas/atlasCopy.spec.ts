@@ -103,16 +103,37 @@ describe('places in atlas sentences', () => {
 
 		expect(copy.backToPlace({ name: 'Himalaya', article: 'el' })).toBe('Volver al Himalaya');
 		expect(copy.backToPlace({ name: 'Andes', article: 'los' })).toBe('Volver a los Andes');
-		expect(copy.backToPlace({ name: 'Cordillera Blanca', article: 'la' })).toBe(
-			'Volver a la Cordillera Blanca'
-		);
 		expect(copy.backToPlace({ name: 'Pennine Alps' })).toBe('Volver a: Pennine Alps');
 	});
 
-	it('places a range found by searching within the article of the range above it', () => {
-		expect(ATLAS_COPY.es.withinTrail('los')).toBe(', en los ');
-		expect(ATLAS_COPY.es.withinTrail('el')).toBe(', en el ');
-		expect(ATLAS_COPY.es.withinTrail()).toBe(', en ');
+	it('writes a range inside a sentence as running text, not as a title', () => {
+		const copy = ATLAS_COPY.es;
+
+		expect(copy.backToPlace({ name: 'Cordillera Blanca', article: 'la' })).toBe(
+			'Volver a la cordillera Blanca'
+		);
+		expect(copy.backToPlace({ name: 'Montes Escandinavos', article: 'los' })).toBe(
+			'Volver a los montes Escandinavos'
+		);
+		expect(copy.backToPlace({ name: 'Alto Atlas', article: 'el' })).toBe('Volver al Alto Atlas');
+		expect(copy.backToPlace({ name: 'Gran Cáucaso', article: 'el' })).toBe(
+			'Volver al Gran Cáucaso'
+		);
+	});
+
+	it('places a range found by searching within the range above it, as running text', () => {
+		const copy = ATLAS_COPY.es;
+
+		expect(copy.withinTrail(['Andes'], 'los')).toBe(', en los Andes');
+		expect(copy.withinTrail(['Himalaya'], 'el')).toBe(', en el Himalaya');
+		expect(copy.withinTrail(['Tengritau'])).toBe(', en Tengritau');
+		expect(copy.withinTrail(['Montes Escandinavos'], 'los')).toBe(', en los montes Escandinavos');
+		expect(copy.withinTrail(['Cáucaso', 'Gran Cáucaso'], 'el')).toBe(
+			', en el Cáucaso › Gran Cáucaso'
+		);
+		expect(copy.withinTrail(['Cordillera Blanca', 'Cordillera Lateral'], 'la')).toBe(
+			', en la cordillera Blanca › Cordillera Lateral'
+		);
 	});
 
 	it('keeps the English sentences as they were, whatever article a place carries', () => {
@@ -126,7 +147,12 @@ describe('places in atlas sentences', () => {
 			'Browse mountain ranges in Europe'
 		);
 		expect(copy.backToPlace({ name: 'Andes', article: 'los' })).toBe('Back to Andes');
-		expect(copy.withinTrail('los')).toBe(', in ');
+		expect(copy.withinTrail(['Andes', 'Cordillera Blanca'], 'los')).toBe(
+			', in Andes › Cordillera Blanca'
+		);
+		expect(copy.backToPlace({ name: 'Cordillera Blanca', article: 'la' })).toBe(
+			'Back to Cordillera Blanca'
+		);
 	});
 });
 

@@ -122,8 +122,9 @@ class TestRead:
     def test_the_example_sentences_follow_the_saved_article(self, translated, viewer_client):
         body = text_of(viewer_client.get(PAGE))
 
-        assert "Montañas de los Los Andes" in body
         assert "Ir a los Los Andes" in body
+        assert "Volver de los Los Andes" in body
+        assert "Estar en los Los Andes" in body
 
     def test_an_unknown_region_is_a_404(self, andes, viewer_client):
         assert viewer_client.get(url("region_translation", "no-such")).status_code == 404
@@ -577,15 +578,27 @@ class TestUsageExamples:
     @pytest.mark.parametrize(
         ("name", "article", "expected"),
         [
-            ("Andes", "los", ("Montañas de los Andes", "Ir a los Andes")),
-            ("Himalaya", "el", ("Montañas del Himalaya", "Ir al Himalaya")),
-            ("Patagonia", None, ("Montañas de Patagonia", "Ir a Patagonia")),
-            ("Alpes", "las", ("Montañas de las Alpes", "Ir a las Alpes")),
-            ("Antártida", "la", ("Montañas de la Antártida", "Ir a la Antártida")),
+            ("Andes", "los", ("Ir a los Andes", "Volver de los Andes", "Estar en los Andes")),
+            ("Himalaya", "el", ("Ir al Himalaya", "Volver del Himalaya", "Estar en el Himalaya")),
+            ("Patagonia", None, ("Ir a Patagonia", "Volver de Patagonia", "Estar en Patagonia")),
+            (
+                "Antártida",
+                "la",
+                ("Ir a la Antártida", "Volver de la Antártida", "Estar en la Antártida"),
+            ),
         ],
     )
     def test_the_article_is_placed_and_contracted(self, name, article, expected):
         assert usage_examples(name, article) == expected
+
+    @pytest.mark.parametrize(
+        "name", ["Montañas Rwenzori", "Cordillera Blanca", "Montes Escandinavos"]
+    )
+    def test_a_name_that_opens_with_a_generic_noun_is_not_repeated_by_the_sentence(self, name):
+        sentences = usage_examples(name, "las")
+
+        assert all(sentence.count(name.split()[0]) == 1 for sentence in sentences)
+        assert sentences[0] == f"Ir a las {name}"
 
     def test_an_unknown_article_is_refused(self):
         with pytest.raises(ValueError):

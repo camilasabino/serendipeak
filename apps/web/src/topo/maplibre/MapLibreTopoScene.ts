@@ -39,6 +39,7 @@ import {
 	watchView,
 	type ViewWatch
 } from './baseMap';
+import { BaseMapLabels } from './baseMapLabels';
 import { InspectionLayer } from './InspectionLayer';
 import { MapContextMenuTrigger } from './MapContextMenuTrigger';
 import { rewordMap } from './mapWording';
@@ -95,6 +96,7 @@ class MapLibreTopoScene implements TopoMapScene {
 	private readonly contextMenu: MapContextMenuTrigger;
 	private readonly markerElement = summitElement();
 	private readonly gestures: CooperativeGestures;
+	private readonly labels: BaseMapLabels;
 	private readonly events: TopoSceneEvents;
 	private readonly view: ViewWatch;
 	private summit: TopoSummit;
@@ -130,6 +132,7 @@ class MapLibreTopoScene implements TopoMapScene {
 			maxZoom: MAP_ZOOM_MAX,
 			cooperativeGestures: this.gestures.wanted()
 		});
+		this.labels = new BaseMapLabels(this.map, locale);
 		this.scale = new ScaleControl(unitSystem, locale, scaleMaxWidthPx(container.clientWidth));
 		this.stack = addCornerControls(this.map, this.scale, locale);
 
@@ -203,6 +206,7 @@ class MapLibreTopoScene implements TopoMapScene {
 		this.scale.setLocale(locale);
 		this.stack.setLocale(locale);
 		this.gestures.setLocale(locale);
+		this.labels.setLocale(locale);
 		rewordMap(this.map, locale);
 		this.events.onViewChange();
 	}

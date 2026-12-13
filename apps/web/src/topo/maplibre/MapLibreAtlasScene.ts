@@ -30,6 +30,7 @@ import {
 	type StackCorner,
 	type ViewWatch
 } from './baseMap';
+import { BaseMapLabels } from './baseMapLabels';
 import { rewordMap } from './mapWording';
 import { ScaleControl } from './ScaleControl';
 
@@ -83,6 +84,7 @@ class MapLibreAtlasScene implements AtlasMapScene {
 	private readonly scale: ScaleControl;
 	private readonly markers: AtlasMarkerLayer;
 	private readonly gestures: CooperativeGestures;
+	private readonly labels: BaseMapLabels;
 	private readonly stack: CornerStack;
 	private readonly view: ViewWatch;
 	private destroyed = false;
@@ -104,6 +106,7 @@ class MapLibreAtlasScene implements AtlasMapScene {
 			maxZoom: ATLAS_MAP_ZOOM_MAX,
 			cooperativeGestures: this.gestures.wanted()
 		});
+		this.labels = new BaseMapLabels(this.map, locale);
 		this.scale = new ScaleControl(unitSystem, locale, scaleMaxWidthPx(container.clientWidth));
 		this.stack = addCornerControls(
 			this.map,
@@ -145,6 +148,7 @@ class MapLibreAtlasScene implements AtlasMapScene {
 			this.stack.setLocale(locale);
 			this.markers.setLocale(locale);
 			this.gestures.setLocale(locale);
+			this.labels.setLocale(locale);
 			rewordMap(this.map, locale);
 		}
 	}

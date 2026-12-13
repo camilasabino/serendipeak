@@ -1,6 +1,11 @@
 from serendipeak.catalog.translations import REGION_ARTICLES
 
-ARTICLE_LABELS = {"el": "el", "la": "la", "los": "los", "las": "las"}
+# Verbs of movement and place that take the three prepositions the site writes before a region.
+# None of them repeats a generic noun, so a name that opens with one ("Montañas Rwenzori") never
+# reads as "Montañas de las Montañas Rwenzori".
+EXAMPLE_FRAMES = (("Ir", "a"), ("Volver", "de"), ("Estar", "en"))
+
+CONTRACTIONS = {"a": "al", "de": "del"}
 
 
 def usage_examples(name: str, article: str | None) -> tuple[str, ...]:
@@ -10,9 +15,9 @@ def usage_examples(name: str, article: str | None) -> tuple[str, ...]:
     if article is not None and article not in REGION_ARTICLES:
         raise ValueError(f"unknown article {article!r}")
 
-    return (
-        f"Montañas {_with_article('de', name, article)}",
-        f"Ir {_with_article('a', name, article)}",
+    return tuple(
+        f"{verb} {_with_article(preposition, name, article)}"
+        for verb, preposition in EXAMPLE_FRAMES
     )
 
 
@@ -20,6 +25,6 @@ def _with_article(preposition: str, name: str, article: str | None) -> str:
     if article is None:
         return f"{preposition} {name}"
     if article == "el":
-        return f"{'del' if preposition == 'de' else 'al'} {name}"
+        return f"{CONTRACTIONS.get(preposition, f'{preposition} el')} {name}"
 
     return f"{preposition} {article} {name}"

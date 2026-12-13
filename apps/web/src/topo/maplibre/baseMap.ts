@@ -7,6 +7,7 @@ import type { Locale } from '../../i18n/locales';
 import type { ScreenBox } from '../../stage/globe/atlasMarkers';
 import { SCROLLING_PAGE_QUERY } from '../pageScroll';
 import { ViewReadiness } from '../ViewReadiness';
+import { BASE_MAP_STYLE_URLS } from './baseMapLabels';
 import { LegendControl } from './LegendControl';
 import { mapLibreStrings, rewordGestureNotice } from './mapWording';
 import { NorthIndicator } from './NorthIndicator';
@@ -15,9 +16,8 @@ import type { ScaleControl } from './ScaleControl';
 // What the mountain's map and the atlas's share: the provider's published map and credits, the flat
 // north-up gestures and the corner controls.
 
-// The Maptoolkit Community style. Its terms require the tile, glyph and sprite references to stay
-// on Maptoolkit's own endpoints, so the style is loaded as published and never rewritten.
-const STYLE_URL = 'https://styles.maptoolkit.org/hiking-en.json';
+// The Maptoolkit Community style (see baseMapLabels.ts). Its terms require the tile, glyph and
+// sprite references to stay on Maptoolkit's own endpoints, so a style is loaded as published.
 
 // The style's terrain comes from Mapterhorn, whose tiles carry no credit through the style.
 const MAPTERHORN_CREDIT = '<a href="https://mapterhorn.com/attribution">&copy; Mapterhorn</a>';
@@ -42,7 +42,7 @@ export function createFlatMap({ locale, ...options }: FlatMapOptions): MapLibreM
 
 	return new MapLibreMap({
 		...options,
-		style: STYLE_URL,
+		style: BASE_MAP_STYLE_URLS[locale],
 		dragRotate: false,
 		pitchWithRotate: false,
 		touchPitch: false,

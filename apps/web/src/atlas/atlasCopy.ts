@@ -1,7 +1,7 @@
 import type { Continent, RegionArticle } from '../api/contract';
 import type { Catalog } from '../i18n/catalog';
 import { INTEGER_FORMAT } from '../i18n/format';
-import { spanishLead, spanishPhrase, type Place } from '../i18n/grammar';
+import { spanishLead, spanishPhrase, spanishProseName, type Place } from '../i18n/grammar';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import { documentTitle, type ErrorContent } from '../mountain-page/pageCopy';
 import { elevationUnit, type UnitSystem } from '../units/unitSystem';
@@ -71,8 +71,11 @@ export interface AtlasCopy {
 	elevationClearedByUnits: string;
 	searchCountries: string;
 	searchRanges: string;
-	/** Spoken between a range found by searching and the ranges above it, led by the topmost one. */
-	withinTrail: (article?: RegionArticle) => string;
+	/**
+	 * Spoken after a range found by searching: the ranges above it, topmost first, the topmost led by
+	 * its article. The sighted reader sees the same trail as labels.
+	 */
+	withinTrail: (trail: readonly string[], article?: RegionArticle) => string;
 	noCountriesMatch: (query: string) => string;
 	noRangesMatch: (query: string) => string;
 	/** Said, unseen, as a search narrows the list. */
@@ -83,6 +86,8 @@ export interface AtlasCopy {
 	noMatchesTitle: string;
 	noMatchesHint: string;
 }
+
+const TRAIL_SEPARATOR = ' › ';
 
 const number = (locale: Locale, value: number) => INTEGER_FORMAT[locale].format(value);
 
@@ -168,7 +173,7 @@ export const ATLAS_COPY: Catalog<AtlasCopy> = {
 		elevationClearedByUnits: 'Elevation filter cleared after changing units.',
 		searchCountries: 'Search countries',
 		searchRanges: 'Search mountain ranges',
-		withinTrail: () => ', in ',
+		withinTrail: (trail) => `, in ${trail.join(TRAIL_SEPARATOR)}`,
 		noCountriesMatch: (query) => `No countries match “${query}”.`,
 		noRangesMatch: (query) => `No mountain ranges match “${query}”.`,
 		choicesFound: (count) => (count === 1 ? '1 result' : `${number('en', count)} results`),
@@ -281,7 +286,8 @@ export const ATLAS_COPY: Catalog<AtlasCopy> = {
 		elevationClearedByUnits: 'Se quitó el filtro de altitud al cambiar de unidades.',
 		searchCountries: 'Buscar países',
 		searchRanges: 'Buscar cordilleras',
-		withinTrail: (article) => `, ${spanishLead('en', article)} `,
+		withinTrail: ([top = '', ...above], article) =>
+			`, ${spanishLead('en', article)} ${[spanishProseName(top), ...above].join(TRAIL_SEPARATOR)}`,
 		noCountriesMatch: (query) => `Ningún país coincide con “${query}”.`,
 		noRangesMatch: (query) => `Ninguna cordillera coincide con “${query}”.`,
 		choicesFound: (count) => (count === 1 ? '1 resultado' : `${number('es', count)} resultados`),

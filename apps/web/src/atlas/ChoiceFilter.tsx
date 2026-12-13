@@ -294,7 +294,9 @@ function ChoiceList({
 							<OptionText
 								label={row.label}
 								within={
-									searching && row.trail.length > 0 ? copy.withinTrail(row.trailArticle) : undefined
+									searching && row.trail.length > 0
+										? copy.withinTrail(row.trail, row.trailArticle)
+										: undefined
 								}
 								trail={row.trail.join(' › ')}
 							/>
@@ -339,7 +341,7 @@ function OptionText({ label, within, trail }: { label: string; within?: string; 
 	// land before the comma.
 	return (
 		<span className={styles.optionText}>
-			<span className={popup.hidden}>{`${label}${within}${trail}`}</span>
+			<span className={popup.hidden}>{`${label}${within}`}</span>
 			<span className={styles.optionName} aria-hidden="true" data-option-name>
 				{label}
 			</span>

@@ -4,12 +4,19 @@
 // are typed. The server renders the same sentences for the saved name (region_translation_usage),
 // so this only keeps them current while editing.
 (() => {
+  const FRAMES = [
+    ["Ir", "a"],
+    ["Volver", "de"],
+    ["Estar", "en"],
+  ];
+  const CONTRACTIONS = { a: "al", de: "del" };
+
   const withArticle = (preposition, name, article) => {
     if (!article) {
       return `${preposition} ${name}`;
     }
     if (article === "el") {
-      return `${preposition === "de" ? "del" : "al"} ${name}`;
+      return `${CONTRACTIONS[preposition] || `${preposition} el`} ${name}`;
     }
     return `${preposition} ${article} ${name}`;
   };
@@ -28,10 +35,7 @@
     const article = checked ? checked.value : "";
     usage.hidden = text === "";
     list.replaceChildren(
-      ...[
-        ["Montañas", "de"],
-        ["Ir", "a"],
-      ].map(([lead, preposition]) => {
+      ...FRAMES.map(([lead, preposition]) => {
         const item = document.createElement("li");
         item.lang = "es";
         item.textContent = `${lead} ${withArticle(preposition, text, article)}`;
