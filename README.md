@@ -82,7 +82,7 @@ flowchart LR
 - **Map lifecycle.** The map code is fetched on first use, and a map exists only while Topo is shown. A provider failure shows its own notice and leaves the 3D view usable. Only `apps/web/src/topo/maplibre/` imports MapLibre, behind the small `TopoMapScene` and `AtlasMapScene` ports.
 - **Shared point inspection.** Point info's state, formatting, elevation lookup, card and context menu know neither renderer, so a place reads alike in 3D and on the map.
 - **Publishing.** Drafts are invisible to the public API. Draft previews use signed, time-limited, single-mountain tokens.
-- **Search engines.** The web app serves a dynamic `sitemap.xml` and `robots.txt` built from the public mountain index, so only published mountains are listed. Once Spanish is public, each public page and each translated mountain is listed in both languages with `hreflang` alternates, and every page names its own language's address as canonical.
+- **Search engines.** The web app serves a dynamic `sitemap.xml` and `robots.txt` built from the public mountain index, so only published mountains are listed. With Spanish public, each public page and each translated mountain is listed in both languages with `hreflang` alternates, and every page names its own language's address as canonical.
 - **Operations.** Web and API run as separate Docker images on Railway. A scheduled service dumps the database to private storage. A second job, defined in the repository with its own image and runbook, copies the media and dumps to another provider; no such service is deployed in production yet.
 
 ### Engineering decisions
