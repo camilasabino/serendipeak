@@ -221,7 +221,7 @@ npm ci
 npm run contracts:verify
 ```
 
-API tests run against a real PostGIS database rather than mocks. **CI** (GitHub Actions, on pull requests and pushes to `main`) runs commit-message, frozen-contract, API, web (lint, type check, unit tests with coverage, production build and gate, SSR and no-WebGL browser tests) and script checks. Coverage is collected in those existing API and web jobs, summarized on the job and kept for 7 days; no percentage is required, and path routing is unchanged. Real-WebGL coverage is limited to the optional local smoke tests above. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) through Husky and commitlint.
+API tests run against a real PostGIS database rather than mocks. **CI** (GitHub Actions, on pull requests and pushes to `main`) runs commit-message, frozen-contract, API, web (lint, type check, unit tests with coverage, production build and gate, SSR and no-WebGL browser tests) and script checks. Coverage is collected in those existing API and web jobs, summarized on the job and kept for 7 days, including after a failed assertion when the report was written; a passing suite with no report fails the job. No percentage is required, and path routing is unchanged. Real-WebGL coverage is limited to the optional local smoke tests above. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) through Husky and commitlint.
 
 ## Deployment
 

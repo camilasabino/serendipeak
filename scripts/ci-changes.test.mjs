@@ -202,19 +202,32 @@ describe('workflow wiring', () => {
 	test('coverage is collected inside the existing api and web jobs', () => {
 		const api = workflow.split(/^  api:$/m)[1]?.split(/^  \w[\w-]*:$/m)[0];
 		const web = workflow.split(/^  web:$/m)[1]?.split(/^  \w[\w-]*:$/m)[0];
+		const occurrences = (text, needle) => text.split(needle).length - 1;
+		// `!cancelled()` is a status function, so GitHub does not also apply
+		// success(). A bare outcome comparison would skip publication after a
+		// failed assertion. Success does not consult hashFiles, so a green suite
+		// with no report still runs the steps and fails them. Failure publishes
+		// only when the report is already on disk.
+		const publishIf = (reportPath) =>
+			`\${{ !cancelled() && (steps.unit.outcome == 'success' || (steps.unit.outcome == 'failure' && hashFiles('${reportPath}') != '')) }}`;
 
 		assert.match(api, /uv run pytest --cov /);
 		assert.match(api, /name: coverage-api/);
 		assert.match(api, /retention-days: 7/);
 		assert.match(api, /if-no-files-found: error/);
-		assert.match(api, /steps\.unit\.outcome == 'success' \|\| steps\.unit\.outcome == 'failure'/);
+		assert.equal(occurrences(api, publishIf('services/api/coverage/coverage.json')), 2);
+		assert.equal(occurrences(api, publishIf('services/api/coverage/**')), 1);
+		assert.match(api, /actions\/setup-node@/);
+		assert.doesNotMatch(api, /if: steps\.unit\.outcome == 'success'/);
 		assert.doesNotMatch(api, /continue-on-error/);
 
 		assert.match(web, /npm run test:cov/);
 		assert.match(web, /name: coverage-web/);
 		assert.match(web, /retention-days: 7/);
 		assert.match(web, /if-no-files-found: error/);
-		assert.match(web, /steps\.unit\.outcome == 'success' \|\| steps\.unit\.outcome == 'failure'/);
+		assert.equal(occurrences(web, publishIf('apps/web/coverage/coverage-summary.json')), 1);
+		assert.equal(occurrences(web, publishIf('apps/web/coverage/**')), 1);
+		assert.doesNotMatch(web, /if: steps\.unit\.outcome == 'success'/);
 		assert.match(web, /npm run test:ssr/);
 		assert.match(web, /npm run test:nogl/);
 		assert.doesNotMatch(web, /test:webgl/);

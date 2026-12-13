@@ -13,20 +13,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Timeouts are per job. API and web leave room for coverage and for the
+  # SSR and no-WebGL suites; the shorter jobs only install a tool and run.
   changes:
     name: Changes
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       api: ${{ steps.route.outputs.api }}
       web: ${{ steps.route.outputs.web }}
       contracts: ${{ steps.route.outputs.contracts }}
       scripts: ${{ steps.route.outputs.scripts }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
 
@@ -44,12 +48,14 @@ jobs:
   commitlint:
     name: Commit messages
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -77,10 +83,13 @@ jobs:
     needs: changes
     if: needs.changes.outputs.contracts == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
 
@@ -92,6 +101,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: services/api
@@ -121,12 +131,14 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
       - name: Install GDAL and GEOS
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdal-bin libgdal-dev libgeos-dev
 
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           python-version-file: .python-version
           enable-cache: true
@@ -173,22 +185,24 @@ jobs:
         id: unit
         run: uv run pytest --cov --cov-report=term-missing --cov-report=html:coverage/html --cov-report=json:coverage/coverage.json --cov-report=lcov:coverage/lcov.info
 
-      # Node is only here for the summary script. Publish after the suite finishes, including
-      # when assertions fail. An earlier failure skips the suite, so these steps do not run and
-      # do not demand a report that was never written. The test step's failure remains the job's.
-      - uses: actions/setup-node@v6
-        if: steps.unit.outcome == 'success' || steps.unit.outcome == 'failure'
+      # `!cancelled()` replaces the implicit success() check, so a failed assertion
+      # still reaches these steps. They stay skipped when setup fails before the
+      # suite and when the run is cancelled. A green suite with no report still
+      # fails the job. Node is only here so the summary script can run. The test
+      # step's failure remains the job's.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || (steps.unit.outcome == 'failure' && hashFiles('services/api/coverage/coverage.json') != '')) }}
         with:
           node-version-file: .nvmrc
 
       - name: Write API coverage summary
-        if: steps.unit.outcome == 'success' || steps.unit.outcome == 'failure'
+        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || (steps.unit.outcome == 'failure' && hashFiles('services/api/coverage/coverage.json') != '')) }}
         working-directory: .
         run: node scripts/coverage-job-summary.mjs API services/api/coverage/coverage.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload API coverage
-        if: steps.unit.outcome == 'success' || steps.unit.outcome == 'failure'
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || (steps.unit.outcome == 'failure' && hashFiles('services/api/coverage/**') != '')) }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-api
           path: services/api/coverage
@@ -200,13 +214,16 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -225,17 +242,18 @@ jobs:
         id: unit
         run: npm run test:cov
 
-      # Publish after the suite finishes, including when assertions fail. An earlier failure
-      # skips the suite, so these steps do not run and do not demand a report that was never
-      # written. The test step's failure remains the job's.
+      # `!cancelled()` replaces the implicit success() check, so a failed assertion
+      # still reaches these steps. They stay skipped when setup fails before the
+      # suite and when the run is cancelled. A green suite with no report still
+      # fails the job. The test step's failure remains the job's.
       - name: Write web coverage summary
-        if: steps.unit.outcome == 'success' || steps.unit.outcome == 'failure'
+        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || (steps.unit.outcome == 'failure' && hashFiles('apps/web/coverage/coverage-summary.json') != '')) }}
         working-directory: .
         run: node scripts/coverage-job-summary.mjs Web apps/web/coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload web coverage
-        if: steps.unit.outcome == 'success' || steps.unit.outcome == 'failure'
-        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || (steps.unit.outcome == 'failure' && hashFiles('apps/web/coverage/**') != '')) }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-web
           path: apps/web/coverage
@@ -262,10 +280,13 @@ jobs:
     needs: changes
     if: needs.changes.outputs.scripts == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
 
@@ -279,10 +300,13 @@ jobs:
     if: always()
     needs: [changes, commitlint, contracts, api, web, scripts]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
 
