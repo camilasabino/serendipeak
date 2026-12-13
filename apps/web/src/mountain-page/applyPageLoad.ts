@@ -2,6 +2,7 @@ import type { ServerResponse } from 'node:http';
 import { localizedPath } from '../i18n/paths';
 import type { Locale } from '../i18n/locales';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
+import type { LanguageAlternate } from '../seo/languageLinks';
 import type {
 	ErrorModel,
 	MountainModel,
@@ -18,6 +19,8 @@ export interface MountainPageProps {
 	siteOrigin: string | null;
 	/** Supplementary; absent where a page was rendered without any. */
 	nearby?: NearbyMountain[];
+	/** The page's equivalents in other languages; none unless they are indexed too. */
+	alternates?: LanguageAlternate[];
 }
 
 export function applyPageLoad<M extends PageModel>(

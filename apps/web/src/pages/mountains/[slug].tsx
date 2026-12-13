@@ -8,9 +8,11 @@ import {
 	applyPermanentRedirect,
 	type MountainPageProps
 } from '../../mountain-page/applyPageLoad';
+import { hasPublishedTranslation } from '../../mountain-page/contentLanguage';
 import { loadMountainRoute } from '../../mountain-page/loadMountainRoute';
 import { MountainPageView } from '../../mountain-page/MountainPageView';
 import { isPermanentRedirect } from '../../mountain-page/pageModel';
+import { alternatesForPage } from '../../seo/mountainPageSeo';
 import { loadNearbyFor } from '../../nearby/loadNearbyMountains';
 
 export const getServerSideProps = withLanguages<MountainPageProps>(
@@ -45,8 +47,15 @@ export const getServerSideProps = withLanguages<MountainPageProps>(
 		const { props } = applyPageLoad(res, load);
 		const nearby = await loadNearbyFor(api, props.model, pageLocale);
 
-		return { props: { ...props, nearby, siteOrigin: siteOriginProp() } };
-	}
+		const alternates = await alternatesForPage(api, props.model, pageLocale, process.env);
+
+		return { props: { ...props, nearby, siteOrigin: siteOriginProp(), alternates } };
+	},
+	// A private preview is kept out by its own response; a failure is not a page.
+	({ model }, locale) =>
+		model.kind !== 'mountain' ||
+		model.preview === true ||
+		hasPublishedTranslation(model.mountain, locale)
 );
 
 // The same component for every mountain route, so React keeps the sheet, and the Explore control in

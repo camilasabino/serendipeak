@@ -1,7 +1,9 @@
 import type { MountainApi } from '../api/MountainApi';
 import { readSiteOrigin, type SiteEnv } from '../config/siteOrigin';
+import { isIndexable, readLocaleStages } from '../i18n/availability';
+import { DEFAULT_LOCALE, LOCALES, type Locale } from '../i18n/locales';
 import { buildRobotsTxt } from './robots';
-import { buildSitemapXml } from './sitemap';
+import { buildSitemapXml, sitemapPages, type TranslatedSlugs } from './sitemap';
 
 export interface CrawlResponse {
 	status: number;
@@ -31,17 +33,56 @@ const UNAVAILABLE: CrawlResponse = {
 	body: 'The sitemap is temporarily unavailable.\n'
 };
 
+type CrawlEnv = SiteEnv & Readonly<Record<string, string | undefined>>;
+
+// The mountains whose translation is published, by language: the index of a language names the
+// language of each entry's text. Undefined when any index cannot be read, because a sitemap that
+// silently drops a language would tell crawlers its pages are gone.
+async function translatedSlugs(
+	api: Pick<MountainApi, 'getMountainIndex'>,
+	locales: readonly Locale[]
+): Promise<TranslatedSlugs | undefined> {
+	const entries: [Locale, ReadonlySet<string>][] = [];
+	for (const locale of locales) {
+		const result = await api.getMountainIndex({ fresh: true, locale });
+		if (result.kind !== 'found') {
+			return undefined;
+		}
+
+		entries.push([
+			locale,
+			new Set(
+				result.mountains
+					.filter((mountain) => mountain.contentLocale === locale)
+					.map(({ slug }) => slug)
+			)
+		]);
+	}
+
+	return Object.fromEntries(entries);
+}
+
 export async function sitemapResponse(
 	api: Pick<MountainApi, 'getMountainIndex'>,
-	env: SiteEnv
+	env: CrawlEnv
 ): Promise<CrawlResponse> {
 	const origin = readSiteOrigin(env);
 	if (origin === undefined) {
 		return MISCONFIGURED;
 	}
 
+	const stages = readLocaleStages(env);
 	const result = await api.getMountainIndex({ fresh: true });
 	if (result.kind !== 'found') {
+		return UNAVAILABLE;
+	}
+
+	// Only a public language is listed, so only its index is read.
+	const translated = await translatedSlugs(
+		api,
+		LOCALES.filter((locale) => locale !== DEFAULT_LOCALE && isIndexable(locale, stages))
+	);
+	if (translated === undefined) {
 		return UNAVAILABLE;
 	}
 
@@ -53,7 +94,11 @@ export async function sitemapResponse(
 		},
 		body: buildSitemapXml(
 			origin,
-			result.mountains.map((mountain) => mountain.slug)
+			sitemapPages(
+				result.mountains.map((mountain) => mountain.slug),
+				stages,
+				translated
+			)
 		)
 	};
 }

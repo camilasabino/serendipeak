@@ -5,6 +5,7 @@ import { withLanguages } from '../i18n/withLanguages';
 import { applyPageLoad, type MountainPageProps } from '../mountain-page/applyPageLoad';
 import { loadDailyPage } from '../mountain-page/loadDailyPage';
 import { MountainPageView } from '../mountain-page/MountainPageView';
+import { alternatesForPage } from '../seo/mountainPageSeo';
 import { loadNearbyFor } from '../nearby/loadNearbyMountains';
 
 export const getServerSideProps = withLanguages<MountainPageProps>(async ({ res, locale }) => {
@@ -15,7 +16,9 @@ export const getServerSideProps = withLanguages<MountainPageProps>(async ({ res,
 	const { props } = applyPageLoad(res, load);
 	const nearby = await loadNearbyFor(api, props.model, pageLocale);
 
-	return { props: { ...props, nearby, siteOrigin: siteOriginProp() } };
+	const alternates = await alternatesForPage(api, props.model, pageLocale, process.env);
+
+	return { props: { ...props, nearby, siteOrigin: siteOriginProp(), alternates } };
 });
 
 // The same component for every mountain route, so React keeps the sheet, and the Explore control in

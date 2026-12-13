@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MountainIndexResult } from '../api/contract';
 import { FakeMountainApi } from '../api/test-support/FakeMountainApi';
 import { indexEntry } from '../api/test-support/indexEntries';
+import type { Locale } from '../i18n/locales';
 import { robotsResponse, sitemapResponse } from './crawlResponses';
 
 const ENV = { SITE_ORIGIN: 'https://serendipeak.example' };
@@ -88,6 +89,66 @@ describe('sitemapResponse', () => {
 	});
 });
 
+describe('sitemapResponse with languages', () => {
+	const aconcagua = indexEntry('aconcagua', 'Aconcagua');
+	const k2 = indexEntry('k2', 'K2');
+	const english: MountainIndexResult = { kind: 'found', mountains: [aconcagua, k2] };
+	const spanish: MountainIndexResult = {
+		kind: 'found',
+		mountains: [
+			{ ...aconcagua, contentLocale: 'es' },
+			{ ...k2, contentLocale: 'en' }
+		]
+	};
+	const apiWith = (indexes: Partial<Record<Locale, MountainIndexResult>> = { es: spanish }) =>
+		new FakeMountainApi({ index: english, indexes });
+
+	it.each(['', 'off', 'hidden', 'garbage'])(
+		'lists no Spanish address and reads no Spanish index while LOCALE_STAGE_ES is "%s"',
+		async (stage) => {
+			const api = apiWith();
+
+			const response = await sitemapResponse(api, { ...ENV, LOCALE_STAGE_ES: stage });
+
+			expect(response.body).not.toMatch(/\/es|xhtml|hreflang/);
+			expect(api.getMountainIndexOptions).toEqual([{ fresh: true }]);
+		}
+	);
+
+	it('lists the Spanish pages, and the translated mountains alone, once Spanish is public', async () => {
+		const api = apiWith();
+
+		const response = await sitemapResponse(api, { ...ENV, LOCALE_STAGE_ES: 'public' });
+
+		expect(response.status).toBe(200);
+		expect(locs(response.body)).toEqual(
+			expect.arrayContaining([
+				`${ENV.SITE_ORIGIN}/es`,
+				`${ENV.SITE_ORIGIN}/es/atlas`,
+				`${ENV.SITE_ORIGIN}/es/about`,
+				`${ENV.SITE_ORIGIN}/es/mountains/aconcagua`
+			])
+		);
+		expect(response.body).not.toContain('/es/mountains/k2');
+		expect(locs(response.body)).toContain(`${ENV.SITE_ORIGIN}/mountains/k2`);
+		expect(api.getMountainIndexOptions).toEqual([{ fresh: true }, { fresh: true, locale: 'es' }]);
+	});
+
+	it.each<[string, MountainIndexResult]>([
+		['unreachable', { kind: 'unreachable' }],
+		['an API error', { kind: 'api-error', status: 500 }]
+	])('answers 503, not a sitemap without Spanish, when the Spanish index is %s', async (_n, es) => {
+		const response = await sitemapResponse(apiWith({ es }), {
+			...ENV,
+			LOCALE_STAGE_ES: 'public'
+		});
+
+		expect(response.status).toBe(503);
+		expect(response.headers['Cache-Control']).toBe('no-store');
+		expect(response.body).not.toContain('<urlset');
+	});
+});
+
 describe('robotsResponse', () => {
 	it('serves text/plain with the sitemap directive for a valid origin', () => {
 		const response = robotsResponse(ENV);
@@ -95,6 +156,18 @@ describe('robotsResponse', () => {
 		expect(response.status).toBe(200);
 		expect(response.headers['Content-Type']).toBe('text/plain; charset=utf-8');
 		expect(response.body).toContain('Sitemap: https://serendipeak.example/sitemap.xml');
+	});
+
+	it('leaves every Spanish page open to crawlers', () => {
+		const rules = robotsResponse(ENV).body.split('\n');
+
+		for (const rule of rules.filter((line) => line.startsWith('Disallow:'))) {
+			const path = rule.slice('Disallow: '.length);
+
+			expect('/es/mountains/aconcagua'.startsWith(path)).toBe(false);
+			expect('/es'.startsWith(path)).toBe(false);
+		}
+		expect(rules).toContain('Allow: /');
 	});
 
 	it.each([{}, { SITE_ORIGIN: 'not a url' }])(

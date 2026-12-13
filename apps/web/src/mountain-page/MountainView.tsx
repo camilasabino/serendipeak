@@ -38,7 +38,7 @@ export function MountainView({
 	useSheetScrollReset(sheet, mountain.slug);
 	const locale = useLocale();
 
-	const share = preview ? undefined : mountainShare(mountain.slug, siteOrigin);
+	const share = preview ? undefined : mountainShare(mountain.slug, siteOrigin, locale);
 	const runningHead = !daily && !preview && <AtlasReturnLink />;
 
 	return (

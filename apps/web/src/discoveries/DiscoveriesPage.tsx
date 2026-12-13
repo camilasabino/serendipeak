@@ -11,11 +11,14 @@ import { archiveHref } from './archiveQuery';
 import styles from './DiscoveriesPage.module.css';
 import { DISCOVERIES_COPY } from './discoveriesCopy';
 import type { ArchiveView } from './loadDiscoveriesPage';
+import { alternateLinks } from '../seo/alternateLinks';
+import type { LanguageAlternate } from '../seo/languageLinks';
 
 export interface DiscoveriesPageProps {
 	archive: ArchiveView;
 	/** Absent when the site origin is not configured, and on every page but the newest. */
 	canonicalUrl: string | null;
+	alternates?: LanguageAlternate[];
 }
 
 function DayEntry({ day }: { day: ArchiveDay }) {
@@ -149,7 +152,7 @@ function ArchivePage({ page, before }: { page: PastDiscoveriesPage; before: stri
 	);
 }
 
-export function DiscoveriesPage({ archive, canonicalUrl }: DiscoveriesPageProps) {
+export function DiscoveriesPage({ archive, canonicalUrl, alternates = [] }: DiscoveriesPageProps) {
 	// Only the newest page is meant for search results; older pages are reached through it and
 	// stay followable so crawlers still find every mountain they link to.
 	const olderPage = archive.before !== null;
@@ -161,6 +164,7 @@ export function DiscoveriesPage({ archive, canonicalUrl }: DiscoveriesPageProps)
 				<title>{documentTitle(copy.heading)}</title>
 				<meta name="description" content={copy.description} />
 				{canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+				{alternateLinks(alternates)}
 				{olderPage && <meta name="robots" content="noindex, follow" />}
 			</Head>
 			<main className={styles.page}>

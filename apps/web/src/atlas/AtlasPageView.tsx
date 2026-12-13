@@ -5,15 +5,18 @@ import { documentTitle } from '../mountain-page/pageCopy';
 import type { AtlasModel, ErrorModel } from '../mountain-page/pageModel';
 import { ATLAS_COPY } from './atlasCopy';
 import { AtlasPanel } from './AtlasPanel';
+import { alternateLinks } from '../seo/alternateLinks';
+import type { LanguageAlternate } from '../seo/languageLinks';
 
 export interface AtlasPageProps {
 	model: AtlasModel | ErrorModel;
 	/** Absent when the site origin is not configured; the page is then left without one. */
 	canonicalUrl: string | null;
+	alternates?: LanguageAlternate[];
 }
 
 // The canonical always names the bare atlas, whatever query the page was reached with.
-export function AtlasPageView({ model, canonicalUrl }: AtlasPageProps) {
+export function AtlasPageView({ model, canonicalUrl, alternates = [] }: AtlasPageProps) {
 	const copy = useCopy(ATLAS_COPY);
 
 	if (model.kind === 'error') {
@@ -33,6 +36,7 @@ export function AtlasPageView({ model, canonicalUrl }: AtlasPageProps) {
 				<title>{copy.title}</title>
 				<meta name="description" content={copy.description} />
 				{canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+				{alternateLinks(alternates)}
 			</Head>
 			<AtlasPanel mountains={model.mountains} />
 		</>

@@ -3,11 +3,15 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { DailyMountain, Mountain } from '../api/contract';
+import { formatElevation } from '../formatElevation';
 import { contractFixture } from '../api/test-support/contractFixtures';
+import type { LanguageAlternate } from '../seo/languageLinks';
 import {
 	BRAND_IMAGE_PATH,
 	MOUNTAIN_CARD_PATH,
+	mountainCanonicalUrl,
 	mountainDescription,
+	mountainShare,
 	socialDescriptorFor,
 	socialTags
 } from './socialMetadata';
@@ -27,6 +31,12 @@ function tagsOf(mountain: Mountain, origin: string | null = ORIGIN): string {
 	const descriptor = socialDescriptorFor({ kind: 'mountain', mountain }, origin);
 
 	return renderToStaticMarkup(<>{descriptor && socialTags(descriptor)}</>);
+}
+
+function spanishTagsOf(mountain: Mountain, alternates: LanguageAlternate[] = []): string {
+	const descriptor = socialDescriptorFor({ kind: 'mountain', mountain }, ORIGIN, 'es');
+
+	return renderToStaticMarkup(<>{descriptor && socialTags(descriptor, 'es', alternates)}</>);
 }
 
 function contentOf(html: string, attribute: 'name' | 'property', key: string): string | undefined {
@@ -210,5 +220,103 @@ describe('tags', () => {
 		const descriptor = socialDescriptorFor({ kind: 'mountain', mountain: complete }, ORIGIN);
 
 		expect(socialTags(descriptor!).every((tag) => tag.key !== null)).toBe(true);
+	});
+});
+
+describe('Spanish metadata', () => {
+	const spanish: Mountain = {
+		...complete,
+		name: 'Aconcagua',
+		summary: 'Montaña más alta fuera de Asia, en los Andes argentinos.',
+		contentLocale: 'es'
+	};
+
+	it('names the Spanish address as canonical and as og:url, never the English one', () => {
+		const html = spanishTagsOf(spanish);
+
+		expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/es/mountains/${spanish.slug}"/>`);
+		expect(contentOf(html, 'property', 'og:url')).toBe(`${ORIGIN}/es/mountains/${spanish.slug}`);
+		expect(html).not.toContain(`"${ORIGIN}/mountains/`);
+	});
+
+	it('writes the title, description and image text in Spanish', () => {
+		const html = spanishTagsOf(spanish);
+
+		expect(contentOf(html, 'property', 'og:title')).toBe(
+			`Aconcagua (${formatElevation(6961, 'metric', 'es')})`
+		);
+		expect(contentOf(html, 'property', 'og:description')).toBe(spanish.summary);
+		expect(contentOf(html, 'name', 'description')).toBe(spanish.summary);
+		expect(contentOf(html, 'property', 'og:image:alt')).toMatch(/curvas de nivel/);
+		expect(contentOf(html, 'property', 'og:image:alt')).not.toBe(
+			contentOf(tagsOf(complete), 'property', 'og:image:alt')
+		);
+	});
+
+	it('describes a mountain without a summary in Spanish', () => {
+		expect(mountainDescription({ ...minimal, summary: undefined }, 'es')).toMatch(
+			/alcanza .* de altitud en .*Descubre esta montaña en SerendiPeak\.$/
+		);
+	});
+
+	it('names the language of the page, and the others it is offered in', () => {
+		const html = spanishTagsOf(spanish, [
+			{ hrefLang: 'en', href: `${ORIGIN}/mountains/${spanish.slug}` },
+			{ hrefLang: 'es', href: `${ORIGIN}/es/mountains/${spanish.slug}` },
+			{ hrefLang: 'x-default', href: `${ORIGIN}/mountains/${spanish.slug}` }
+		]);
+
+		expect(contentOf(html, 'property', 'og:locale')).toBe('es_LA');
+		expect(html.match(/property="og:locale:alternate" content="([^"]*)"/g)).toEqual([
+			'property="og:locale:alternate" content="en_US"'
+		]);
+	});
+
+	it('names the English language, with no alternate, when there is no pair', () => {
+		const html = tagsOf(complete);
+
+		expect(contentOf(html, 'property', 'og:locale')).toBe('en_US');
+		expect(html).not.toContain('og:locale:alternate');
+	});
+
+	it('names the Spanish home page for the daily page', () => {
+		const descriptor = socialDescriptorFor({ kind: 'daily', daily }, ORIGIN, 'es');
+
+		expect(descriptor?.canonicalUrl).toBe(`${ORIGIN}/es`);
+		expect(descriptor?.description).toMatch(/^Descubre una montaña nueva cada día/);
+	});
+
+	it('keeps the language-neutral social images on the English origin path', () => {
+		const descriptor = socialDescriptorFor({ kind: 'daily', daily }, ORIGIN, 'es');
+
+		expect(descriptor?.image?.url).toBe(`${ORIGIN}${BRAND_IMAGE_PATH}`);
+	});
+
+	it('publishes nothing for a Spanish preview or failure', () => {
+		expect(
+			socialDescriptorFor({ kind: 'mountain', mountain: spanish, preview: true }, ORIGIN, 'es')
+		).toBeNull();
+		expect(socialDescriptorFor({ kind: 'error', reason: 'not-found' }, ORIGIN, 'es')).toBeNull();
+	});
+});
+
+describe('share address', () => {
+	it.each([
+		['en', '/mountains/aconcagua', `${ORIGIN}/mountains/aconcagua`],
+		['es', '/es/mountains/aconcagua', `${ORIGIN}/es/mountains/aconcagua`]
+	] as const)('is the page of the language it is read in (%s)', (locale, path, canonicalUrl) => {
+		expect(mountainShare('aconcagua', ORIGIN, locale)).toEqual({ path, canonicalUrl });
+	});
+
+	it('keeps the language-prefixed path when no origin is configured', () => {
+		expect(mountainShare('aconcagua', null, 'es')).toEqual({
+			path: '/es/mountains/aconcagua',
+			canonicalUrl: null
+		});
+		expect(mountainCanonicalUrl('aconcagua', null, 'es')).toBeNull();
+	});
+
+	it('defaults to English', () => {
+		expect(mountainShare('aconcagua', ORIGIN).path).toBe('/mountains/aconcagua');
 	});
 });

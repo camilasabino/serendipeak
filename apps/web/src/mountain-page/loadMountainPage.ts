@@ -1,6 +1,7 @@
 import { isValidSlug } from '../api/schema';
 import type { MountainApi } from '../api/MountainApi';
 import type { Locale } from '../i18n/locales';
+import { hasPublishedTranslation } from './contentLanguage';
 import { mountainHref } from '../explore/navigate';
 import {
 	failedLoad,
@@ -31,7 +32,11 @@ export async function loadMountainPage(
 			return permanentRedirect(mountainHref(result.mountain.slug));
 		}
 
-		return foundLoad({ kind: 'mountain', mountain: result.mountain });
+		const load = foundLoad({ kind: 'mountain', mountain: result.mountain });
+
+		return locale !== undefined && !hasPublishedTranslation(result.mountain, locale)
+			? { ...load, noindex: true }
+			: load;
 	}
 
 	return failedLoad(result.kind);

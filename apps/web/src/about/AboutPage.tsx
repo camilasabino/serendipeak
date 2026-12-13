@@ -8,6 +8,8 @@ import { ContourMotif } from '../shell/ContourMotif';
 import { ABOUT_CONTOURS } from '../shell/contourPatterns';
 import styles from './AboutPage.module.css';
 import { ABOUT_COPY, BEHIND_AUTHOR } from './aboutCopy';
+import { alternateLinks } from '../seo/alternateLinks';
+import type { LanguageAlternate } from '../seo/languageLinks';
 
 function BehindParagraph({ text }: { text: string }) {
 	const authorUrl = useCopy(PORTFOLIO_URL);
@@ -31,9 +33,10 @@ function BehindParagraph({ text }: { text: string }) {
 export interface AboutPageProps {
 	/** Absent when the site origin is not configured; the page is then left without one. */
 	canonicalUrl: string | null;
+	alternates?: LanguageAlternate[];
 }
 
-export function AboutPage({ canonicalUrl }: AboutPageProps) {
+export function AboutPage({ canonicalUrl, alternates = [] }: AboutPageProps) {
 	const copy = useCopy(ABOUT_COPY);
 
 	return (
@@ -42,6 +45,7 @@ export function AboutPage({ canonicalUrl }: AboutPageProps) {
 				<title>{copy.title}</title>
 				<meta name="description" content={copy.description} />
 				{canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+				{alternateLinks(alternates)}
 			</Head>
 			<main className={styles.page}>
 				<ContourMotif pattern={ABOUT_CONTOURS} className={styles.motif} />

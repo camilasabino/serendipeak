@@ -1,5 +1,11 @@
 import { defineConfig } from '@playwright/test';
-import { LANGUAGES_OFF_WEB_PORT, SITE_ORIGIN, STUB_API_PORT, WEB_PORT } from './e2e/support/ports';
+import {
+	LANGUAGES_OFF_WEB_PORT,
+	LANGUAGES_PUBLIC_WEB_PORT,
+	SITE_ORIGIN,
+	STUB_API_PORT,
+	WEB_PORT
+} from './e2e/support/ports';
 
 // The main server releases Spanish as hidden. SSR_LOCALE_STAGE=public runs the same suites against
 // a launched language, which the preview coverage does on request.
@@ -33,6 +39,11 @@ export default defineConfig({
 			url: `http://127.0.0.1:${LANGUAGES_OFF_WEB_PORT}/`,
 			// Blank rather than absent, so a value in the shell that runs the suite cannot leak in.
 			env: { SITE_ORIGIN: SITE_ORIGIN, LOCALE_STAGE_ES: '' }
+		},
+		{
+			command: `next start --hostname 127.0.0.1 --port ${LANGUAGES_PUBLIC_WEB_PORT}`,
+			url: `http://127.0.0.1:${LANGUAGES_PUBLIC_WEB_PORT}/`,
+			env: { SITE_ORIGIN: SITE_ORIGIN, LOCALE_STAGE_ES: 'public' }
 		}
 	]
 });

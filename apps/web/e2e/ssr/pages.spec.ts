@@ -48,6 +48,7 @@ test.describe('daily page', () => {
 			'@context': 'https://schema.org',
 			'@type': 'WebSite',
 			name: 'SerendiPeak',
+			inLanguage: 'en',
 			url: `${SITE_ORIGIN}/`
 		});
 	});

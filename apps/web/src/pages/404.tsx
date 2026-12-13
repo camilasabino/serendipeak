@@ -10,6 +10,7 @@ export default function NotFoundPage() {
 		<>
 			<Head>
 				<title>{documentTitle(notFound.title)}</title>
+				<meta key="robots" name="robots" content="noindex, nofollow" />
 			</Head>
 			<ErrorView content={notFound} />
 		</>

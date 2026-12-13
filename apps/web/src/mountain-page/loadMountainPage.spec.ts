@@ -18,6 +18,23 @@ describe('loadMountainPage', () => {
 		expect(api.getMountainCalls).toEqual([mountain.slug]);
 	});
 
+	it('keeps a Spanish page out of the index until the mountain has a published translation', async () => {
+		const english = new FakeMountainApi({
+			mountain: { kind: 'found', mountain: { ...mountain, contentLocale: 'en' } }
+		});
+		const translated = new FakeMountainApi({
+			mountain: { kind: 'found', mountain: { ...mountain, contentLocale: 'es' } }
+		});
+
+		expect(await loadMountainPage(english, mountain.slug, 'es')).toMatchObject({
+			status: 200,
+			noindex: true
+		});
+		expect(await loadMountainPage(translated, mountain.slug, 'es')).not.toHaveProperty('noindex');
+		expect(await loadMountainPage(english, mountain.slug, 'en')).not.toHaveProperty('noindex');
+		expect(await loadMountainPage(english, mountain.slug)).not.toHaveProperty('noindex');
+	});
+
 	it('maps a missing mountain to 404', async () => {
 		const api = new FakeMountainApi({ mountain: { kind: 'not-found' } });
 

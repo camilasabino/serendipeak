@@ -84,7 +84,7 @@ flowchart LR
 - **Ciclo de vida del mapa.** El código del mapa se descarga en el primer uso, y un mapa existe solo mientras se muestra Topo. Un fallo del proveedor muestra su propio aviso y deja la vista 3D utilizable. Solo `apps/web/src/topo/maplibre/` importa MapLibre, detrás de los pequeños puertos `TopoMapScene` y `AtlasMapScene`.
 - **Inspección de puntos compartida.** El estado, el formato, la consulta de altitud, la tarjeta y el menú contextual de Información del punto no conocen ninguno de los renderizadores, así que un lugar se lee igual en 3D y en el mapa.
 - **Publicación.** Los borradores son invisibles para la API pública. Las vistas previas de borradores usan tokens firmados, de duración limitada y válidos para una sola montaña.
-- **Buscadores.** La aplicación web sirve un `sitemap.xml` y un `robots.txt` dinámicos, construidos a partir del índice público de montañas, de modo que solo se listan las montañas publicadas.
+- **Buscadores.** La aplicación web sirve un `sitemap.xml` y un `robots.txt` dinámicos, construidos a partir del índice público de montañas, de modo que solo se listan las montañas publicadas. Cuando el español es público, cada página pública y cada montaña traducida se lista en ambos idiomas con alternativas `hreflang`, y cada página declara como canónica la dirección de su propio idioma.
 - **Operaciones.** La web y la API se ejecutan como imágenes de Docker separadas en Railway. Un servicio programado vuelca la base de datos a un almacenamiento privado. Una segunda tarea, definida en el repositorio con su propia imagen y su runbook, copia los archivos multimedia y los volcados a otro proveedor; todavía no hay ningún servicio de este tipo desplegado en producción.
 
 ### Decisiones de ingeniería

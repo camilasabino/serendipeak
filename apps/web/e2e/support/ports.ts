@@ -8,3 +8,6 @@ export const LANGUAGES_OFF_WEB_PORT = 3101;
 
 /** A public origin unlike the server's own, so a canonical URL cannot come from the request. */
 export const SITE_ORIGIN = 'https://serendipeak.example';
+
+/** The same build with Spanish public, as it is once released: the language the crawlers see. */
+export const LANGUAGES_PUBLIC_WEB_PORT = 3102;

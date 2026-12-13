@@ -51,6 +51,48 @@ describe('withLanguages', () => {
 		});
 	});
 
+	it('keeps a page out of the index when its content is not in its language, and only then', async () => {
+		vi.stubEnv('LOCALE_STAGE_ES', 'public');
+		const page = (indexed: boolean) =>
+			withLanguages(
+				async () => ({ props: { title: 'Aconcagua' } }),
+				() => indexed
+			);
+
+		expect((await page(false)(context('es'))) as never).toMatchObject({
+			props: { languages: { choices: ['en', 'es'], indexable: false } }
+		});
+		expect((await page(true)(context('es'))) as never).toMatchObject({
+			props: { languages: { indexable: true } }
+		});
+	});
+
+	it('tells the content check the language of the request', async () => {
+		vi.stubEnv('LOCALE_STAGE_ES', 'public');
+		const seen: string[] = [];
+		const page = withLanguages(
+			async () => ({ props: {} }),
+			(_props, locale) => seen.push(locale) > 0
+		);
+
+		await page(context('es'));
+		await page(context('en'));
+
+		expect(seen).toEqual(['es', 'en']);
+	});
+
+	it('does not make a page indexable that its language does not allow', async () => {
+		vi.stubEnv('LOCALE_STAGE_ES', 'hidden');
+		const page = withLanguages(
+			async () => ({ props: {} }),
+			() => true
+		);
+
+		expect((await page(context('es'))) as never).toMatchObject({
+			props: { languages: { indexable: false } }
+		});
+	});
+
 	it('passes redirects and not-found answers through untouched', async () => {
 		const redirect = { redirect: { destination: '/es/atlas', permanent: false } } as const;
 

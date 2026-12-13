@@ -425,3 +425,38 @@ test.describe('@nogl Share and Copy link', () => {
 		expect(durations).toEqual(['0s', '0s']);
 	});
 });
+
+test.describe('@nogl Share and Copy link in Spanish', () => {
+	const SPANISH_PERMALINK = `/es${PERMALINK}`;
+	const SPANISH_CANONICAL = `${SITE_ORIGIN}${SPANISH_PERMALINK}`;
+
+	test('copies the Spanish address of the page, not the English one', async ({ page, context }) => {
+		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+		await page.goto(SPANISH_PERMALINK);
+
+		await page.getByRole('button', { name: 'Copiar enlace' }).click();
+
+		await expect(page.locator('main [aria-live="polite"]')).toHaveText('Enlace copiado.');
+		expect(await clipboardText(page)).toBe(SPANISH_CANONICAL);
+	});
+
+	test('hands the native sheet the Spanish address', async ({ page }) => {
+		await offerNativeShare(page, 'resolve');
+		await page.goto(SPANISH_PERMALINK);
+
+		await page.getByRole('button', { name: /^Compartir / }).click();
+
+		await expect
+			.poll(() => page.evaluate(() => (window as ShareWindow).__shared))
+			.toEqual([{ title: expect.any(String), url: SPANISH_CANONICAL }]);
+	});
+
+	test('keeps sharing the English address from the English page', async ({ page, context }) => {
+		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+		await page.goto(PERMALINK);
+
+		await copyButton(page).click();
+
+		expect(await clipboardText(page)).toBe(CANONICAL);
+	});
+});

@@ -159,7 +159,7 @@ Editing a token's URL restrictions in the Cesium ion dashboard may regenerate it
 | Variable      | Value                                                                                                     |
 | ------------- | --------------------------------------------------------------------------------------------------------- |
 | `SITE_ORIGIN` | `https://serendipeak.com` (no path or trailing slash); without it no canonical links are published and `/sitemap.xml` answers 500 |
-| `LOCALE_STAGE_ES` | unset (Spanish off: every `/es` address answers 404). `hidden` serves the Spanish pages at their address for review, unindexed and linked from nowhere. Do not set `public` while Spanish pages still name the English page as canonical (see [Languages](engineering/developer-reference.md#languages)) |
+| `LOCALE_STAGE_ES` | unset (Spanish off: every `/es` address answers 404). `hidden` serves the Spanish pages at their address for review, unindexed and linked from nowhere. `public` offers Spanish in the selector and lists it in the sitemap, with canonicals and `hreflang` alternates (see [Languages](engineering/developer-reference.md#languages)). It needs `SITE_ORIGIN`, and the API serving `locale=es`. Setting it back to `off` and restarting `web` withdraws every Spanish page at once; shared caches may keep the previous sitemap and About or Discoveries pages for up to five minutes |
 
 **Service settings:**
 

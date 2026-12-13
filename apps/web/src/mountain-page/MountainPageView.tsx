@@ -4,11 +4,23 @@ import type { Locale } from '../i18n/locales';
 import type { MountainPageProps } from './applyPageLoad';
 import { ErrorView } from './ErrorView';
 import { MountainView } from './MountainView';
+import { alternateLinks } from '../seo/alternateLinks';
 import { websiteStructuredData } from '../seo/websiteStructuredData';
 import { describeFailure, pageTitle } from './pageCopy';
 import { socialDescriptorFor, socialTags } from './socialMetadata';
 
-export function MountainPageView({ model, siteOrigin, nearby }: MountainPageProps) {
+// A draft is private and a failure is not a page. A page in a language that is not public, or in
+// one the mountain is not translated into, is kept out by the shell, from what the page declared.
+function isKeptOutOfIndex(model: MountainPageProps['model']): boolean {
+	return model.kind === 'error' || (model.kind === 'mountain' && model.preview === true);
+}
+
+export function MountainPageView({
+	model,
+	siteOrigin,
+	nearby,
+	alternates = []
+}: MountainPageProps) {
 	const locale = useLocale();
 	const social = socialDescriptorFor(model, siteOrigin, locale);
 
@@ -16,11 +28,10 @@ export function MountainPageView({ model, siteOrigin, nearby }: MountainPageProp
 		<>
 			<Head>
 				<title>{pageTitle(model, locale)}</title>
-				{model.kind === 'mountain' && model.preview && (
-					<meta key="robots" name="robots" content="noindex, nofollow" />
-				)}
-				{social && socialTags(social)}
-				{model.kind === 'daily' && websiteStructuredData(siteOrigin)}
+				{isKeptOutOfIndex(model) && <meta key="robots" name="robots" content="noindex, nofollow" />}
+				{social && socialTags(social, locale, alternates)}
+				{alternateLinks(alternates)}
+				{model.kind === 'daily' && websiteStructuredData(siteOrigin, locale)}
 			</Head>
 			{renderBody(model, siteOrigin, nearby, locale)}
 		</>

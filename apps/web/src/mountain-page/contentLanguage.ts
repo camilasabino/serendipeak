@@ -30,3 +30,12 @@ export function untranslatedText(mountain: Mountain, page: Locale): Untranslated
 
 	return foreign.length === present.length ? 'all' : 'some';
 }
+
+/**
+ * Whether a mountain's page in a language is a translated page. A page in a language the mountain
+ * has no published translation for shows its English text, and is offered to the reader without
+ * being offered to search engines.
+ */
+export function hasPublishedTranslation(mountain: Mountain, page: Locale): boolean {
+	return page === DEFAULT_LOCALE || mountain.contentLocale === page;
+}

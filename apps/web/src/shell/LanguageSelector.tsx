@@ -9,8 +9,8 @@ import { useHydrated } from '../useHydrated';
 import { HEADER_COPY } from './headerCopy';
 import styles from './Segmented.module.css';
 
-// Prerendered once and served for every address that has no page.
-const NOT_FOUND_ROUTE = '/404';
+// Prerendered once and served for every address that has no page, or that failed.
+const PRERENDERED_ROUTES: readonly string[] = ['/404', '/500'];
 
 interface LanguageSelectorProps {
 	choices: readonly Locale[];
@@ -28,11 +28,11 @@ export function LanguageSelector({ choices }: LanguageSelectorProps) {
 	const current = useLocale();
 	const copy = useCopy(HEADER_COPY);
 	const hydrated = useHydrated();
-	// The server cannot know which address the prerendered not-found page will answer, yet without
+	// The server cannot know which address a prerendered error page will answer, yet without
 	// a query the router already reports it as ready while hydrating. React keeps the server's
 	// attributes on a mismatch, so the first client render names the route, as the server did, and
 	// the visited address follows in the next one.
-	const addressUnknown = !isReady || (pathname === NOT_FOUND_ROUTE && !hydrated);
+	const addressUnknown = !isReady || (PRERENDERED_ROUTES.includes(pathname) && !hydrated);
 	const address = addressUnknown ? pathname : asPath;
 	const [href = address] = address.split('#');
 

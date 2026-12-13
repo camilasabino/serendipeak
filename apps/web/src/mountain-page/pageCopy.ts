@@ -20,6 +20,8 @@ export interface PageCopy {
 	notFound: ErrorContent;
 	mountainNotFound: ErrorContent;
 	loadFailed: ErrorContent;
+	/** The page any unexpected failure of the site itself ends in. */
+	serverError: ErrorContent;
 	retry: string;
 	retrying: string;
 	revealingToday: string;
@@ -49,6 +51,11 @@ export const PAGE_COPY: Catalog<PageCopy> = {
 			message: "SerendiPeak couldn't load the mountain right now. Please try again.",
 			retryable: true
 		},
+		serverError: {
+			title: 'Something went wrong',
+			message: 'SerendiPeak ran into a problem. Please try again in a moment.',
+			retryable: true
+		},
 		retry: 'Try again',
 		retrying: 'Trying again…',
 		revealingToday: "Revealing today's mountain...",
@@ -75,6 +82,11 @@ export const PAGE_COPY: Catalog<PageCopy> = {
 		loadFailed: {
 			title: 'No se pudo cargar la montaña',
 			message: 'SerendiPeak no pudo cargar la montaña en este momento. Inténtalo de nuevo.',
+			retryable: true
+		},
+		serverError: {
+			title: 'Algo salió mal',
+			message: 'SerendiPeak tuvo un problema. Inténtalo de nuevo en unos instantes.',
 			retryable: true
 		},
 		retry: 'Reintentar',

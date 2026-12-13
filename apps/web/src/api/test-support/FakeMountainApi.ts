@@ -15,6 +15,8 @@ export interface FakeMountainApiResults {
 	preview?: MountainResult;
 	translationPreview?: MountainResult;
 	index?: MountainIndexResult;
+	/** What a read in a named language answers instead of `index`, for the languages given. */
+	indexes?: Partial<Record<Locale, MountainIndexResult>>;
 	pastDiscoveries?: PastDiscoveriesResult;
 }
 
@@ -45,7 +47,9 @@ export class FakeMountainApi implements MountainApi, MountainPreviewApi, Discove
 		this.getMountainIndexCalls += 1;
 		this.getMountainIndexOptions.push(options);
 		this.locales.push(options?.locale);
-		return this.results.index ?? { kind: 'unreachable' };
+		const localized = options?.locale && this.results.indexes?.[options.locale];
+
+		return localized ?? this.results.index ?? { kind: 'unreachable' };
 	}
 
 	async getMountainPreview(token: string): Promise<MountainResult> {

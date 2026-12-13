@@ -63,4 +63,11 @@ describe('LanguageSelector', () => {
 		expect(english).toContain('href="/404"');
 		expect(spanish).toContain('href="/es/404"');
 	});
+
+	it('renders the server-error page with its own route, as the not-found page does', () => {
+		const [english, spanish] = linksOf(render('es', '/500', {}, '/mountains/aconcagua'));
+
+		expect(english).toContain('href="/500"');
+		expect(spanish).toContain('href="/es/500"');
+	});
 });

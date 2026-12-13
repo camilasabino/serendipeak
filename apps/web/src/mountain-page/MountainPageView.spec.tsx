@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { DailyMountain, Mountain } from '../api/contract';
 import { contractFixture } from '../api/test-support/contractFixtures';
+import { LocaleProvider } from '../i18n/LocaleContext';
+import type { LanguageAlternate } from '../seo/languageLinks';
 import { MountainPageView } from './MountainPageView';
 
 vi.mock('next/head', () => ({
@@ -143,5 +145,76 @@ describe('MountainPageView head', () => {
 		);
 
 		expect(plain).toContain('data-nearby="none"');
+	});
+});
+
+describe('MountainPageView in Spanish', () => {
+	const translated: Mountain = { ...mountain, contentLocale: 'es' };
+	const alternates: LanguageAlternate[] = [
+		{ hrefLang: 'en', href: `${ORIGIN}/mountains/${mountain.slug}` },
+		{ hrefLang: 'es', href: `${ORIGIN}/es/mountains/${mountain.slug}` },
+		{ hrefLang: 'x-default', href: `${ORIGIN}/mountains/${mountain.slug}` }
+	];
+	const spanish = (node: ReactNode) =>
+		renderToStaticMarkup(<LocaleProvider value="es">{node}</LocaleProvider>);
+
+	it('is its own canonical, reciprocal with the English page, and indexable', () => {
+		const html = spanish(
+			<MountainPageView
+				model={{ kind: 'mountain', mountain: translated }}
+				siteOrigin={ORIGIN}
+				alternates={alternates}
+			/>
+		);
+
+		expect(html).toContain(
+			`<link rel="canonical" href="${ORIGIN}/es/mountains/${mountain.slug}"/>`
+		);
+		for (const { hrefLang, href } of alternates) {
+			expect(html).toContain(`<link rel="alternate" hrefLang="${hrefLang}" href="${href}"/>`);
+		}
+		expect(html).toContain('property="og:locale" content="es_LA"');
+		expect(html).toContain('property="og:locale:alternate" content="en_US"');
+		expect(html).not.toContain('name="robots"');
+	});
+
+	it('is canonical for itself and advertises nothing in the English text it falls back to', () => {
+		const html = spanish(
+			<MountainPageView
+				model={{ kind: 'mountain', mountain: { ...mountain, contentLocale: 'en' } }}
+				siteOrigin={ORIGIN}
+			/>
+		);
+
+		expect(html).toContain(`rel="canonical" href="${ORIGIN}/es/mountains/${mountain.slug}"`);
+		expect(html).not.toContain('rel="alternate"');
+	});
+
+	it('is indexable in English even though the mountain has no translation', () => {
+		const html = renderToStaticMarkup(
+			<MountainPageView model={{ kind: 'mountain', mountain }} siteOrigin={ORIGIN} />
+		);
+
+		expect(html).not.toContain('name="robots"');
+	});
+
+	it('writes the Spanish home page address, language and structured data for the daily page', () => {
+		const html = spanish(<MountainPageView model={{ kind: 'daily', daily }} siteOrigin={ORIGIN} />);
+
+		expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/es"/>`);
+		expect(html).toContain('"url":"https://serendipeak.example/es"');
+		expect(html).toContain('"inLanguage":"es"');
+	});
+
+	it('keeps a failed load out of the index, in either language', () => {
+		const failed = (
+			<MountainPageView model={{ kind: 'error', reason: 'not-found' }} siteOrigin={ORIGIN} />
+		);
+
+		for (const html of [renderToStaticMarkup(failed), spanish(failed)]) {
+			expect(html).toContain('<meta name="robots" content="noindex, nofollow"/>');
+			expect(html).not.toContain('canonical');
+			expect(html).not.toContain('alternate');
+		}
 	});
 });
