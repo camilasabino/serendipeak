@@ -1,0 +1,140 @@
+version: 2
+
+updates:
+  # Repository tooling (commit message validation, git hooks).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: thursday
+      time: '06:00'
+      timezone: America/Argentina/Buenos_Aires
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: 'chore(deps)'
+      prefix-development: 'chore(deps-dev)'
+    groups:
+      # Both packages are pinned to the same release line; every update type moves together.
+      commitlint:
+        patterns:
+          - '@commitlint/*'
+      npm-tooling-minor-patch:
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - '@commitlint/*'
+
+  # Web app. It has its own manifest and lockfile; the root package only holds tooling.
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule:
+      interval: weekly
+      day: thursday
+      time: '06:00'
+      timezone: America/Argentina/Buenos_Aires
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: 'chore(deps)'
+      prefix-development: 'chore(deps-dev)'
+    groups:
+      # Families that must stay in step: every update type, majors included.
+      next:
+        patterns:
+          - 'next'
+          - 'eslint-config-next'
+      react:
+        patterns:
+          - 'react'
+          - 'react-dom'
+          - '@types/react'
+          - '@types/react-dom'
+      # Exact-pinned renderers, map stack and browser runner: each gets its own PR so a
+      # rendering or test regression points at one package. Majors are separate everywhere else.
+      npm-prod-minor-patch:
+        dependency-type: production
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - 'next'
+          - 'react'
+          - 'react-dom'
+          - 'cesium'
+          - 'maplibre-gl'
+          - '@maptoolkit/*'
+      npm-dev-minor-patch:
+        dependency-type: development
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - 'eslint-config-next'
+          - '@types/react'
+          - '@types/react-dom'
+          - '@playwright/test'
+    ignore:
+      # A major @types/node bump is decided together with a Node runtime migration
+      # (.nvmrc, engines), not by Dependabot.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: uv
+    directory: /services/api
+    schedule:
+      interval: weekly
+      day: friday
+      time: '06:00'
+      timezone: America/Argentina/Buenos_Aires
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: 'chore(deps)'
+      prefix-development: 'chore(deps-dev)'
+    groups:
+      # Django, DRF and psycopg are version-capped in pyproject.toml and interact with each
+      # other; they are reviewed one by one instead of inside a broad group.
+      py-prod-minor-patch:
+        dependency-type: production
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - 'django'
+          - 'djangorestframework'
+          - 'psycopg*'
+      py-dev-minor-patch:
+        dependency-type: development
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # The project stays on the Django 6.1 line (django>=6.1.2,<6.2); only patch releases
+      # are proposed. A new feature release is a deliberate migration.
+      - dependency-name: django
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: saturday
+      time: '06:00'
+      timezone: America/Argentina/Buenos_Aires
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: 'ci(deps)'
+    groups:
+      actions-minor-patch:
+        update-types:
+          - minor
+          - patch
