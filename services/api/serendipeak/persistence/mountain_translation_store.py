@@ -2,36 +2,27 @@ from collections.abc import Callable
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import FilteredRelation, Q
 
 from serendipeak.catalog.errors import UnknownMountain
 from serendipeak.catalog.translations import (
     MountainTranslation,
     MountainTranslationDraft,
     MountainTranslationState,
-    MountainTranslationText,
-    SourceText,
     mirrored_texts,
 )
 from serendipeak.persistence.errors import translate_database_errors
 from serendipeak.persistence.mapping import (
+    TRANSLATION_STATE_FIELDS,
     mountain_mirror_columns,
     mountain_translation_record,
+    to_translation_state,
     translation_draft_record,
+    with_translation_relations,
 )
 from serendipeak.persistence.models import (
     MountainRecord,
     MountainTranslationDraftRecord,
     MountainTranslationRecord,
-)
-
-_TEXT_COLUMNS = (
-    "name",
-    "summary",
-    "description",
-    "name_source",
-    "summary_source",
-    "description_source",
 )
 
 
@@ -75,59 +66,14 @@ class DjangoMountainTranslationStore:
 def _state(mountain_id: UUID, locale: str) -> MountainTranslationState:
     """One statement, so the English and both records are of the same instant."""
     row = (
-        MountainRecord.objects.filter(pk=mountain_id)
-        .annotate(
-            published=FilteredRelation("translations", condition=Q(translations__locale=locale)),
-            working=FilteredRelation(
-                "translation_drafts", condition=Q(translation_drafts__locale=locale)
-            ),
-        )
-        .values(
-            "name_en",
-            "summary_en",
-            "description_en",
-            "published__published_at",
-            "working__created_at",
-            "working__updated_at",
-            *(f"published__{column}" for column in _TEXT_COLUMNS),
-            *(f"working__{column}" for column in _TEXT_COLUMNS),
-        )
+        with_translation_relations(MountainRecord.objects.filter(pk=mountain_id), locale)
+        .values(*TRANSLATION_STATE_FIELDS)
         .first()
     )
     if row is None:
         raise UnknownMountain(mountain_id)
 
-    published = None
-    if row["published__published_at"] is not None:
-        published = MountainTranslation(
-            locale=locale,
-            text=_text(row, "published"),
-            published_at=row["published__published_at"],
-        )
-    draft = None
-    if row["working__updated_at"] is not None:
-        draft = MountainTranslationDraft(
-            locale=locale,
-            text=_text(row, "working"),
-            created_at=row["working__created_at"],
-            updated_at=row["working__updated_at"],
-        )
-
-    return MountainTranslationState(
-        mountain_id=mountain_id,
-        locale=locale,
-        source=SourceText(
-            name=row["name_en"], summary=row["summary_en"], description=row["description_en"]
-        ),
-        published=published,
-        draft=draft,
-    )
-
-
-def _text(row: dict, relation: str) -> MountainTranslationText:
-    return MountainTranslationText(
-        **{column: row[f"{relation}__{column}"] for column in _TEXT_COLUMNS}
-    )
+    return to_translation_state(mountain_id, locale, row)
 
 
 def _write_draft(

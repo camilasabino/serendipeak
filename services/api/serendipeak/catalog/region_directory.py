@@ -1,5 +1,5 @@
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
@@ -171,17 +171,38 @@ class RegionDirectory:
         """Every region in tree order, each with the label that tells it apart."""
         return tuple(self._option(region_id) for region_id in self._order)
 
-    def tree(self, search: str = "") -> tuple[RegionTreeEntry, ...]:
-        """The regions in tree order. With a search, only the ones whose English, Spanish or
-        Portuguese name or whose slug contains it, and the ancestors that lead to them."""
+    def matching(self, search: str) -> frozenset[UUID]:
+        """The regions whose English, Spanish or Portuguese name or whose slug contains search;
+        none for an empty one."""
         needle = fold(search)
-        matched = {region_id for region_id in self._order if self._matches(region_id, needle)}
-        shown = set(self._order) if not needle else self._with_ancestors(matched)
+
+        return frozenset(region_id for region_id in self._order if self._matches(region_id, needle))
+
+    def tree(
+        self, search: str = "", *, among: Collection[UUID] | None = None
+    ) -> tuple[RegionTreeEntry, ...]:
+        """The regions in tree order. With a search, only the ones whose English, Spanish or
+        Portuguese name or whose slug contains it, and the ancestors that lead to them.
+
+        among narrows what can match to those regions, with or without a search. A region that
+        does not match is still shown when a matching one lies below it, as the context that
+        places it, and is not marked as a match.
+        """
+        needle = fold(search)
+        narrowed = bool(needle) or among is not None
+        allowed = None if among is None else set(among)
+        matched = {
+            region_id
+            for region_id in self._order
+            if (not needle or self._matches(region_id, needle))
+            and (allowed is None or region_id in allowed)
+        }
+        shown = self._with_ancestors(matched) if narrowed else set(self._order)
 
         return tuple(
             RegionTreeEntry(
                 summary=self._summary(region_id),
-                matched=bool(needle) and region_id in matched,
+                matched=narrowed and region_id in matched,
                 shown_children=sum(
                     1 for child in self._children.get(region_id, ()) if child in shown
                 ),

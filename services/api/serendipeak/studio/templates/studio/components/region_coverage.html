@@ -1,0 +1,24 @@
+{% with m=coverage.metrics %}
+<section class="coverage" aria-labelledby="coverage-title">
+	<h2 class="coverage__title" id="coverage-title">Spanish names</h2>
+	<p class="coverage__note">The whole taxonomy, not changed by the search or the filter below. “In use” means the region of a published mountain, or a region above one.</p>
+	<div class="coverage__groups">
+		<div class="coverage__group">
+			<h3 class="coverage__subtitle">In use: {{ m.required_total }} region{{ m.required_total|pluralize }}</h3>
+			<dl class="coverage__grid">
+				<div><dt>With a Spanish name</dt><dd><span class="numeric">{{ m.required_translated }}</span> of <span class="numeric">{{ m.required_total }}</span> <span class="coverage__percent">{{ coverage.required_percent }}</span></dd></div>
+				<div><dt>Without one</dt><dd class="numeric">{{ m.required_missing }}</dd></div>
+				<div><dt>Needing review</dt><dd class="numeric">{{ m.required_needing_review }}</dd></div>
+			</dl>
+		</div>
+		<div class="coverage__group">
+			<h3 class="coverage__subtitle">All {{ m.total }} region{{ m.total|pluralize }}</h3>
+			<dl class="coverage__grid">
+				<div><dt>With a Spanish name</dt><dd class="numeric">{{ m.translated }}</dd></div>
+				<div><dt>Without one</dt><dd class="numeric">{{ m.missing }}</dd></div>
+				<div><dt>Needing review</dt><dd class="numeric">{{ m.needing_review }}</dd></div>
+			</dl>
+		</div>
+	</div>
+</section>
+{% endwith %}

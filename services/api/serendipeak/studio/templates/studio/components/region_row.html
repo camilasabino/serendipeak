@@ -3,6 +3,8 @@
 	<span class="region-node__slug">{{ row.summary.slug }}</span>
 </span>
 {% include "studio/components/localized.html" with items=row.translations %}
+{% if narrowed and not row.matched %}<span class="region-node__context">Context only</span>{% endif %}
+{% if row.indicators %}<span class="region-node__spanish">{% for badge in row.indicators %}<span class="status status--{{ badge.key }}">{{ badge.label }}</span> {% endfor %}<a class="region-node__translation-link" href="{% url 'studio:region_translation' row.summary.slug %}">Spanish name<span class="visually-hidden"> of {{ row.summary.region.name.en }}</span></a></span>{% endif %}
 <span class="region-node__meta">
 	<span class="region-node__count"><span class="numeric">{{ row.summary.direct_mountains }}</span> direct</span>
 	<span class="region-node__count"><span class="numeric">{{ row.summary.subtree_mountains }}</span> in total</span>

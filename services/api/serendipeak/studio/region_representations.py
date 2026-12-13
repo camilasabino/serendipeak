@@ -5,10 +5,18 @@ from serendipeak.catalog.list_mountain_regions import MountainRegionTree
 from serendipeak.catalog.ports import RegionMountain
 from serendipeak.catalog.region_directory import MoveImpact, RegionSummary
 from serendipeak.catalog.regions import PATH_SEPARATOR
+from serendipeak.catalog.translation_coverage import RegionTranslationFilter
 from serendipeak.catalog.translations import RegionTranslationState
 from serendipeak.studio import region_messages as messages
 from serendipeak.studio.region_translation_representations import review_of
 from serendipeak.studio.representations import LANGUAGES, status_presentation
+from serendipeak.studio.translation_coverage_representations import (
+    REGION_FILTERS,
+    region_coverage_summary,
+    region_indicators,
+    region_translation_chips,
+)
+from serendipeak.studio.translation_representations import Indicator
 
 
 def wikidata_url(wikidata_id: str | None) -> str | None:
@@ -35,6 +43,8 @@ class TreeRow:
     closers: range
     translations: list[dict]
     wikidata_url: str | None
+    # The Spanish name's state, read from the translation records.
+    indicators: list[Indicator]
 
 
 def tree_rows(tree: MountainRegionTree) -> list[TreeRow]:
@@ -52,18 +62,28 @@ def tree_rows(tree: MountainRegionTree) -> list[TreeRow]:
                 closers=range(0 if has_children else depth - next_depth),
                 translations=translations(entry.summary),
                 wikidata_url=wikidata_url(entry.summary.region.wikidata_id),
+                indicators=region_indicators(tree.translations.get(entry.summary.id)),
             )
         )
 
     return rows
 
 
-def list_context(tree: MountainRegionTree, search: str, can_write: bool) -> dict:
+def list_context(
+    tree: MountainRegionTree,
+    search: str,
+    can_write: bool,
+    translation: RegionTranslationFilter | None = None,
+) -> dict:
     return {
         "rows": tree_rows(tree),
         "search": search,
+        "translation_key": "" if translation is None else REGION_FILTERS[translation].key,
+        "translation_chips": region_translation_chips(tree, translation, search=search),
+        "coverage": region_coverage_summary(tree.metrics),
         "total": tree.total,
         "matches": tree.matches,
+        "narrowed": bool(search.strip()) or translation is not None,
         "can_write": can_write,
     }
 

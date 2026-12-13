@@ -1886,3 +1886,105 @@ summary.region-node__row:focus-visible {
 .translation-panel ~ .panel__note {
 	margin-top: var(--sp-space-3);
 }
+
+/* Translation coverage on the mountain and region lists */
+.coverage {
+	margin-bottom: var(--sp-space-5);
+	padding: var(--sp-space-4);
+	border: 1px solid var(--sp-rule-on-paper);
+	border-radius: var(--sp-radius);
+	background: var(--sp-surface-card);
+}
+
+.coverage__title {
+	font-size: 1rem;
+	font-weight: 600;
+}
+
+.coverage__subtitle {
+	font-size: var(--sp-text-ui);
+	font-weight: 600;
+}
+
+.coverage__note {
+	margin-bottom: var(--sp-space-2);
+	color: var(--sp-text-muted);
+	font-size: 0.8125rem;
+}
+
+.coverage__groups {
+	display: grid;
+	gap: var(--sp-space-4) var(--sp-space-5);
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+	margin-top: var(--sp-space-3);
+}
+
+.coverage__group {
+	min-width: 0;
+}
+
+.coverage__grid {
+	display: grid;
+	gap: var(--sp-space-2) var(--sp-space-4);
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.75rem), 1fr));
+	margin: 0;
+}
+
+.coverage__grid dt {
+	color: var(--sp-text-muted);
+	font-size: 0.8125rem;
+}
+
+.coverage__grid dd {
+	margin: 0;
+	font-size: var(--sp-text-ui);
+	font-weight: 600;
+}
+
+.coverage__percent {
+	color: var(--sp-text-muted);
+	font-weight: 400;
+}
+
+.mountain-row__translation {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--sp-space-2) var(--sp-space-3);
+	min-width: 0;
+	overflow-wrap: anywhere;
+	grid-column: 1 / -1;
+}
+
+.mountain-row__translation-title {
+	color: var(--sp-text-muted);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.mountain-row__translation .badges {
+	margin: 0;
+}
+
+.mountain-row__translation-link {
+	font-size: var(--sp-text-ui);
+}
+
+.region-node__spanish {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.25rem var(--sp-space-2);
+}
+
+.region-node__translation-link {
+	font-size: 0.8125rem;
+}
+
+.region-node__context {
+	color: var(--sp-text-muted);
+	font-size: 0.8125rem;
+	font-style: italic;
+}

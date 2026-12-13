@@ -5,6 +5,7 @@ from django.urls import reverse
 from serendipeak.catalog.description import DESCRIPTION_MAX_WORDS, word_count
 from serendipeak.catalog.entities import Mountain, MountainStatus
 from serendipeak.catalog.summary import SUMMARY_MAX_LENGTH
+from serendipeak.catalog.translation_coverage import text_needing_review
 from serendipeak.catalog.translations import (
     MountainTranslationState,
     MountainTranslationText,
@@ -77,15 +78,7 @@ def field_indicator(
 def _needing_review(
     state: MountainTranslationState, text: MountainTranslationText | None
 ) -> tuple[TranslatedField, ...]:
-    if text is None:
-        return ()
-
-    return tuple(
-        field
-        for field in TranslatedField
-        if field_indicator(state, text, field).key == "review"
-        and field_indicator(state, text, field) is not TEXT_RETAINED
-    )
+    return () if text is None else text_needing_review(text, state.source)
 
 
 def state_label(state: MountainTranslationState) -> str:

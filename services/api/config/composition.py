@@ -18,6 +18,7 @@ from serendipeak.catalog.bootstrap.prepare_geography_input import PrepareGeograp
 from serendipeak.catalog.bootstrap.verify_catalog_snapshot import VerifyCatalogSnapshot
 from serendipeak.catalog.change_mountain_camera import ChangeMountainCamera
 from serendipeak.catalog.change_mountain_location import ChangeMountainLocation
+from serendipeak.catalog.check_translations import CheckTranslations
 from serendipeak.catalog.create_mountain import CreateMountain
 from serendipeak.catalog.create_mountain_region import CreateMountainRegion
 from serendipeak.catalog.deactivate_mountain import DeactivateMountain
@@ -87,6 +88,7 @@ from serendipeak.persistence.mountain_repository import DjangoMountainRepository
 from serendipeak.persistence.mountain_status_store import DjangoMountainStatusStore
 from serendipeak.persistence.mountain_translation_store import DjangoMountainTranslationStore
 from serendipeak.persistence.mountain_update_store import DjangoMountainUpdateStore
+from serendipeak.persistence.translation_coverage_reader import DjangoTranslationCoverageReader
 from serendipeak.persistence.user_reader import DjangoUserReader
 from serendipeak.persistence.user_store import DjangoUserStore
 from serendipeak.tokens.signed_preview_tokens import SignedPreviewTokens
@@ -132,6 +134,10 @@ def build_check_catalog() -> CheckCatalog:
     return CheckCatalog(DjangoCatalogStore())
 
 
+def build_check_translations() -> CheckTranslations:
+    return CheckTranslations(DjangoTranslationCoverageReader(), DjangoCatalogStore())
+
+
 def build_get_mountain_by_slug() -> GetMountainBySlug:
     return GetMountainBySlug(DjangoMountainRepository())
 
@@ -141,7 +147,7 @@ def build_get_mountain_index() -> GetMountainIndex:
 
 
 def build_list_mountains() -> ListMountains:
-    return ListMountains(DjangoMountainCatalogReader())
+    return ListMountains(DjangoMountainCatalogReader(), DjangoTranslationCoverageReader())
 
 
 def build_get_mountain_detail() -> GetMountainDetail:
@@ -153,7 +159,7 @@ def build_get_mountain_form_options() -> GetMountainFormOptions:
 
 
 def build_list_mountain_regions() -> ListMountainRegions:
-    return ListMountainRegions(DjangoMountainRegionReader())
+    return ListMountainRegions(DjangoMountainRegionReader(), DjangoTranslationCoverageReader())
 
 
 def build_get_mountain_region() -> GetMountainRegion:

@@ -272,8 +272,8 @@ def test_the_list_costs_the_same_queries_for_one_mountain_and_for_many(db, viewe
         )
     )
 
-    # The session, the user and the three reads of the catalog.
-    assert query_count(viewer_client, LIST_URL) == 5
+    # The session, the user, the three reads of the catalog and the one of the translations.
+    assert query_count(viewer_client, LIST_URL) == 6
 
 
 def test_the_list_is_private_and_not_indexed(catalog, viewer_client):

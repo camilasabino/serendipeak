@@ -28,7 +28,9 @@ from serendipeak.catalog.translations import (
     MountainRegionTranslation,
     MountainTranslation,
     MountainTranslationDraft,
+    MountainTranslationState,
     MountainTranslationText,
+    SourceText,
     mirrored_texts,
 )
 from serendipeak.discovery.entities import ArchivedDiscovery, ArchivedMountain, DailyMountain
@@ -396,6 +398,67 @@ def _translation_text(record) -> MountainTranslationText:
 
 def _text_columns(text: MountainTranslationText) -> dict[str, str | None]:
     return {column: getattr(text, column) for column in TEXT_COLUMNS}
+
+
+TRANSLATION_STATE_FIELDS = (
+    "name_en",
+    "summary_en",
+    "description_en",
+    "published__published_at",
+    "working__created_at",
+    "working__updated_at",
+    *(f"published__{column}" for column in TEXT_COLUMNS),
+    *(f"working__{column}" for column in TEXT_COLUMNS),
+)
+
+
+def with_translation_relations(queryset, locale: str):
+    """Join the published translation and the draft of locale to the mountains of a queryset by
+    primary key, as the relations published and working that TRANSLATION_STATE_FIELDS reads."""
+    return queryset.annotate(
+        published=FilteredRelation("translations", condition=Q(translations__locale=locale)),
+        working=FilteredRelation(
+            "translation_drafts", condition=Q(translation_drafts__locale=locale)
+        ),
+    )
+
+
+def to_translation_state(
+    mountain_id: UUID, locale: str, row: Mapping[str, object]
+) -> MountainTranslationState:
+    """The state of one mountain from a values() row of TRANSLATION_STATE_FIELDS, all of the
+    same instant."""
+    published = None
+    if row["published__published_at"] is not None:
+        published = MountainTranslation(
+            locale=locale,
+            text=_relation_text(row, "published"),
+            published_at=row["published__published_at"],
+        )
+    draft = None
+    if row["working__updated_at"] is not None:
+        draft = MountainTranslationDraft(
+            locale=locale,
+            text=_relation_text(row, "working"),
+            created_at=row["working__created_at"],
+            updated_at=row["working__updated_at"],
+        )
+
+    return MountainTranslationState(
+        mountain_id=mountain_id,
+        locale=locale,
+        source=SourceText(
+            name=row["name_en"], summary=row["summary_en"], description=row["description_en"]
+        ),
+        published=published,
+        draft=draft,
+    )
+
+
+def _relation_text(row: Mapping[str, object], relation: str) -> MountainTranslationText:
+    return MountainTranslationText(
+        **{column: row[f"{relation}__{column}"] for column in TEXT_COLUMNS}
+    )
 
 
 def to_mountain_translation(record: MountainTranslationRecord) -> MountainTranslation:

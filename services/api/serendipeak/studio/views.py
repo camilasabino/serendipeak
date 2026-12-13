@@ -17,6 +17,7 @@ from serendipeak.studio import (
     security_log,
     translation_representations,
 )
+from serendipeak.studio import translation_coverage_representations as coverage
 from serendipeak.studio.access import is_studio_path
 from serendipeak.studio.client_address import client_address
 from serendipeak.studio.forms import StudioAuthenticationForm, StudioPasswordChangeForm
@@ -127,20 +128,30 @@ class MountainListView(View):
     def get(self, request):
         search = request.GET.get("q", "").strip()[:SEARCH_MAX_LENGTH]
         status = representations.STATUS_BY_KEY.get(request.GET.get("status", ""))
-        listing = self.list_mountains.execute(status=status, search=search)
+        translation = coverage.MOUNTAIN_FILTER_BY_KEY.get(request.GET.get("translation", ""))
+        listing = self.list_mountains.execute(status=status, search=search, translation=translation)
+        status_key = "" if status is None else representations.status_presentation(status).key
+        translation_key = "" if translation is None else coverage.MOUNTAIN_FILTERS[translation].key
 
         return render(
             request,
             "studio/mountain_list.html",
             {
-                "rows": representations.list_rows(listing, self.media_base_url),
-                "chips": representations.filter_chips(listing, status, search),
+                "rows": coverage.mountain_rows(listing, self.media_base_url),
+                "chips": representations.filter_chips(listing, status, search, translation_key),
+                "translation_chips": coverage.mountain_translation_chips(
+                    listing, translation, search=search, status_key=status_key
+                ),
+                "coverage": coverage.mountain_coverage_summary(listing.metrics),
                 "search": search,
-                "status_key": ""
-                if status is None
-                else representations.status_presentation(status).key,
+                "status_key": status_key,
+                "translation_key": translation_key,
+                "clear_query": coverage.mountain_query(
+                    search="", status_key=status_key, translation=translation
+                ),
                 "total": listing.total,
-                "filtered": bool(search or status),
+                "catalog_total": listing.metrics.total,
+                "filtered": bool(search or status or translation),
                 "can_write": Role(request.user.role).can_write,
             },
         )

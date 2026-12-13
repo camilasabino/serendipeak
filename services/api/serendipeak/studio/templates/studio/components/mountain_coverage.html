@@ -1,0 +1,31 @@
+{% with m=coverage.metrics %}
+<section class="coverage" aria-labelledby="coverage-title">
+	<h2 class="coverage__title" id="coverage-title">Spanish coverage</h2>
+	<p class="coverage__note">The whole catalog, not changed by the search or the filters below.</p>
+	<div class="coverage__groups">
+		<div class="coverage__group">
+			<h3 class="coverage__subtitle">Launch: {{ m.public_total }} published mountain{{ m.public_total|pluralize }}</h3>
+			<p class="coverage__note">Unlisted and draft mountains are not counted here.</p>
+			<dl class="coverage__grid">
+				<div><dt>With a published translation</dt><dd><span class="numeric">{{ m.public_published }}</span> of <span class="numeric">{{ m.public_total }}</span> <span class="coverage__percent">{{ coverage.published_percent }}</span></dd></div>
+				<div><dt>Complete, valid and current</dt><dd><span class="numeric">{{ m.public_published_current }}</span> of <span class="numeric">{{ m.public_total }}</span> <span class="coverage__percent">{{ coverage.current_percent }}</span></dd></div>
+				<div><dt>Without a published translation</dt><dd class="numeric">{{ m.public_not_published }}</dd></div>
+			</dl>
+		</div>
+		<div class="coverage__group">
+			<h3 class="coverage__subtitle">Editorial work: all {{ m.total }} mountain{{ m.total|pluralize }}, any status</h3>
+			<p class="coverage__note">The first four add up to the total. The rest overlap them.</p>
+			<dl class="coverage__grid">
+				<div><dt>Not translated</dt><dd class="numeric">{{ m.not_translated }}</dd></div>
+				<div><dt>Draft only</dt><dd class="numeric">{{ m.draft_only }}</dd></div>
+				<div><dt>Published</dt><dd class="numeric">{{ m.published }}</dd></div>
+				<div><dt>Published, with draft</dt><dd class="numeric">{{ m.published_with_draft }}</dd></div>
+				<div><dt>Drafts ready to publish</dt><dd class="numeric">{{ m.drafts_ready }}</dd></div>
+				<div><dt>Drafts blocked</dt><dd class="numeric">{{ m.drafts_blocked }}</dd></div>
+				<div><dt>Published text needing review</dt><dd class="numeric">{{ m.published_needing_review }}</dd></div>
+				<div><dt>Draft text needing review</dt><dd class="numeric">{{ m.drafts_needing_review }}</dd></div>
+			</dl>
+		</div>
+	</div>
+</section>
+{% endwith %}

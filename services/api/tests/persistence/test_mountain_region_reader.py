@@ -3,6 +3,7 @@ import pytest
 from serendipeak.catalog.get_mountain_region import GetMountainRegion
 from serendipeak.catalog.list_mountain_regions import ListMountainRegions
 from serendipeak.persistence.mountain_region_reader import DjangoMountainRegionReader
+from serendipeak.persistence.translation_coverage_reader import DjangoTranslationCoverageReader
 from tests.support.records import mountain_record, save_region
 from tests.support.region_taxonomy import id_of, region
 
@@ -71,10 +72,11 @@ def test_a_region_page_without_mountains_is_one_statement(django_assert_num_quer
 
 
 @pytest.mark.parametrize("regions", [1, 60])
-def test_the_tree_is_one_statement_whatever_it_holds(django_assert_num_queries, regions):
+def test_the_tree_is_two_statements_whatever_it_holds(django_assert_num_queries, regions):
     populate(regions)
 
-    with django_assert_num_queries(1):
-        tree = ListMountainRegions(READER).execute()
+    # One for the regions with their mountain counts, one for their Spanish names.
+    with django_assert_num_queries(2):
+        tree = ListMountainRegions(READER, DjangoTranslationCoverageReader()).execute()
 
     assert len(tree.entries) == regions

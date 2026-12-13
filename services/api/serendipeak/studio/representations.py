@@ -155,7 +155,12 @@ def list_rows(listing: MountainList, media_base_url: str) -> list[dict]:
     ]
 
 
-def filter_chips(listing: MountainList, selected: MountainStatus | None, search: str) -> list[dict]:
+def filter_chips(
+    listing: MountainList,
+    selected: MountainStatus | None,
+    search: str,
+    translation_key: str = "",
+) -> list[dict]:
     options = [(None, "All", listing.total)] + [
         (status, presentation.label, listing.counts[status])
         for status, presentation in STATUS_PRESENTATION.items()
@@ -166,18 +171,20 @@ def filter_chips(listing: MountainList, selected: MountainStatus | None, search:
             "label": label,
             "count": count,
             "current": status is selected,
-            "query": _query(status, search),
+            "query": _query(status, search, translation_key),
         }
         for status, label, count in options
     ]
 
 
-def _query(status: MountainStatus | None, search: str) -> str:
+def _query(status: MountainStatus | None, search: str, translation_key: str) -> str:
     pairs = {}
     if search:
         pairs["q"] = search
     if status is not None:
         pairs["status"] = status_presentation(status).key
+    if translation_key:
+        pairs["translation"] = translation_key
 
     return urlencode(pairs)
 

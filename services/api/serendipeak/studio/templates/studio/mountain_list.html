@@ -7,13 +7,16 @@
 		{% if can_write %}<a class="button" href="{% url 'studio:mountain_new' %}">New mountain</a>{% endif %}
 	</header>
 
+	{% include "studio/components/mountain_coverage.html" %}
+
 	<form class="search" method="get" action="{% url 'studio:mountain_list' %}" role="search">
 		<label class="field__label" for="mountain-search">Search by name or slug</label>
 		<div class="search__controls">
 			<input id="mountain-search" name="q" type="search" value="{{ search }}" maxlength="100" autocomplete="off">
 			{% if status_key %}<input type="hidden" name="status" value="{{ status_key }}">{% endif %}
+			{% if translation_key %}<input type="hidden" name="translation" value="{{ translation_key }}">{% endif %}
 			<button class="button" type="submit">Search</button>
-			{% if search %}<a class="button button--quiet" href="{% url 'studio:mountain_list' %}{% if status_key %}?status={{ status_key }}{% endif %}">Clear search</a>{% endif %}
+			{% if search %}<a class="button button--quiet" href="{% url 'studio:mountain_list' %}{% if clear_query %}?{{ clear_query }}{% endif %}">Clear search</a>{% endif %}
 		</div>
 	</form>
 
@@ -27,7 +30,17 @@
 		</ul>
 	</nav>
 
-	<p class="result-count" role="status">{% if rows %}Showing {{ rows|length }} of {{ total }} mountain{{ total|pluralize }}{% if search %} matching “{{ search }}”{% endif %}.{% endif %}</p>
+	<nav class="chips" aria-label="Filter by Spanish translation">
+		<ul class="chips__list">
+			{% for chip in translation_chips %}
+				<li>
+					<a class="chip" href="{% url 'studio:mountain_list' %}{% if chip.query %}?{{ chip.query }}{% endif %}"{% if chip.current %} aria-current="true"{% endif %}{% if chip.meaning %} title="{{ chip.meaning }}"{% endif %}>{{ chip.label }} <span class="chip__count numeric">{{ chip.count }}</span></a>
+				</li>
+			{% endfor %}
+		</ul>
+	</nav>
+
+	<p class="result-count" role="status">{% if rows %}Showing {{ rows|length }} of {{ total }} mountain{{ total|pluralize }}{% if search %} matching “{{ search }}”{% endif %}{% if translation_key %} in the selected translation state{% endif %}.{% if filtered %} The catalog has {{ catalog_total }}.{% endif %}{% endif %}</p>
 
 	{% if rows %}
 		<ul class="mountain-rows">
@@ -62,13 +75,25 @@
 							{% endif %}
 						{% endif %}
 					</div>
+					{% if row.translation %}
+						<div class="mountain-row__translation">
+							<p class="mountain-row__translation-title">Spanish</p>
+							<p class="badges">{% for badge in row.translation.badges %}<span class="status status--{{ badge.key }}">{{ badge.label }}</span> {% endfor %}</p>
+							{% if row.translation.blockers %}
+								<p class="readiness readiness--blocked">Draft blocked: {{ row.translation.blockers }} issue{{ row.translation.blockers|pluralize }}</p>
+							{% elif row.translation.ready %}
+								<p class="readiness readiness--ready">Draft ready to publish</p>
+							{% endif %}
+							<a class="mountain-row__translation-link" href="{% url 'studio:mountain_translation' row.slug %}">Spanish translation<span class="visually-hidden"> of {{ row.name }}</span></a>
+						</div>
+					{% endif %}
 				</li>
 			{% endfor %}
 		</ul>
 	{% elif filtered %}
 		<section class="panel panel--narrow" aria-labelledby="empty-title">
 			<h2 class="panel__title" id="empty-title">No mountains match</h2>
-			<p>Nothing in the catalog matches this search and filter. Try a different name or show all statuses.</p>
+			<p>Nothing in the catalog matches this search and these filters. Try a different name, or show all statuses and translations.</p>
 			<a class="button button--quiet" href="{% url 'studio:mountain_list' %}">Show all mountains</a>
 		</section>
 	{% else %}

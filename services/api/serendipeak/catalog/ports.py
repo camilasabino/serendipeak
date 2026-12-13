@@ -24,6 +24,10 @@ from serendipeak.catalog.region_changes import MountainRegionUpdate, NewMountain
 from serendipeak.catalog.regions import MountainRegion
 from serendipeak.catalog.relocation import RelocationOutcome, RelocationRule
 from serendipeak.catalog.status_transitions import Gate, StatusTransition
+from serendipeak.catalog.translation_coverage import (
+    MountainTranslationCoverage,
+    RegionTranslationCoverage,
+)
 from serendipeak.catalog.translations import MountainTranslationState, RegionTranslationState
 
 
@@ -292,6 +296,22 @@ class MountainTranslationStore(Protocol):
 
         Raises UnknownMountain, and whatever change raises, writing nothing.
         """
+
+
+class TranslationCoverageReader(Protocol):
+    """Reads of every mountain's and region's translation state in one locale, for the screens
+    and audits that look at the whole catalog. Neither operation locks, and each is one read of
+    its own instant."""
+
+    def read_mountains(self, locale: str) -> Sequence[MountainTranslationCoverage]:
+        """Return every mountain, of any status, with its published translation and draft in
+        locale beside its current English, ordered by slug. Returns an empty sequence for an
+        empty catalog."""
+
+    def read_regions(self, locale: str) -> Sequence[RegionTranslationCoverage]:
+        """Return every region with its translation in locale and the number of published
+        mountains that point at it directly, ordered by slug. Returns an empty sequence for an
+        empty taxonomy."""
 
 
 class RegionTranslationStore(Protocol):

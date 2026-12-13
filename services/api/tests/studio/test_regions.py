@@ -307,20 +307,21 @@ class TestQueries:
         )
 
     @pytest.mark.parametrize(("regions", "mountains"), [(1, 1), (60, 3)])
-    def test_the_tree_costs_one_statement_for_the_regions_whatever_the_size(
+    def test_the_tree_costs_two_statements_for_the_regions_whatever_the_size(
         self, db, viewer_client, regions, mountains
     ):
         self.populate(regions, mountains)
 
         total, statements = self.count(viewer_client, LIST_URL)
 
+        # The taxonomy with its mountain counts, and the Spanish names beside it.
         regional = [sql for sql in statements if "mountain_region" in sql]
-        assert len(regional) == 1
+        assert len(regional) == 2
         assert not [
             sql for sql in statements if 'FROM "mountain"' in sql and "mountain_region" not in sql
         ]
         # The session and the signed-in user are read on every page.
-        assert total == 3
+        assert total == 4
 
     @pytest.mark.parametrize(("regions", "mountains"), [(1, 1), (60, 3)])
     def test_a_region_page_costs_two_statements_for_the_taxonomy_and_one_for_the_translation(
@@ -342,4 +343,4 @@ class TestQueries:
         with CaptureQueriesContext(connection) as captured:
             viewer_client.get(LIST_URL, {"q": "node 5"})
 
-        assert len(captured) == 3
+        assert len(captured) == 4

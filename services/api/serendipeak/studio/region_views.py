@@ -32,6 +32,7 @@ from serendipeak.studio import region_messages as texts
 from serendipeak.studio import region_representations as representations
 from serendipeak.studio.region_forms import RegionForm, RegionMoveForm
 from serendipeak.studio.region_refusals import name_taken_message, refuse_in_form
+from serendipeak.studio.translation_coverage_representations import REGION_FILTER_BY_KEY
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,12 +71,15 @@ class RegionListView(View):
 
     def get(self, request):
         search = request.GET.get("q", "").strip()[:SEARCH_MAX_LENGTH]
-        tree = self.administration.list_regions.execute(search=search)
+        translation = REGION_FILTER_BY_KEY.get(request.GET.get("translation", ""))
+        tree = self.administration.list_regions.execute(search=search, translation=translation)
 
         return render(
             request,
             "studio/region_list.html",
-            representations.list_context(tree, search, Role(request.user.role).can_write),
+            representations.list_context(
+                tree, search, Role(request.user.role).can_write, translation
+            ),
         )
 
 

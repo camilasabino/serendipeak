@@ -870,6 +870,26 @@ class InMemoryRegionTranslationStore:
         }
 
 
+class InMemoryTranslationCoverageReader:
+    """Holds the coverage entries it is given and counts the reads of each kind."""
+
+    def __init__(self, mountains=(), regions=()):
+        self._mountains = tuple(mountains)
+        self._regions = tuple(regions)
+        self.mountain_reads = 0
+        self.region_reads = 0
+
+    def read_mountains(self, locale):
+        self.mountain_reads += 1
+
+        return self._mountains
+
+    def read_regions(self, locale):
+        self.region_reads += 1
+
+        return self._regions
+
+
 class InMemoryMountainRegionReader:
     """Holds the regions and the mountains it is given, as a RegionMountain each. read_all and
     list_mountains count the calls, so a test can see how many reads a screen made."""

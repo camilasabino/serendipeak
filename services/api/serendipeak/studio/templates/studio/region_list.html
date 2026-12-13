@@ -9,23 +9,36 @@
 
 	<p class="lede">The geographic hierarchy that mountains belong to. A mountain points at one region, and its path is that region with the ones above it. “Direct” counts the mountains of the region itself; “in total” adds those of every region below it.</p>
 
+	{% include "studio/components/region_coverage.html" %}
+
 	<form class="search" method="get" action="{% url 'studio:region_list' %}" role="search">
 		<label class="field__label" for="region-search">Search by name in any language, or by slug</label>
 		<div class="search__controls">
 			<input id="region-search" name="q" type="search" value="{{ search }}" maxlength="100" autocomplete="off">
+			{% if translation_key %}<input type="hidden" name="translation" value="{{ translation_key }}">{% endif %}
 			<button class="button" type="submit">Search</button>
-			{% if search %}<a class="button button--quiet" href="{% url 'studio:region_list' %}">Clear search</a>{% endif %}
+			{% if search %}<a class="button button--quiet" href="{% url 'studio:region_list' %}{% if translation_key %}?translation={{ translation_key }}{% endif %}">Clear search</a>{% endif %}
 		</div>
 	</form>
 
-	<p class="result-count" role="status">{% if rows %}{% if search %}{{ matches }} region{{ matches|pluralize }} match{{ matches|pluralize:"es," }} “{{ search }}”, shown with the regions above {{ matches|pluralize:"it,them" }}.{% else %}{{ total }} region{{ total|pluralize }}.{% endif %}{% endif %}</p>
+	<nav class="chips" aria-label="Filter by Spanish name">
+		<ul class="chips__list">
+			{% for chip in translation_chips %}
+				<li>
+					<a class="chip" href="{% url 'studio:region_list' %}{% if chip.query %}?{{ chip.query }}{% endif %}"{% if chip.current %} aria-current="true"{% endif %}{% if chip.meaning %} title="{{ chip.meaning }}"{% endif %}>{{ chip.label }} <span class="chip__count numeric">{{ chip.count }}</span></a>
+				</li>
+			{% endfor %}
+		</ul>
+	</nav>
+
+	<p class="result-count" role="status">{% if rows %}{% if narrowed %}{{ matches }} region{{ matches|pluralize }} match{{ matches|pluralize:"es," }}{% if search %} “{{ search }}”{% endif %}{% if translation_key %} in the selected Spanish name state{% endif %}, shown with the regions above {{ matches|pluralize:"it,them" }}.{% else %}{{ total }} region{{ total|pluralize }}.{% endif %}{% endif %}</p>
 
 	{% if rows %}
 		<ul class="region-tree" aria-label="Regions">
 			{% for row in rows %}
 				<li class="region-node{% if row.matched %} region-node--match{% endif %}">
 					{% if row.has_children %}
-						<details class="region-node__details"{% if search %} open{% endif %}>
+						<details class="region-node__details"{% if narrowed %} open{% endif %}>
 							<summary class="region-node__row">{% include "studio/components/region_row.html" %}</summary>
 							<ul class="region-tree__children">
 					{% else %}
@@ -35,10 +48,10 @@
 				{% for _ in row.closers %}</ul></details></li>{% endfor %}
 			{% endfor %}
 		</ul>
-	{% elif search %}
+	{% elif narrowed %}
 		<section class="panel panel--narrow" aria-labelledby="empty-title">
 			<h2 class="panel__title" id="empty-title">No regions match</h2>
-			<p>No region has this text in a name or in its slug.</p>
+			<p>No region matches this search and filter. Try a different name, or show every region.</p>
 			<a class="button button--quiet" href="{% url 'studio:region_list' %}">Show all regions</a>
 		</section>
 	{% else %}
