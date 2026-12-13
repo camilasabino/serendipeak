@@ -36,6 +36,7 @@ describe('the discoveries route', () => {
 		expect(await result).toEqual({
 			props: {
 				archive: { kind: 'page', page: PAGE, before: null },
+				alternates: [],
 				canonicalUrl: 'https://serendipeak.example/discoveries',
 				languages: { choices: [], indexable: true }
 			}
