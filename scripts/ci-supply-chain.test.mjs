@@ -14,6 +14,7 @@ const PINS = {
 	'actions/setup-node': ['249970729cb0ef3589644e2896645e5dc5ba9c38', 'v6.5.0'],
 	'actions/upload-artifact': ['cf430e030ddbb5b0abf93d22962f4752f3646cd9', 'v7.0.2'],
 	'astral-sh/setup-uv': ['37802adc94f370d6bfd71619e3f0bf239e1f3b78', 'v7.6.0'],
+	'codecov/codecov-action': ['303a32d7a59b442fa8d48b6a1cc6825c09c847a5', 'v7.1.1'],
 };
 
 function jobBlock(name) {
@@ -42,7 +43,7 @@ describe('action pins', () => {
 	test('every checkout refuses to persist credentials', () => {
 		const steps = workflow.split(/\n(?=      - )/);
 		const checkouts = steps.filter((step) => step.includes('actions/checkout@'));
-		assert.equal(checkouts.length, 7);
+		assert.equal(checkouts.length, 8);
 		for (const step of checkouts) {
 			assert.match(step, /persist-credentials: false/);
 			assert.doesNotMatch(step, /persist-credentials: true/);

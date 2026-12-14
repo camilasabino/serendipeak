@@ -6,7 +6,25 @@
 
 SerendiPeak is a mountain discovery and exploration experience. Explore the world's mountains through interactive 3D terrain, topographic maps, curated geography and real photography, with one featured mountain every day.
 
-[**Explore SerendiPeak →**](https://serendipeak.com) &nbsp;·&nbsp; [![CI](https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml/badge.svg)](https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml)
+[**Explore SerendiPeak →**](https://serendipeak.com)
+
+<p>
+  <a href="https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml?query=branch%3Amain">
+    <img alt="CI" src="https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml/badge.svg?branch=main" />
+  </a>
+  <a href="https://app.codecov.io/gh/camilasabino/serendipeak">
+    <img alt="Global coverage" src="https://codecov.io/gh/camilasabino/serendipeak/branch/main/graph/badge.svg" />
+  </a>
+</p>
+
+<p>
+  <a href="https://app.codecov.io/gh/camilasabino/serendipeak/flags">
+    <img alt="API coverage" src="https://img.shields.io/codecov/c/github/camilasabino/serendipeak/main?flag=api&label=API" />
+  </a>
+  <a href="https://app.codecov.io/gh/camilasabino/serendipeak/flags">
+    <img alt="Web coverage" src="https://img.shields.io/codecov/c/github/camilasabino/serendipeak/main?flag=web&label=Web" />
+  </a>
+</p>
 
 ![The SerendiPeak Atlas: a 3D globe with mountain markers and the Globe / Topo switch, beside filter and sort controls and a list grouped by continent](docs/media/atlas.webp)
 
@@ -221,7 +239,7 @@ npm ci
 npm run contracts:verify
 ```
 
-API tests run against a real PostGIS database rather than mocks. **CI** (GitHub Actions, on pull requests and pushes to `main`) runs commit-message, frozen-contract, API, web (lint, type check, unit tests with coverage, production build and gate, SSR and no-WebGL browser tests) and script checks. Coverage is collected in those existing API and web jobs, summarized on the job and kept for 7 days, including after a failed assertion when the report was written; a passing suite with no report fails the job. No percentage is required, and path routing is unchanged. Real-WebGL coverage is limited to the optional local smoke tests above. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) through Husky and commitlint.
+API tests run against a real PostGIS database rather than mocks. **CI** (GitHub Actions, on pull requests and pushes to `main`) runs commit-message, frozen-contract, API, web (lint, type check, unit tests with coverage, production build and gate, SSR and no-WebGL browser tests) and script checks. Coverage is collected in those existing API and web jobs, summarized on the job and kept for 7 days, including after a failed assertion when the report was written; a passing suite with no report fails the job. A successful report is also uploaded to [Codecov](https://app.codecov.io/gh/camilasabino/serendipeak) for history and the pull request comment. No percentage is required, path routing is unchanged, and Codecov does not gate merging. Real-WebGL coverage is limited to the optional local smoke tests above. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) through Husky and commitlint.
 
 ## Deployment
 

@@ -8,7 +8,25 @@ SerendiPeak es una experiencia para descubrir y explorar montañas. Recorre las 
 
 **Nota:** SerendiPeak está disponible en inglés y en español (<https://serendipeak.com/es>).
 
-[**Explorar SerendiPeak →**](https://serendipeak.com) &nbsp;·&nbsp; [![CI](https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml/badge.svg)](https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml)
+[**Explorar SerendiPeak →**](https://serendipeak.com)
+
+<p>
+  <a href="https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml?query=branch%3Amain">
+    <img alt="CI" src="https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml/badge.svg?branch=main" />
+  </a>
+  <a href="https://app.codecov.io/gh/camilasabino/serendipeak">
+    <img alt="Cobertura global" src="https://codecov.io/gh/camilasabino/serendipeak/branch/main/graph/badge.svg" />
+  </a>
+</p>
+
+<p>
+  <a href="https://app.codecov.io/gh/camilasabino/serendipeak/flags">
+    <img alt="Cobertura de la API" src="https://img.shields.io/codecov/c/github/camilasabino/serendipeak/main?flag=api&label=API" />
+  </a>
+  <a href="https://app.codecov.io/gh/camilasabino/serendipeak/flags">
+    <img alt="Cobertura web" src="https://img.shields.io/codecov/c/github/camilasabino/serendipeak/main?flag=web&label=Web" />
+  </a>
+</p>
 
 ![El Atlas de SerendiPeak: un globo 3D con marcadores de montañas y el selector Globo / Topo, junto a los controles de filtro y orden y una lista agrupada por continente](docs/media/atlas.webp)
 
@@ -223,7 +241,7 @@ npm ci
 npm run contracts:verify
 ```
 
-Las pruebas de la API se ejecutan contra una base de datos PostGIS real en lugar de mocks. **CI** (GitHub Actions, en pull requests y pushes a `main`) ejecuta verificaciones de mensajes de commit, del contrato congelado, de la API, de la web (lint, verificación de tipos, pruebas unitarias con cobertura, build de producción y su gate, pruebas de navegador de SSR y sin WebGL) y de los scripts. La cobertura se recoge en esos jobs existentes de API y web, se resume en el job y se conserva 7 días; no se exige ningún porcentaje, y el enrutado por rutas no cambia. La cobertura con WebGL real se limita a las pruebas smoke locales y opcionales descritas arriba. Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/) mediante Husky y commitlint.
+Las pruebas de la API se ejecutan contra una base de datos PostGIS real en lugar de mocks. **CI** (GitHub Actions, en pull requests y pushes a `main`) ejecuta verificaciones de mensajes de commit, del contrato congelado, de la API, de la web (lint, verificación de tipos, pruebas unitarias con cobertura, build de producción y su gate, pruebas de navegador de SSR y sin WebGL) y de los scripts. La cobertura se recoge en esos jobs existentes de API y web, se resume en el job y se conserva 7 días. Un reporte exitoso también se envía a [Codecov](https://app.codecov.io/gh/camilasabino/serendipeak) para el historial y el comentario del pull request. No se exige ningún porcentaje, el enrutado por rutas no cambia, y Codecov no condiciona la integración. La cobertura con WebGL real se limita a las pruebas smoke locales y opcionales descritas arriba. Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/) mediante Husky y commitlint.
 
 ## Despliegue
 

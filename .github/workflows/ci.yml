@@ -102,6 +102,8 @@ jobs:
     name: API
     needs: changes
     if: needs.changes.outputs.api == 'true'
+    outputs:
+      codecov_upload: ${{ steps.codecov-upload.outcome }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -211,10 +213,36 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      # Informational only. Upload runs only after a valid repository-relative report.
+      - name: Prepare API coverage for Codecov
+        id: codecov-lcov
+        if: ${{ success() && steps.unit.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: .
+        run: node scripts/prepare-codecov-lcov.mjs services/api/coverage/lcov.info services/api "$RUNNER_TEMP/lcov-api.info"
+
+      - name: Upload API coverage to Codecov
+        id: codecov-upload
+        if: ${{ success() && steps.unit.outcome == 'success' && steps.codecov-lcov.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          disable_search: true
+          fail_ci_if_error: true
+          files: ${{ runner.temp }}/lcov-api.info
+          flags: api
+          name: api
+          override_commit: ${{ github.event.pull_request.head.sha || github.sha }}
+          override_pr: ${{ github.event.pull_request.number || '' }}
+
   web:
     name: Web
     needs: changes
     if: needs.changes.outputs.web == 'true'
+    outputs:
+      codecov_upload: ${{ steps.codecov-upload.outcome }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -262,6 +290,31 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      # Informational only. Upload runs only after a valid repository-relative report.
+      # This precedes the build so a later browser failure still publishes a passed suite.
+      - name: Prepare web coverage for Codecov
+        id: codecov-lcov
+        if: ${{ success() && steps.unit.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: .
+        run: node scripts/prepare-codecov-lcov.mjs apps/web/coverage/lcov.info apps/web "$RUNNER_TEMP/lcov-web.info"
+
+      - name: Upload web coverage to Codecov
+        id: codecov-upload
+        if: ${{ success() && steps.unit.outcome == 'success' && steps.codecov-lcov.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          disable_search: true
+          fail_ci_if_error: true
+          files: ${{ runner.temp }}/lcov-web.info
+          flags: web
+          name: web
+          override_commit: ${{ github.event.pull_request.head.sha || github.sha }}
+          override_pr: ${{ github.event.pull_request.number || '' }}
+
       - name: Build
         run: npm run build
 
@@ -294,6 +347,46 @@ jobs:
 
       - name: Test the CI, backup and offsite backup scripts
         run: node --test "scripts/*.test.mjs" "services/backup/test/*.test.mjs" "services/offsite-backup/test/*.test.mjs"
+
+  # Informational. Outside the required CI check. One notification after api and web
+  # have settled, and only when every missing flag was skipped by path routing.
+  codecov:
+    name: Codecov
+    needs: [api, web]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Decide whether this commit should notify Codecov
+        id: plan
+        continue-on-error: true
+        env:
+          API_RESULT: ${{ needs.api.result }}
+          API_UPLOAD: ${{ needs.api.outputs.codecov_upload }}
+          WEB_RESULT: ${{ needs.web.result }}
+          WEB_UPLOAD: ${{ needs.web.outputs.codecov_upload }}
+        run: node scripts/codecov-notify.mjs
+
+      - name: Publish Codecov notifications
+        if: ${{ steps.plan.outcome == 'success' && steps.plan.outputs.notify == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: true
+          run_command: send-notifications
+          override_commit: ${{ github.event.pull_request.head.sha || github.sha }}
+          override_pr: ${{ github.event.pull_request.number || '' }}
 
   # Single check for branch protection. A routed job must have succeeded and an unrouted one must
   # have been skipped, so failed, cancelled and unexpectedly skipped jobs all fail the run.

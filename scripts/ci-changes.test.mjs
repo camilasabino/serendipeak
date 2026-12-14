@@ -287,7 +287,7 @@ describe('workflow wiring', () => {
 		assert.equal(occurrences(api, publishIf('services/api/coverage/**')), 1);
 		assert.match(api, /actions\/setup-node@/);
 		assert.doesNotMatch(api, /if: steps\.unit\.outcome == 'success'/);
-		assert.doesNotMatch(api, /continue-on-error/);
+		assert.doesNotMatch(api.split('Prepare API coverage for Codecov')[0], /continue-on-error/);
 
 		assert.match(web, /npm run test:cov/);
 		assert.match(web, /name: coverage-web/);
@@ -299,9 +299,98 @@ describe('workflow wiring', () => {
 		assert.match(web, /npm run test:ssr/);
 		assert.match(web, /npm run test:nogl/);
 		assert.doesNotMatch(web, /test:webgl/);
-		assert.doesNotMatch(web, /continue-on-error/);
+		assert.doesNotMatch(web.split('Prepare web coverage for Codecov')[0], /continue-on-error/);
 
 		assert.doesNotMatch(workflow, /r2_smoke/);
-		assert.doesNotMatch(workflow, /codecov|coveralls|sonarqube/i);
+		assert.doesNotMatch(workflow, /coveralls|sonarqube/i);
+	});
+
+	test('successful coverage uploads one explicit LCOV report and notifies once', () => {
+		const expected = [
+			['api', 'services/api', 'lcov-api.info', 'api'],
+			['web', 'apps/web', 'lcov-web.info', 'web'],
+		];
+		const afterSuite = "${{ success() && steps.unit.outcome == 'success' }}";
+		const afterPrepare =
+			"${{ success() && steps.unit.outcome == 'success' && steps.codecov-lcov.outcome == 'success' }}";
+
+		for (const [job, prefix, report, flag] of expected) {
+			const block = workflow.split(new RegExp(`^  ${job}:$`, 'm'))[1]?.split(/^  \w[\w-]*:$/m)[0];
+			const steps = block.split(/\n(?= {6}- )/);
+			const prepare = steps.find((step) => /Prepare .+ coverage for Codecov/.test(step));
+			const upload = steps.find((step) => /Upload .+ coverage to Codecov/.test(step));
+			const artifact = steps.find((step) => /name: Upload .+ coverage\n/.test(step));
+			const summary = steps.find((step) => /Write .+ coverage summary/.test(step));
+			assert.ok(prepare, `${job} prepare`);
+			assert.ok(upload, `${job} codecov`);
+			assert.match(prepare, /\bid:\s*codecov-lcov\b/, job);
+			assert.match(upload, /\bid:\s*codecov-upload\b/, job);
+			assert.equal(stepIf(prepare, job), afterSuite, job);
+			assert.equal(stepIf(upload, job), afterPrepare, job);
+			assert.match(prepare, /continue-on-error:\s*true/, job);
+			assert.match(upload, /continue-on-error:\s*true/, job);
+			assert.match(upload, /timeout-minutes:\s*5/, job);
+			assert.match(prepare, /working-directory:\s*\./, job);
+			assert.match(
+				prepare,
+				new RegExp(
+					`node scripts/prepare-codecov-lcov\\.mjs ${prefix}/coverage/lcov\\.info ${prefix} "\\$RUNNER_TEMP/${report}"`,
+				),
+				job,
+			);
+			assert.match(upload, /token: \${{ secrets\.CODECOV_TOKEN }}/, job);
+			assert.match(upload, /disable_search:\s*true/, job);
+			assert.match(upload, /fail_ci_if_error:\s*true/, job);
+			assert.doesNotMatch(upload, /fail_ci_if_error:\s*false/, job);
+			assert.ok(upload.includes(`files: \${{ runner.temp }}/${report}`), job);
+			assert.ok(upload.includes(`flags: ${flag}\n`), job);
+			assert.doesNotMatch(upload, /use_oidc|directory:|run_command:/, job);
+			assert.doesNotMatch(summary, /continue-on-error/, job);
+			assert.doesNotMatch(artifact, /continue-on-error/, job);
+			assert.ok(steps.indexOf(artifact) < steps.indexOf(prepare), job);
+			assert.ok(steps.indexOf(prepare) < steps.indexOf(upload), job);
+			assert.match(block, /codecov_upload: \${{ steps\.codecov-upload\.outcome }}/, job);
+			assert.doesNotMatch(block, /codecov-upload\.conclusion/, job);
+			assert.match(upload, /override_commit: \${{ github\.event\.pull_request\.head\.sha \|\| github\.sha }}/, job);
+			assert.match(upload, /override_pr: \${{ github\.event\.pull_request\.number \|\| '' }}/, job);
+		}
+
+		assert.equal(
+			[...workflow.matchAll(/codecov\/codecov-action@[a-f0-9]{40} # v7\.1\.1/g)].length,
+			3,
+		);
+		const notify = workflow.split(/^  codecov:$/m)[1]?.split(/^  \w[\w-]*:$/m)[0];
+		assert.match(notify, /needs: \[api, web\]/);
+		assert.match(notify, /if: \${{ !cancelled\(\) }}/);
+		assert.match(notify, /timeout-minutes:\s*10/);
+		assert.match(notify, /continue-on-error:\s*true/);
+		assert.match(notify, /node scripts\/codecov-notify\.mjs/);
+		assert.match(notify, /API_RESULT: \${{ needs\.api\.result }}/);
+		assert.match(notify, /API_UPLOAD: \${{ needs\.api\.outputs\.codecov_upload }}/);
+		assert.match(notify, /WEB_RESULT: \${{ needs\.web\.result }}/);
+		assert.match(notify, /WEB_UPLOAD: \${{ needs\.web\.outputs\.codecov_upload }}/);
+		assert.match(notify, /run_command:\s*send-notifications/);
+		assert.match(notify, /fail_ci_if_error:\s*true/);
+		assert.doesNotMatch(notify, /fail_ci_if_error:\s*false/);
+		assert.match(
+			notify,
+			/override_commit: \${{ github\.event\.pull_request\.head\.sha \|\| github\.sha }}/,
+		);
+		assert.match(notify, /override_pr: \${{ github\.event\.pull_request\.number \|\| '' }}/);
+		assert.match(
+			notify,
+			/if: \${{ steps\.plan\.outcome == 'success' && steps\.plan\.outputs\.notify == 'true' }}/,
+		);
+		assert.doesNotMatch(notify, /use_oidc|files:|flags:/);
+		assert.equal(workflow.match(/needs: \[changes, commitlint, contracts, api, web, scripts\]/g).length, 1);
+		assert.doesNotMatch(workflow, /id-token:|use_oidc|pull_request_target/);
+		const gate = workflow.split(/^  ci:$/m)[1];
+		assert.doesNotMatch(gate, /codecov/);
 	});
 });
+
+function stepIf(step, label) {
+	const match = step.match(/\n\s+if: (.+)/);
+	assert.ok(match, `${label} if`);
+	return match[1];
+}
