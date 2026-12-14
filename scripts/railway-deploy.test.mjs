@@ -34,6 +34,71 @@ const webCommit = sha('web1');
 const backupCommit = sha('bak1');
 const docs = sha('docs');
 
+// Equality on the parsed host. A trusted name placed in the userinfo, path, query, or a
+// lookalike hostname is a different host and must not select that API.
+function requestHostname(url) {
+	try {
+		return new URL(url).hostname;
+	} catch {
+		return null;
+	}
+}
+
+function isGitHubApiHost(url) {
+	return requestHostname(url) === 'api.github.com';
+}
+
+function isRailwayApiHost(url) {
+	return requestHostname(url) === 'backboard.railway.com';
+}
+
+describe('request host classification', () => {
+	test('recognizes the GitHub and Railway API hosts', () => {
+		assert.equal(isGitHubApiHost('https://api.github.com/repos/acme/app/actions/runs?per_page=1'), true);
+		assert.equal(isGitHubApiHost(new URL('https://api.github.com/repos/acme/app')), true);
+		assert.equal(isRailwayApiHost('https://backboard.railway.com/graphql/v2'), true);
+		assert.equal(isRailwayApiHost(new URL('https://backboard.railway.com/graphql/v2')), true);
+	});
+
+	test('rejects hostnames that only embed a trusted domain', () => {
+		assert.equal(isGitHubApiHost('https://api.github.com.evil.example/hooks'), false);
+		assert.equal(isGitHubApiHost('https://evilapi.github.com/repos/acme/app'), false);
+		assert.equal(isRailwayApiHost('https://backboard.railway.com.attacker.test/graphql/v2'), false);
+		assert.equal(isRailwayApiHost('https://notbackboard.railway.com/graphql/v2'), false);
+		assert.equal(isGitHubApiHost('https://api.github.com@evil.example/repos/acme/app'), false);
+		assert.equal(isRailwayApiHost('https://backboard.railway.com@evil.example/graphql/v2'), false);
+	});
+
+	test('rejects a trusted domain that appears only in the query or fragment', () => {
+		assert.equal(
+			isGitHubApiHost('https://evil.example/callback?next=https://api.github.com/repos/acme/app'),
+			false,
+		);
+		assert.equal(
+			isRailwayApiHost('https://evil.example/hook?url=https://backboard.railway.com/graphql/v2'),
+			false,
+		);
+		assert.equal(isGitHubApiHost('https://evil.example/#https://api.github.com'), false);
+		assert.equal(isRailwayApiHost('https://evil.example/#https://backboard.railway.com'), false);
+	});
+
+	test('rejects malformed URLs instead of treating them as a trusted host', () => {
+		const malformed = [
+			'',
+			'not a url',
+			'https://',
+			'://api.github.com',
+			'api.github.com',
+			'https://api.github.com:notaport',
+		];
+		for (const url of malformed) {
+			assert.equal(requestHostname(url), null);
+			assert.equal(isGitHubApiHost(url), false);
+			assert.equal(isRailwayApiHost(url), false);
+		}
+	});
+});
+
 const history = [
 	{ sha: base, files: ['README.md'] },
 	{ sha: apiCommit, files: ['services/api/serendipeak/catalog/slug.py'] },
@@ -684,7 +749,7 @@ describe('deploy runner', () => {
 		const fetch = async (url, init = {}) => {
 			calls.push({ url, body: init.body, headers: init.headers });
 
-			if (String(url).includes('api.github.com')) {
+			if (isGitHubApiHost(url)) {
 				if (String(url).includes('/actions/variables/RAILWAY_DEPLOY_ENABLED')) {
 					if (options.flagStatus) {
 						return json(options.flagStatus, options.flagBody ?? {});
@@ -816,7 +881,7 @@ describe('deploy runner', () => {
 		assert.equal(result.action, 'ready');
 		assert.equal(result.exitCode, 0);
 		assert.equal(
-			deploy.calls.some((call) => String(call.url).includes('backboard.railway.com')),
+			deploy.calls.some((call) => isRailwayApiHost(call.url)),
 			false,
 		);
 		assert.equal(
@@ -835,7 +900,7 @@ describe('deploy runner', () => {
 		assert.equal(result.reason, 'ci-not-green');
 		assert.equal(result.exitCode, 1);
 		assert.equal(
-			deploy.calls.some((call) => String(call.url).includes('backboard.railway.com')),
+			deploy.calls.some((call) => isRailwayApiHost(call.url)),
 			false,
 		);
 		assert.equal(deploy.mutations(), 0);
@@ -848,7 +913,7 @@ describe('deploy runner', () => {
 
 			assert.equal(result.reason, 'ci-not-green');
 			assert.equal(
-				deploy.calls.some((call) => String(call.url).includes('backboard.railway.com')),
+				deploy.calls.some((call) => isRailwayApiHost(call.url)),
 				false,
 			);
 		}
@@ -859,7 +924,7 @@ describe('deploy runner', () => {
 		assert.equal((await jobs.run('deploy')).reason, 'github-error');
 		assert.equal(jobs.mutations(), 0);
 		assert.equal(
-			jobs.calls.some((call) => String(call.url).includes('backboard.railway.com')),
+			jobs.calls.some((call) => isRailwayApiHost(call.url)),
 			false,
 		);
 
