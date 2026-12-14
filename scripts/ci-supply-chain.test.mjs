@@ -99,10 +99,59 @@ describe('dependabot', () => {
 	});
 
 	test('preserves schedules, cooldown, the Django line, and no automerge', () => {
-		assert.match(dependabot, /day: thursday/);
-		assert.match(dependabot, /day: friday/);
-		assert.match(dependabot, /day: saturday/);
-		assert.equal(dependabot.match(/default-days: 3/g).length, 4);
+		const blocks = dependabot.split(/\n  - package-ecosystem: /).slice(1);
+		assert.equal(blocks.length, 4);
+		const block = (ecosystem, directory) => {
+			const found = blocks.filter(
+				(entry) =>
+					entry.startsWith(`${ecosystem}\n`) &&
+					entry.includes(`\n    directory: ${directory}\n`),
+			);
+			assert.equal(found.length, 1, `${ecosystem} ${directory}`);
+			return found[0];
+		};
+		const semverCooldown = [
+			'    cooldown:',
+			'      default-days: 7',
+			'      semver-major-days: 30',
+			'      semver-minor-days: 14',
+			'      semver-patch-days: 7',
+		].join('\n');
+		const rootNpm = block('npm', '/');
+		const webNpm = block('npm', '/apps/web');
+		const uv = block('uv', '/services/api');
+		const actions = block('github-actions', '/');
+
+		for (const entry of [rootNpm, webNpm, uv, actions]) {
+			assert.match(entry, /\n    schedule:\n      interval: monthly\n/);
+			assert.doesNotMatch(entry, /interval: weekly/);
+			assert.match(entry, /time: '06:00'\n/);
+			assert.match(entry, /timezone: America\/Argentina\/Buenos_Aires\n/);
+			assert.doesNotMatch(entry, /^\s*day:/m);
+			assert.doesNotMatch(entry, /default-days: 3/);
+		}
+		for (const entry of [rootNpm, webNpm, uv]) {
+			assert.ok(entry.includes(semverCooldown), entry.slice(0, 40));
+		}
+		assert.match(actions, /\n    cooldown:\n      default-days: 7\n/);
+		assert.doesNotMatch(actions, /semver-(major|minor|patch)-days:/);
+		assert.equal(dependabot.match(/interval: monthly/g).length, 4);
+		assert.equal(dependabot.match(/default-days: 7/g).length, 4);
+		assert.equal(dependabot.match(/semver-major-days: 30/g).length, 3);
+		assert.equal(dependabot.match(/semver-minor-days: 14/g).length, 3);
+		assert.equal(dependabot.match(/semver-patch-days: 7/g).length, 3);
+		assert.doesNotMatch(dependabot, /^\s*day:/m);
+		assert.doesNotMatch(dependabot, /interval: weekly/);
+		assert.doesNotMatch(dependabot, /default-days: 3/);
+		assert.doesNotMatch(dependabot, /multi-ecosystem-groups/);
+		assert.match(
+			webNpm,
+			/dependency-name: '@types\/node'\n {8}update-types: \['version-update:semver-major'\]/,
+		);
+		assert.match(uv, /dependency-name: django/);
+		assert.match(uv, /version-update:semver-major/);
+		assert.match(uv, /version-update:semver-minor/);
+		assert.match(uv, /django>=6\.1\.2,<6\.2/);
 		assert.match(dependabot, /dependency-name: django/);
 		assert.match(dependabot, /version-update:semver-major/);
 		assert.match(dependabot, /version-update:semver-minor/);
@@ -113,6 +162,19 @@ describe('dependabot', () => {
 	});
 
 	test('the developer reference records the review and merge rules', () => {
+		assert.match(reference, /first day of each month/);
+		assert.match(reference, /06:00 `America\/Argentina\/Buenos_Aires`/);
+		assert.match(
+			reference,
+			/30 days when it is major, 14 days when it is minor and 7 days when it is a patch/,
+		);
+		assert.match(reference, /GitHub Actions uses one 7-day cooldown for every version update/);
+		assert.match(
+			reference,
+			/Security updates stay independent of this schedule and of the cooldown/,
+		);
+		assert.doesNotMatch(reference, /opens weekly update pull requests/);
+		assert.doesNotMatch(reference, /three days after release/);
 		assert.match(reference, /need an explicit review/);
 		assert.match(reference, /No automerge is configured/);
 		assert.match(
