@@ -9,13 +9,15 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-      day: thursday
+      interval: monthly
       time: '06:00'
       timezone: America/Argentina/Buenos_Aires
     open-pull-requests-limit: 5
     cooldown:
-      default-days: 3
+      default-days: 7
+      semver-major-days: 30
+      semver-minor-days: 14
+      semver-patch-days: 7
     commit-message:
       prefix: 'chore(deps)'
       prefix-development: 'chore(deps-dev)'
@@ -35,13 +37,15 @@ updates:
   - package-ecosystem: npm
     directory: /apps/web
     schedule:
-      interval: weekly
-      day: thursday
+      interval: monthly
       time: '06:00'
       timezone: America/Argentina/Buenos_Aires
     open-pull-requests-limit: 5
     cooldown:
-      default-days: 3
+      default-days: 7
+      semver-major-days: 30
+      semver-minor-days: 14
+      semver-patch-days: 7
     commit-message:
       prefix: 'chore(deps)'
       prefix-development: 'chore(deps-dev)'
@@ -98,13 +102,15 @@ updates:
   - package-ecosystem: uv
     directory: /services/api
     schedule:
-      interval: weekly
-      day: friday
+      interval: monthly
       time: '06:00'
       timezone: America/Argentina/Buenos_Aires
     open-pull-requests-limit: 3
     cooldown:
-      default-days: 3
+      default-days: 7
+      semver-major-days: 30
+      semver-minor-days: 14
+      semver-patch-days: 7
     commit-message:
       prefix: 'chore(deps)'
       prefix-development: 'chore(deps-dev)'
@@ -140,13 +146,14 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: saturday
+      interval: monthly
       time: '06:00'
       timezone: America/Argentina/Buenos_Aires
     open-pull-requests-limit: 3
+    # GitHub Actions does not support SemVer-specific cooldown periods, so
+    # default-days applies to every version update.
     cooldown:
-      default-days: 3
+      default-days: 7
     commit-message:
       prefix: 'ci(deps)'
     groups:
