@@ -26,10 +26,10 @@
 		"test:webgl:prod": "npm run cesium:assets && WEBGL_SERVER=production playwright test --config=playwright.webgl.config.ts"
 	},
 	"dependencies": {
-		"@fontsource-variable/archivo": "^5.3.0",
-		"@fontsource/instrument-sans": "^5.3.0",
-		"@fontsource/marcellus": "^5.3.0",
-		"@fontsource/spectral": "^5.3.0",
+		"@fontsource-variable/archivo": "^5.3.1",
+		"@fontsource/instrument-sans": "^5.3.1",
+		"@fontsource/marcellus": "^5.3.1",
+		"@fontsource/spectral": "^5.3.1",
 		"@maptoolkit/maplibre-legend-control": "1.0.3",
 		"@maptoolkit/maplibre-logo-control": "1.1.2",
 		"cesium": "1.146.0",
