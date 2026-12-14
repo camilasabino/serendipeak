@@ -1,29 +1,36 @@
-![SerendiPeak](docs/brand/readme-masthead.png)
-
-**English** · [Español](README.es.md)
-
-**A world of mountains to explore.**
-
-SerendiPeak is a mountain discovery and exploration experience. Explore the world's mountains through interactive 3D terrain, topographic maps, curated geography and real photography, with one featured mountain every day.
-
-[**Explore SerendiPeak →**](https://serendipeak.com)
-
-<p>
-  <a href="https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml?query=branch%3Amain">
-    <img alt="CI" src="https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml/badge.svg?branch=main" />
-  </a>
-  <a href="https://app.codecov.io/gh/camilasabino/serendipeak">
-    <img alt="Global coverage" src="https://codecov.io/gh/camilasabino/serendipeak/branch/main/graph/badge.svg" />
-  </a>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/brand/serendipeak-symbol.svg" />
+    <img src="docs/brand/serendipeak-symbol-on-light.svg" alt="SerendiPeak" width="120" />
+  </picture>
 </p>
 
-<p>
-  <a href="https://app.codecov.io/gh/camilasabino/serendipeak/flags">
-    <img alt="API coverage" src="https://img.shields.io/codecov/c/github/camilasabino/serendipeak/main?flag=api&label=API" />
-  </a>
-  <a href="https://app.codecov.io/gh/camilasabino/serendipeak/flags">
-    <img alt="Web coverage" src="https://img.shields.io/codecov/c/github/camilasabino/serendipeak/main?flag=web&label=Web" />
-  </a>
+<h1 align="center">SerendiPeak</h1>
+
+<p align="center">
+  <strong>English</strong> · <a href="README.es.md">Español</a>
+</p>
+
+<p align="center">
+  <strong>A world of mountains to explore.</strong>
+</p>
+
+<p align="center">
+  SerendiPeak is a mountain discovery and exploration experience. Explore the world's mountains through interactive 3D terrain, topographic maps, curated geography and real photography, with one featured mountain every day.
+</p>
+
+<p align="center">
+  <a href="https://serendipeak.com"><strong>Explore SerendiPeak →</strong></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://github.com/camilasabino/serendipeak/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
+  <a href="https://app.codecov.io/gh/camilasabino/serendipeak"><img alt="Global coverage" src="https://codecov.io/gh/camilasabino/serendipeak/branch/main/graph/badge.svg" /></a>
+</p>
+
+<p align="center">
+  <a href="https://app.codecov.io/gh/camilasabino/serendipeak/flags"><img alt="API coverage" src="https://img.shields.io/codecov/c/github/camilasabino/serendipeak/main?flag=api&label=API" /></a>
+  <a href="https://app.codecov.io/gh/camilasabino/serendipeak/flags"><img alt="Web coverage" src="https://img.shields.io/codecov/c/github/camilasabino/serendipeak/main?flag=web&label=Web" /></a>
 </p>
 
 ![The SerendiPeak Atlas: a 3D globe with mountain markers and the Globe / Topo switch, beside filter and sort controls and a list grouped by continent](docs/media/atlas.webp)
