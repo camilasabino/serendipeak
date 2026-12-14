@@ -10,10 +10,10 @@ const dependabot = read('../.github/dependabot.yml');
 const reference = read('../docs/engineering/developer-reference.md');
 
 const PINS = {
-	'actions/checkout': ['fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09', 'v5.1.0'],
-	'actions/setup-node': ['249970729cb0ef3589644e2896645e5dc5ba9c38', 'v6.5.0'],
+	'actions/checkout': ['3d3c42e5aac5ba805825da76410c181273ba90b1', 'v7.0.1'],
+	'actions/setup-node': ['8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce', 'v7.2.0'],
 	'actions/upload-artifact': ['cf430e030ddbb5b0abf93d22962f4752f3646cd9', 'v7.0.2'],
-	'astral-sh/setup-uv': ['37802adc94f370d6bfd71619e3f0bf239e1f3b78', 'v7.6.0'],
+	'astral-sh/setup-uv': ['36300bab3f61b84e19f32b6bd26b7897f3c7e951', 'v10.4.2'],
 	'codecov/codecov-action': ['303a32d7a59b442fa8d48b6a1cc6825c09c847a5', 'v7.1.1'],
 };
 
