@@ -79,12 +79,34 @@ Django does not load `.env` by itself. Run backend commands with `uv run --env-f
 
 ## Database
 
+Local PostGIS is shared across every Git worktree of this repository. Application code stays per-worktree; the Compose project and its volume do not.
+
+| Identity | Value |
+| -------- | ----- |
+| Compose project | `serendipeak-v2` (fixed in `docker-compose.yml`; scripts also pass `-p serendipeak-v2`) |
+| Service | `db` (`postgis/postgis:18-3.6`) |
+| Host port | `127.0.0.1:5434` (avoids Blendify on `5432` and the legacy catalog on `5433`) |
+| Volume | `serendipeak-v2_db-data` (pinned with `volumes.db-data.name`) |
+
 ```sh
-docker compose up -d --wait
-docker compose down
+npm run infra:start    # create or reuse the shared container; wait until healthy
+npm run infra:status   # project, container, canonical volume, legacy orphans
+npm run infra:stop     # stop containers; volumes kept
 ```
 
-The compose project is `serendipeak-v2` and data lives in the named volume `serendipeak-v2_db-data`. `docker compose down -v` deletes that volume.
+`docker compose up -d --wait` from a worktree that has this compose file still targets project `serendipeak-v2` because of the top-level `name:`. Prefer the `infra:*` scripts so `-p` and conflict checks stay consistent.
+
+**Do not rename the Compose project to `serendipeak`.** That name previously owned a different volume; the canonical data lives only in `serendipeak-v2_db-data`.
+
+`npm run dev:reset` (or `docker compose -p serendipeak-v2 down -v`) deletes `serendipeak-v2_db-data` for **every** worktree. Reset asks for interactive confirmation; non-interactive shells abort unless you pass `--yes` (`npm run dev:reset -- --yes`).
+
+### Shared schema across branches
+
+Every worktree that talks to `127.0.0.1:5434` shares one PostgreSQL cluster and one Django migration history. A branch that applies an incompatible migration will break other worktrees until you migrate forward or restore from a `db:refresh` backup. Prefer additive migrations. `dev:start` / `infra:start` do **not** run `migrate`; apply migrations explicitly from the worktree you intend to run. Test databases created by pytest stay inside the same container but use separate database names and must not point at production.
+
+### Updating older worktrees
+
+After pulling these tooling changes into another worktree: use `npm run infra:start` (or `dev:start`) from that tree. No volume migration is required while the project name remains `serendipeak-v2`. If a foreign process already owns port `5434`, or a container from another Compose project publishes it, the scripts fail fast and leave that listener alone.
 
 ## Backend
 
@@ -323,10 +345,10 @@ uv run --env-file ../../.env python manage.py check_catalog
 
 ```sh
 export OPERATOR_ENV=<operator environment file>   # once, in your shell profile
-npm run db:refresh
+npm run db:refresh -- --yes
 ```
 
-The command replaces the local development catalog with the current production catalog, with no other step. It starts the local PostGIS if needed, opens the Railway tunnel itself and always closes it. `OPERATOR_ENV` is the private operator file described in [deployment.md](../deployment.md#operator-shell): outside the repository, mode 600, with the tunnel's `DATABASE_URL`.
+The command replaces the shared local development catalog (Compose project `serendipeak-v2`) with the current production catalog. It starts the local PostGIS if needed, opens the Railway tunnel itself and always closes it. Refresh and restore ask for interactive confirmation; non-interactive shells abort unless you pass `--yes`. `--dry-run` does not ask. `OPERATOR_ENV` is the private operator file described in [deployment.md](../deployment.md#operator-shell): outside the repository, mode 600, with the tunnel's `DATABASE_URL`.
 
 1. **Production is only read.** Every production session has `default_transaction_read_only=on`, and the only commands that can run against it are the identity probe and `export_catalog_snapshot`, twice: the two files must be byte-identical (it retries if production changes meanwhile). Nothing is migrated or written there.
 2. **Identities are checked first.** The linked Railway target must be `serendipeak/production`; the operator file must say `APP_ENV=production` and the local one `APP_ENV=development`; the local `DATABASE_URL` must be the compose database's published port; and the source and destination must be different PostgreSQL clusters. The command prints both.
@@ -334,7 +356,7 @@ The command replaces the local development catalog with the current production c
 4. **The swap happens only after all of that passes.** The live database is renamed `<name>_pre_refresh_<timestamp>` and the candidate takes its name in one transaction. Connections to the old database (a running dev server) are closed and reconnect on their own. A last `check_catalog` runs on the new database; if it fails, the previous database is put back.
 5. **Failures never touch the live database before the swap**, and the temporary database, the snapshot (a private directory under the system temporary directory, never in the repository) and the tunnel are removed on success, failure or Ctrl-C. The command never prints credentials. One run at a time.
 
-Options (pass them after `--`): `--dry-run` does everything except the swap; `--restore <backup>` puts a backup made by this command back in place (the database it replaces is kept as `<name>_pre_restore_<timestamp>`); `--no-tunnel` uses a source already reachable at the operator file's `DATABASE_URL`; `--env-file <file>` replaces the repository's `.env` as the destination, which is how the tests point it at disposable databases. Backups are never deleted by the command; list them with `docker exec serendipeak-v2-db-1 psql -U serendipeak -d postgres -c '\l'` and drop the ones you no longer need.
+Options (pass them after `--`): `--dry-run` does everything except the swap; `--restore <backup>` puts a backup made by this command back in place (the database it replaces is kept as `<name>_pre_restore_<timestamp>`); `--no-tunnel` uses a source already reachable at the operator file's `DATABASE_URL`; `--env-file <file>` replaces the repository's `.env` as the destination, which is how the tests point it at disposable databases; `--yes` skips the confirmation prompt for refresh and restore. Backups are never deleted by the command; list them with `docker exec serendipeak-v2-db-1 psql -U serendipeak -d postgres -c '\l'` and drop the ones you no longer need. The volume identity (`serendipeak-v2_db-data`) is unchanged by this tooling.
 
 **Local accounts survive.** A snapshot holds no users or sessions, so the command copies `app_user` and `django_session` from the previous local database into the new one (never from production), and checks the copy by checksum. Your Studio login and open sessions keep working. An account that only exists in production is not created: use `create_editor`.
 
@@ -662,7 +684,18 @@ The server also reads runtime values, so changing one needs a restart but no new
 | `npm run test:webgl`            | Real-WebGL smoke tests (Chromium) against `next dev`, where React Strict Mode runs effects twice; runs only the `@lifecycle` scenarios and builds nothing in `.next`. Local only                                                         |
 | `npm run test:webgl:prod`       | The whole smoke suite against a production build served by `next start`. Local only                                                                                                                                                     |
 
-Repository-root commands for the local stack: `npm run dev:start` starts PostGIS and then restarts the API and the web dev servers (logs in `.dev-logs/`), `npm run dev:restart` restarts only the two servers, and `npm run dev:stop` stops them.
+Repository-root commands for the local stack (logs and PID files under `.dev-logs/`):
+
+| Command | Behaviour |
+| ------- | --------- |
+| `npm run dev:start` | Start or reuse shared PostGIS, then restart API and web; success only after readiness |
+| `npm run dev:restart` | Ensure shared PostGIS (start or reuse), then restart API and web for this worktree |
+| `npm run dev:stop` | Stop only this worktree's API and web; leave PostGIS running |
+| `npm run dev:stop:all` | Stop app processes and shared PostGIS; volumes kept |
+| `npm run infra:start` / `infra:stop` / `infra:status` | Manage shared PostGIS alone |
+| `npm run dev:reset` | Destructive wipe of `serendipeak-v2_db-data` (confirmation or `--yes`) |
+
+Only one API/web pair can bind `:8000` / `:3000`. Scripts stop processes whose working directory is this worktree and refuse to kill listeners owned by another tree or project.
 
 ### 3D scene
 

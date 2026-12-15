@@ -15,6 +15,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { COMPOSE_PROJECT, DB_VOLUME, composeArgs, confirmDestructiveAction } from './dev-lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const API_DIR = join(ROOT, 'services/api');
@@ -598,11 +599,11 @@ export async function refresh(options, io) {
 		const exec = io.exec;
 
 		log('Starting the local PostGIS container if needed.');
-		const compose = await exec('docker', ['compose', 'up', '-d', '--wait']);
+		const compose = await exec('docker', composeArgs('up', '-d', '--wait'));
 		if (compose.code !== 0) throw new RefreshError(`docker compose up failed:\n${compose.stderr}`);
 
-		const container = (await exec('docker', ['compose', 'ps', '-q', 'db'])).stdout.trim();
-		const published = await exec('docker', ['compose', 'port', 'db', '5432']);
+		const container = (await exec('docker', composeArgs('ps', '-q', 'db'))).stdout.trim();
+		const published = await exec('docker', composeArgs('port', 'db', '5432'));
 		const publishedPort = Number(published.stdout.trim().split(':').pop());
 		if (!container || !publishedPort)
 			throw new RefreshError('The compose database is not running.');
@@ -847,11 +848,14 @@ export async function refresh(options, io) {
 const USAGE = `Usage: npm run db:refresh [-- options]
 
 Replaces the local development catalog with the production catalog. Needs OPERATOR_ENV.
+The destination is the shared Compose database (project ${COMPOSE_PROJECT}, volume ${DB_VOLUME}):
+every Git worktree that uses it sees the result.
 
-  --dry-run          do everything except replace the local database
+  --dry-run          do everything except replace the local database (no confirmation)
   --restore <name>   put back a <database>_pre_refresh_<timestamp> backup
   --no-tunnel        use a source already reachable at the operator file's DATABASE_URL
   --env-file <file>  destination environment file (default: the repository's .env)
+  --yes              skip the confirmation prompt for refresh/restore (npm run db:refresh -- --yes)
 `;
 
 function readOptions() {
@@ -861,6 +865,7 @@ function readOptions() {
 				help: { type: 'boolean', default: false },
 				'dry-run': { type: 'boolean', default: false },
 				'no-tunnel': { type: 'boolean', default: false },
+				yes: { type: 'boolean', default: false },
 				'env-file': { type: 'string', default: join(ROOT, '.env') },
 				restore: { type: 'string' },
 			},
@@ -878,6 +883,34 @@ async function main() {
 	if (values.help) {
 		console.log(USAGE);
 		return;
+	}
+
+	const dryRun = values['dry-run'];
+	const restoring = Boolean(values.restore);
+	if (!dryRun) {
+		try {
+			await confirmDestructiveAction({
+				assumeYes: values.yes,
+				nonInteractiveHint: restoring
+					? 'npm run db:refresh -- --yes --restore <backup>'
+					: 'npm run db:refresh -- --yes',
+				lines: restoring
+					? [
+							'This will REPLACE the shared local development database with a refresh backup.',
+							`  Compose project ${COMPOSE_PROJECT}, volume ${DB_VOLUME}`,
+							'Every worktree that uses that database sees the change. The current database is kept as a pre_restore_* name.',
+						]
+					: [
+							'This will REPLACE the shared local development catalog with production data.',
+							`  Compose project ${COMPOSE_PROJECT}, volume ${DB_VOLUME}`,
+							'Every worktree that uses that database sees the change. The previous local database is kept as a pre_refresh_* backup inside the same volume.',
+						],
+			});
+		} catch (error) {
+			console.error(`db-refresh: ${error.message}`);
+			process.exitCode = 1;
+			return;
+		}
 	}
 
 	const controller = new AbortController();
@@ -899,7 +932,7 @@ async function main() {
 	try {
 		await refresh(
 			{
-				dryRun: values['dry-run'],
+				dryRun,
 				noTunnel: values['no-tunnel'],
 				envFile: values['env-file'],
 				restore: values.restore,

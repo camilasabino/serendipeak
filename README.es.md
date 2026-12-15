@@ -194,7 +194,20 @@ npm ci
 npm run dev
 ```
 
-Abre `http://localhost:3000` (usa `localhost`, no `127.0.0.1`, para que coincida con el origen CORS de la API). La API escucha en `http://localhost:8000`. Sin un token de Cesium ion la página se renderiza igualmente, pero el globo 3D informa que no está disponible. Desde la raíz del repositorio, `npm run dev:start` inicia PostGIS y reinicia ambos servidores de desarrollo, `npm run dev:restart` reinicia solo los servidores y `npm run dev:stop` los detiene.
+Abre `http://localhost:3000` (usa `localhost`, no `127.0.0.1`, para que coincida con el origen CORS de la API). La API escucha en `http://localhost:8000`. Sin un token de Cesium ion la página se renderiza igualmente, pero el globo 3D informa que no está disponible.
+
+Desde la raíz del repositorio, los comandos del entorno local son:
+
+| Comando | Comportamiento |
+| ------- | -------------- |
+| `npm run dev:start` | PostGIS compartido + API/web (con comprobación de readiness) |
+| `npm run dev:restart` | Asegura PostGIS compartido y reinicia API/web |
+| `npm run dev:stop` | Detiene API/web; deja PostGIS en marcha |
+| `npm run dev:stop:all` | Detiene API/web y PostGIS (los volúmenes se conservan) |
+| `npm run infra:start` / `infra:stop` / `infra:status` | Gestiona solo el PostGIS compartido |
+| `npm run dev:reset` | Borra el volumen compartido de PostGIS (pide confirmación; usa `--yes` solo a propósito) |
+
+PostGIS es el proyecto Compose `serendipeak-v2` en `127.0.0.1:5434`, volumen `serendipeak-v2_db-data`, compartido por todos los Git worktrees. La [referencia de desarrollo](docs/engineering/developer-reference.md#database) detalla la identidad, los volúmenes legacy y los límites del esquema entre ramas.
 
 **Disponibilidad del catálogo.** El catálogo editable, la base de datos de producción y las fotografías originales no forman parte de este repositorio de forma intencional, así que una base de datos nueva no tiene montañas publicadas. Las pruebas automatizadas usan sus propias fixtures y stubs. Para explorar el producto localmente, crea un editor con `manage.py create_editor <username>`, inicia sesión en el Studio en `http://localhost:8000/studio/` y agrega y publica una montaña, o carga un snapshot del catálogo que tú proporciones. Consulta los comandos de gestión en la [referencia para desarrolladores](docs/engineering/developer-reference.md#catalog-snapshot).
 

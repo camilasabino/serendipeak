@@ -16,8 +16,13 @@
 		"test:cov:api": "cd services/api && uv run --env-file ../../.env pytest --cov --cov-report=term-missing --cov-report=html:coverage/html --cov-report=json:coverage/coverage.json --cov-report=lcov:coverage/lcov.info",
 		"test:cov": "npm run test:cov:web && npm run test:cov:api",
 		"dev:restart": "node scripts/dev-restart.mjs",
-		"dev:start": "docker compose up -d --wait && node scripts/dev-restart.mjs",
+		"dev:start": "node scripts/dev-start.mjs",
 		"dev:stop": "node scripts/dev-stop.mjs",
+		"dev:stop:all": "node scripts/dev-stop.mjs --all",
+		"dev:reset": "node scripts/dev-reset.mjs",
+		"infra:start": "node scripts/infra.mjs start",
+		"infra:stop": "node scripts/infra.mjs stop",
+		"infra:status": "node scripts/infra.mjs status",
 		"db:refresh": "node scripts/db-refresh.mjs"
 	},
 	"devDependencies": {

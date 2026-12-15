@@ -190,7 +190,20 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000` (use `localhost`, not `127.0.0.1`, to match the API's CORS origin). The API listens on `http://localhost:8000`. Without a Cesium ion token the page still renders, but the 3D globe reports that it is unavailable. From the repository root, `npm run dev:start` starts PostGIS and restarts both dev servers, `npm run dev:restart` restarts only the servers, and `npm run dev:stop` stops them.
+Open `http://localhost:3000` (use `localhost`, not `127.0.0.1`, to match the API's CORS origin). The API listens on `http://localhost:8000`. Without a Cesium ion token the page still renders, but the 3D globe reports that it is unavailable.
+
+From the repository root, local lifecycle commands are:
+
+| Command | Behaviour |
+| ------- | --------- |
+| `npm run dev:start` | Shared PostGIS + API/web (readiness checked) |
+| `npm run dev:restart` | Ensure shared PostGIS, then restart API/web |
+| `npm run dev:stop` | Stop API/web; leave PostGIS running |
+| `npm run dev:stop:all` | Stop API/web and PostGIS (volumes kept) |
+| `npm run infra:start` / `infra:stop` / `infra:status` | Manage shared PostGIS alone |
+| `npm run dev:reset` | Wipe the shared PostGIS volume (asks for confirmation; use `--yes` only deliberately) |
+
+PostGIS is Compose project `serendipeak-v2` on `127.0.0.1:5434`, volume `serendipeak-v2_db-data`, shared by every Git worktree. See the [developer reference](docs/engineering/developer-reference.md#database) for identity, legacy volumes and branch-schema limits.
 
 **Catalog availability.** The editable catalog, production database and original photographs are intentionally not part of this repository, so a fresh database has no published mountains. Automated tests use their own fixtures and stubs. To explore the product locally, create an editor with `manage.py create_editor <username>`, sign in to the Studio at `http://localhost:8000/studio/`, and add and publish a mountain, or load a catalog snapshot you supply. See the [developer reference](docs/engineering/developer-reference.md#catalog-snapshot) for the management commands.
 

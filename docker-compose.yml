@@ -1,3 +1,6 @@
+# Shared local PostGIS for every SerendiPeak Git worktree.
+# Project name is fixed (`serendipeak-v2`) so the directory basename never creates
+# a second Compose project. Volume `name:` pins the canonical Docker volume.
 name: serendipeak-v2
 
 services:
@@ -22,3 +25,4 @@ services:
 
 volumes:
   db-data:
+    name: serendipeak-v2_db-data

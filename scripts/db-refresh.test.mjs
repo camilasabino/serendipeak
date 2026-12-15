@@ -169,6 +169,30 @@ describe('configuration guards', () => {
 	});
 });
 
+describe('destructive confirmation', () => {
+	test('refresh aborts without --yes in non-interactive shells', async () => {
+		const denied = await new Promise((resolve) => {
+			const child = spawn(process.execPath, [SCRIPT, '--no-tunnel'], {
+				cwd: ROOT,
+				env: process.env,
+				stdio: ['ignore', 'pipe', 'pipe'],
+			});
+			let output = '';
+			child.stdout.on('data', (chunk) => {
+				output += chunk;
+			});
+			child.stderr.on('data', (chunk) => {
+				output += chunk;
+			});
+			child.on('close', (code) => resolve({ code: code ?? 1, output }));
+		});
+		assert.equal(denied.code, 1, denied.output);
+		assert.match(denied.output, /requires explicit confirmation/);
+		assert.match(denied.output, /npm run db:refresh -- --yes/);
+		assert.doesNotMatch(denied.output, /Starting the local PostGIS/);
+	});
+});
+
 describe('helpers', () => {
 	test('names are derived from the live database and recognised as backups', () => {
 		const names = refreshNames('serendipeak', new Date('2026-11-11T21:35:43.123Z'));
@@ -481,7 +505,7 @@ describe(
 			);
 			assert.notEqual(sourceElevation, oldElevation);
 
-			const result = await run(['--no-tunnel', '--env-file', live.envFile]);
+			const result = await run(['--yes', '--no-tunnel', '--env-file', live.envFile]);
 
 			assert.equal(result.code, 0, result.output);
 			assert.equal(
@@ -523,7 +547,7 @@ describe(
 			assert.ok(!existsSync(join(tmpdir(), 'serendipeak-db-refresh.lock')), 'the lock is released');
 			assert.doesNotMatch(result.output, /rehearsal-source-pw|dummy-secret/);
 
-			const restored = await run(['--restore', backup, '--env-file', live.envFile]);
+			const restored = await run(['--yes', '--restore', backup, '--env-file', live.envFile]);
 			assert.equal(restored.code, 0, restored.output);
 			assert.equal(
 				sql(
@@ -560,7 +584,7 @@ describe(
 			const live = newLive('down');
 			const dead = await freePort();
 
-			const result = await run(['--no-tunnel', '--env-file', live.envFile], {
+			const result = await run(['--yes', '--no-tunnel', '--env-file', live.envFile], {
 				env: { OPERATOR_ENV: operatorEnv(sourceDatabases[0], dead) },
 			});
 
@@ -577,7 +601,7 @@ describe(
 			const live = newLive('bad');
 			const initial = mountainCount(live.name);
 
-			const result = await run(['--no-tunnel', '--env-file', live.envFile], {
+			const result = await run(['--yes', '--no-tunnel', '--env-file', live.envFile], {
 				env: { OPERATOR_ENV: operatorEnv(sourceDatabases[1]) },
 			});
 
@@ -595,7 +619,7 @@ describe(
 			const live = newLive('same');
 			const localPort = new URL(targetEnvTemplate.DATABASE_URL).port;
 
-			const result = await run(['--no-tunnel', '--env-file', live.envFile], {
+			const result = await run(['--yes', '--no-tunnel', '--env-file', live.envFile], {
 				env: { OPERATOR_ENV: operatorEnv(sourceDatabases[0], localPort) },
 			});
 
@@ -739,7 +763,7 @@ describe(
 			const initial = mountainCount(live.name);
 			let signalled = false;
 
-			const result = await run(['--no-tunnel', '--env-file', live.envFile], {
+			const result = await run(['--yes', '--no-tunnel', '--env-file', live.envFile], {
 				onLine(child, output) {
 					if (!signalled && output.includes('Applying migrations')) {
 						signalled = true;
