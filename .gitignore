@@ -59,3 +59,12 @@ GEMINI.md
 .windsurf/
 .aider*
 .github/copilot-instructions.md
+
+# Private planning and agent artifacts
+docs/private/
+docs/specs/
+docs/followups/
+docs/audits/
+docs/compliance/
+.local-design/
+.superpowers/
