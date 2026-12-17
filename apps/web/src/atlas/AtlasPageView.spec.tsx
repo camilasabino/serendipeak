@@ -41,7 +41,7 @@ function render(props: AtlasPageProps): string {
 
 const ATLAS: AtlasPageProps = {
 	model: { kind: 'atlas', mountains: MOUNTAINS },
-	canonicalUrl: 'https://serendipeak.example/atlas'
+	siteOrigin: 'https://serendipeak.example'
 };
 
 const mountainLinks = (html: string) =>
@@ -124,7 +124,7 @@ describe('atlas list memory', () => {
 
 describe('atlas page edge states', () => {
 	it('says the atlas is empty and renders no list for an empty catalog', () => {
-		const html = render({ model: { kind: 'atlas', mountains: [] }, canonicalUrl: null });
+		const html = render({ model: { kind: 'atlas', mountains: [] }, siteOrigin: null });
 
 		expect(html).toContain('There are no mountains on the atlas yet.');
 		expect(html).not.toContain('All continents</h2>');
@@ -132,7 +132,7 @@ describe('atlas page edge states', () => {
 	});
 
 	it('renders the failure without a stage, with a retry', () => {
-		const html = render({ model: { kind: 'error', reason: 'unreachable' }, canonicalUrl: null });
+		const html = render({ model: { kind: 'error', reason: 'unreachable' }, siteOrigin: null });
 
 		expect(textsOf(html, 'h1')).toEqual(["We couldn't load the atlas"]);
 		expect(html).toContain('Try again');

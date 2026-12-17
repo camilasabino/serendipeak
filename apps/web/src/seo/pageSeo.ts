@@ -7,6 +7,7 @@ import { languageAlternates, localizedUrl, type LanguageAlternate } from './lang
 export interface PageSeo {
 	/** Absent when the site origin is not configured. */
 	canonicalUrl: string | null;
+	siteOrigin: string | null;
 	alternates: LanguageAlternate[];
 }
 
@@ -22,8 +23,9 @@ export function pageSeo(path: string, locale: Locale, env: SeoEnv): PageSeo {
 
 	return {
 		canonicalUrl: origin === null ? null : localizedUrl(origin, path, locale),
+		siteOrigin: origin,
 		alternates: languageAlternates({ origin, path, locale, stages: readLocaleStages(env) })
 	};
 }
 
-export const NO_SEO: PageSeo = { canonicalUrl: null, alternates: [] };
+export const NO_SEO: PageSeo = { canonicalUrl: null, siteOrigin: null, alternates: [] };

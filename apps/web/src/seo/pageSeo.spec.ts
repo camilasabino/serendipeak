@@ -7,6 +7,7 @@ describe('pageSeo', () => {
 	it('names the English page canonical and offers no alternates while Spanish is off', () => {
 		expect(pageSeo('/about', 'en', ENV)).toEqual({
 			canonicalUrl: 'https://serendipeak.example/about',
+			siteOrigin: 'https://serendipeak.example',
 			alternates: []
 		});
 	});
@@ -14,6 +15,7 @@ describe('pageSeo', () => {
 	it('names the Spanish page canonical for itself while Spanish is hidden, with no alternates', () => {
 		expect(pageSeo('/about', 'es', { ...ENV, LOCALE_STAGE_ES: 'hidden' })).toEqual({
 			canonicalUrl: 'https://serendipeak.example/es/about',
+			siteOrigin: 'https://serendipeak.example',
 			alternates: []
 		});
 	});
@@ -30,6 +32,7 @@ describe('pageSeo', () => {
 
 		expect(pageSeo('/atlas', 'es', { LOCALE_STAGE_ES: 'public' })).toEqual({
 			canonicalUrl: null,
+			siteOrigin: null,
 			alternates: []
 		});
 	});

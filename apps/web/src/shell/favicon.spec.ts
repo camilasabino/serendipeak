@@ -3,6 +3,12 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const publicFile = (name: string) => readFileSync(resolve(__dirname, '../../public', name));
+function pngHeader(png: Buffer) {
+	expect(png.subarray(1, 4).toString('latin1')).toBe('PNG');
+
+	return { width: png.readUInt32BE(16), height: png.readUInt32BE(20), colorType: png[25] };
+}
+
 const svg = publicFile('favicon.svg').toString('utf8');
 
 describe('favicon.svg', () => {
@@ -39,5 +45,36 @@ describe('favicon.ico', () => {
 		expect(ico.readUInt16LE(0)).toBe(0);
 		expect(ico.readUInt16LE(2)).toBe(1);
 		expect(sizes).toEqual([16, 32, 48]);
+	});
+
+	// Search results and light tab bars show the icon on white, where light contours need their
+	// own dark ground. RGBA frames, because some ICO decoders reject any other PNG color type.
+	it('holds RGBA PNG frames', () => {
+		const ico = publicFile('favicon.ico');
+
+		for (let i = 0; i < 3; i++) {
+			const offset = ico.readUInt32LE(6 + 16 * i + 12);
+			expect(pngHeader(ico.subarray(offset)).colorType).toBe(6);
+		}
+	});
+});
+
+describe.each([
+	['brand/favicon-96x96.png', 96],
+	['brand/apple-touch-icon.png', 180]
+])('%s', (name, size) => {
+	it(`is an opaque ${size} px square`, () => {
+		const png = publicFile(name);
+
+		expect(pngHeader(png)).toEqual({ width: size, height: size, colorType: 2 });
+		expect(png.includes('tRNS')).toBe(false);
+	});
+});
+
+describe('brand/serendipeak-mark-v2.png', () => {
+	it('is the approved mark, unaltered, at a new address', () => {
+		expect(
+			publicFile('brand/serendipeak-mark-v2.png').equals(publicFile('brand/serendipeak-mark.png'))
+		).toBe(true);
 	});
 });

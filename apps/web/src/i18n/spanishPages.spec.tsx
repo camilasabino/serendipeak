@@ -76,7 +76,7 @@ describe('Spanish pages', () => {
 
 	it('writes the About page and still links the author from the story', () => {
 		const copy = ABOUT_COPY.es;
-		const html = inSpanish(<AboutPage canonicalUrl={null} />);
+		const html = inSpanish(<AboutPage siteOrigin={null} />);
 
 		expect(textsOf(html, 'h1')).toEqual(['Un mundo de montañas por explorar.']);
 		expect(textsOf(html, 'title')).toEqual([copy.title]);
@@ -95,6 +95,7 @@ describe('Spanish pages', () => {
 					before: null
 				}}
 				canonicalUrl={null}
+				siteOrigin={null}
 			/>
 		);
 
@@ -155,7 +156,7 @@ describe('the Spanish atlas', () => {
 	it('says in Spanish that the atlas could not be loaded', () => {
 		const html = inSpanish(
 			<TestRouter pathname="/atlas">
-				<AtlasPageView model={{ kind: 'error', reason: 'unreachable' }} canonicalUrl={null} />
+				<AtlasPageView model={{ kind: 'error', reason: 'unreachable' }} siteOrigin={null} />
 			</TestRouter>
 		);
 

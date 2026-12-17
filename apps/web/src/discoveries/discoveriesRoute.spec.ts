@@ -38,6 +38,7 @@ describe('the discoveries route', () => {
 				archive: { kind: 'page', page: PAGE, before: null },
 				alternates: [],
 				canonicalUrl: 'https://serendipeak.example/discoveries',
+				siteOrigin: 'https://serendipeak.example',
 				languages: { choices: [], indexable: true }
 			}
 		});

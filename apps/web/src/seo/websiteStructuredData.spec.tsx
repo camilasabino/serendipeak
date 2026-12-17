@@ -3,25 +3,21 @@ import { describe, expect, it } from 'vitest';
 import { websiteJsonLd, websiteStructuredData } from './websiteStructuredData';
 
 describe('websiteStructuredData', () => {
-	it('describes the site with only its name, configured URL and language', () => {
+	it('describes the site with only its name and its root URL', () => {
 		expect(JSON.parse(websiteJsonLd('https://serendipeak.example'))).toEqual({
 			'@context': 'https://schema.org',
 			'@type': 'WebSite',
 			name: 'SerendiPeak',
-			url: 'https://serendipeak.example/',
-			inLanguage: 'en'
+			url: 'https://serendipeak.example/'
 		});
 	});
 
-	it('names the Spanish home page and language for Spanish', () => {
-		expect(JSON.parse(websiteJsonLd('https://serendipeak.example', 'es'))).toMatchObject({
-			url: 'https://serendipeak.example/es',
-			inLanguage: 'es'
-		});
+	it('declares no second site from the home page of another language', () => {
+		expect(websiteStructuredData('https://serendipeak.example', 'es')).toBeNull();
 	});
 
 	it('offers no site search action', () => {
-		expect(websiteJsonLd('https://serendipeak.example', 'es')).not.toContain('SearchAction');
+		expect(websiteJsonLd('https://serendipeak.example')).not.toContain('SearchAction');
 	});
 
 	it('renders one JSON-LD script', () => {

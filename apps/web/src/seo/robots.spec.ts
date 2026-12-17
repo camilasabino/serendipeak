@@ -41,6 +41,11 @@ describe('buildRobotsTxt', () => {
 		const publicPaths = ['/', '/atlas', '/about', '/mountains/aconcagua', '/_next/static/a.js'];
 		const assets = [
 			'/brand/serendipeak-mark.png',
+			'/brand/serendipeak-mark-v2.png',
+			'/brand/favicon-96x96.png',
+			'/brand/apple-touch-icon.png',
+			'/favicon.ico',
+			'/favicon.svg',
 			'/brand/serendipeak-mountain-social-v2.png',
 			'/cesium/Widgets/widgets.css'
 		];

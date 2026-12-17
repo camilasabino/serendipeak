@@ -198,12 +198,11 @@ describe('MountainPageView in Spanish', () => {
 		expect(html).not.toContain('name="robots"');
 	});
 
-	it('writes the Spanish home page address, language and structured data for the daily page', () => {
+	it('writes the Spanish home page address for the daily page, and leaves the site name to the root', () => {
 		const html = spanish(<MountainPageView model={{ kind: 'daily', daily }} siteOrigin={ORIGIN} />);
 
 		expect(html).toContain(`<link rel="canonical" href="${ORIGIN}/es"/>`);
-		expect(html).toContain('"url":"https://serendipeak.example/es"');
-		expect(html).toContain('"inLanguage":"es"');
+		expect(html).not.toContain('ld+json');
 	});
 
 	it('keeps a failed load out of the index, in either language', () => {
