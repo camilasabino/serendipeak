@@ -110,16 +110,38 @@ test.describe('Spanish while public', () => {
 		expect(metaOf(html, 'og:locale:alternate')).toBe('es_LA');
 	});
 
-	test('describes the Spanish site in Spanish in its structured data', async ({ request }) => {
-		const { html } = await get(request, '/', true);
-		const json = /<script type="application\/ld\+json"[^>]*>([^<]*)<\/script>/.exec(html)?.[1];
+	test('declares the site once, on the root home page', async ({ request }) => {
+		const scripts = async (spanish: boolean) => {
+			const { html } = await get(request, '/', spanish);
 
-		expect(JSON.parse(json ?? '{}')).toMatchObject({
-			'@type': 'WebSite',
-			url: `${SITE_ORIGIN}/es`,
-			inLanguage: 'es'
-		});
+			return [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([^<]*)<\/script>/g)].map(
+				(match) => JSON.parse(match[1]!) as unknown
+			);
+		};
+
+		expect(await scripts(false)).toEqual([
+			{
+				'@context': 'https://schema.org',
+				'@type': 'WebSite',
+				name: 'SerendiPeak',
+				url: `${SITE_ORIGIN}/`
+			}
+		]);
+		expect(await scripts(true)).toEqual([]);
 	});
+
+	for (const path of ['/about', '/atlas', '/discoveries']) {
+		for (const spanish of [false, true]) {
+			test(`previews ${urlOf(path, spanish)} with the brand mark`, async ({ request }) => {
+				const { html } = await get(request, path, spanish);
+
+				expect(metaOf(html, 'og:url')).toBe(urlOf(path, spanish));
+				expect(metaOf(html, 'og:locale')).toBe(spanish ? 'es_LA' : 'en_US');
+				expect(metaOf(html, 'og:image')).toBe(`${SITE_ORIGIN}/brand/serendipeak-mark-v2.png`);
+				expect(metaOf(html, 'twitter:card')).toBe('summary');
+			});
+		}
+	}
 
 	test('offers Spanish in the language selector of an English page', async ({ request }) => {
 		const { html } = await get(request, '/about');

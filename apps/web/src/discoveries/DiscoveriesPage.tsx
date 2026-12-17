@@ -6,10 +6,11 @@ import { mountainHref } from '../explore/navigate';
 import { useCopy } from '../i18n/catalog';
 import { useLocale } from '../i18n/LocaleContext';
 import { documentTitle, TODAY_PATH } from '../mountain-page/pageCopy';
+import { sitePageDescriptor, socialTags } from '../mountain-page/socialMetadata';
 import { groupByMonth, placeOfArchived, type ArchiveDay, type ArchiveMonth } from './archiveMonths';
 import { archiveHref } from './archiveQuery';
 import styles from './DiscoveriesPage.module.css';
-import { DISCOVERIES_COPY } from './discoveriesCopy';
+import { DISCOVERIES_COPY, DISCOVERIES_PATH } from './discoveriesCopy';
 import type { ArchiveView } from './loadDiscoveriesPage';
 import { alternateLinks } from '../seo/alternateLinks';
 import type { LanguageAlternate } from '../seo/languageLinks';
@@ -18,6 +19,7 @@ export interface DiscoveriesPageProps {
 	archive: ArchiveView;
 	/** Absent when the site origin is not configured, and on every page but the newest. */
 	canonicalUrl: string | null;
+	siteOrigin: string | null;
 	alternates?: LanguageAlternate[];
 }
 
@@ -152,7 +154,13 @@ function ArchivePage({ page, before }: { page: PastDiscoveriesPage; before: stri
 	);
 }
 
-export function DiscoveriesPage({ archive, canonicalUrl, alternates = [] }: DiscoveriesPageProps) {
+export function DiscoveriesPage({
+	archive,
+	canonicalUrl,
+	siteOrigin,
+	alternates = []
+}: DiscoveriesPageProps) {
+	const locale = useLocale();
 	// Only the newest page is meant for search results; older pages are reached through it and
 	// stay followable so crawlers still find every mountain they link to.
 	const olderPage = archive.before !== null;
@@ -162,8 +170,19 @@ export function DiscoveriesPage({ archive, canonicalUrl, alternates = [] }: Disc
 		<>
 			<Head>
 				<title>{documentTitle(copy.heading)}</title>
-				<meta name="description" content={copy.description} />
-				{canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+				{canonicalUrl ? (
+					socialTags(
+						sitePageDescriptor(
+							{ path: DISCOVERIES_PATH, title: copy.heading, description: copy.description },
+							siteOrigin,
+							locale
+						),
+						locale,
+						alternates
+					)
+				) : (
+					<meta key="description" name="description" content={copy.description} />
+				)}
 				{alternateLinks(alternates)}
 				{olderPage && <meta name="robots" content="noindex, follow" />}
 			</Head>

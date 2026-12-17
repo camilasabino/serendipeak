@@ -16,7 +16,13 @@ vi.mock('next/head', () => ({
 const CANONICAL = 'https://serendipeak.example/discoveries';
 
 function render(archive: ArchiveView, canonicalUrl: string | null = CANONICAL): string {
-	return renderToStaticMarkup(<DiscoveriesPage archive={archive} canonicalUrl={canonicalUrl} />);
+	return renderToStaticMarkup(
+		<DiscoveriesPage
+			archive={archive}
+			canonicalUrl={canonicalUrl}
+			siteOrigin="https://serendipeak.example"
+		/>
+	);
 }
 
 function newest(...args: Parameters<typeof archivePage>): ArchiveView {

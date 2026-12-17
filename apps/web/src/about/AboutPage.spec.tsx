@@ -24,7 +24,7 @@ vi.mock('next/head', () => ({
 	default: ({ children }: { children: ReactNode }) => <>{children}</>
 }));
 
-const html = renderToStaticMarkup(<AboutPage canonicalUrl="https://serendipeak.example/about" />);
+const html = renderToStaticMarkup(<AboutPage siteOrigin="https://serendipeak.example" />);
 
 describe('About page structure', () => {
 	it('has one main landmark with a single h1', () => {
@@ -164,7 +164,7 @@ describe('About page metadata copy', () => {
 
 	it('publishes the canonical URL it is given, and none without one', () => {
 		expect(html).toContain('<link rel="canonical" href="https://serendipeak.example/about"/>');
-		expect(renderToStaticMarkup(<AboutPage canonicalUrl={null} />)).not.toContain('canonical');
+		expect(renderToStaticMarkup(<AboutPage siteOrigin={null} />)).not.toContain('canonical');
 	});
 
 	it('describes the page within a search snippet', () => {

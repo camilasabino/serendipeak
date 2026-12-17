@@ -7,9 +7,11 @@ import { PORTFOLIO_URL } from '../links/portfolioUrl';
 import { ContourMotif } from '../shell/ContourMotif';
 import { ABOUT_CONTOURS } from '../shell/contourPatterns';
 import styles from './AboutPage.module.css';
-import { ABOUT_COPY, BEHIND_AUTHOR } from './aboutCopy';
+import { ABOUT_COPY, ABOUT_PATH, BEHIND_AUTHOR } from './aboutCopy';
 import { alternateLinks } from '../seo/alternateLinks';
 import type { LanguageAlternate } from '../seo/languageLinks';
+import { useLocale } from '../i18n/LocaleContext';
+import { sitePageDescriptor, socialTags } from '../mountain-page/socialMetadata';
 
 function BehindParagraph({ text }: { text: string }) {
 	const authorUrl = useCopy(PORTFOLIO_URL);
@@ -31,20 +33,25 @@ function BehindParagraph({ text }: { text: string }) {
 }
 
 export interface AboutPageProps {
-	/** Absent when the site origin is not configured; the page is then left without one. */
-	canonicalUrl: string | null;
+	/** Absent when the site origin is not configured; no absolute URL is then published. */
+	siteOrigin: string | null;
 	alternates?: LanguageAlternate[];
 }
 
-export function AboutPage({ canonicalUrl, alternates = [] }: AboutPageProps) {
+export function AboutPage({ siteOrigin, alternates = [] }: AboutPageProps) {
 	const copy = useCopy(ABOUT_COPY);
+	const locale = useLocale();
+	const social = sitePageDescriptor(
+		{ path: ABOUT_PATH, title: copy.title, description: copy.description },
+		siteOrigin,
+		locale
+	);
 
 	return (
 		<>
 			<Head>
 				<title>{copy.title}</title>
-				<meta name="description" content={copy.description} />
-				{canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+				{socialTags(social, locale, alternates)}
 				{alternateLinks(alternates)}
 			</Head>
 			<main className={styles.page}>

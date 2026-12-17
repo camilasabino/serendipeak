@@ -14,7 +14,9 @@ import { PAGE_COPY, SITE_NAME } from './pageCopy';
 import type { MountainShare } from './shareLink';
 
 export const HOME_PATH = '/';
-export const BRAND_IMAGE_PATH = '/brand/serendipeak-mark.png';
+// Search engines and preview scrapers cache an image by its URL, so changed artwork needs a new
+// `-vN` name. The unversioned file stays published: the deployment health check requests it.
+export const BRAND_IMAGE_PATH = '/brand/serendipeak-mark-v2.png';
 export const MOUNTAIN_CARD_PATH = '/brand/serendipeak-mountain-social-v2.png';
 const BRAND_IMAGE_SIZE = 1254;
 const MOUNTAIN_CARD_WIDTH = 1200;
@@ -146,15 +148,28 @@ function mountainDescriptor(
 	};
 }
 
+/** A page about the site rather than about one mountain, previewed with the brand mark. */
+export function sitePageDescriptor(
+	page: { path: string; title: string; description: string },
+	origin: string | null,
+	locale: Locale
+): SocialDescriptor {
+	return {
+		title: page.title,
+		description: page.description,
+		canonicalUrl: absolute(origin, page.path, locale),
+		image: brandImage(origin, locale)
+	};
+}
+
 // The daily page names the site, not the day's mountain: a link preview is cached by social
 // platforms for far longer than the mountain stays featured.
 function homeDescriptor(origin: string | null, locale: Locale): SocialDescriptor {
-	return {
-		title: SITE_NAME,
-		description: PAGE_COPY[locale].description,
-		canonicalUrl: absolute(origin, HOME_PATH, locale),
-		image: brandImage(origin, locale)
-	};
+	return sitePageDescriptor(
+		{ path: HOME_PATH, title: SITE_NAME, description: PAGE_COPY[locale].description },
+		origin,
+		locale
+	);
 }
 
 /** Previews and failed loads publish nothing: they are private or not pages at all. */
