@@ -51,6 +51,7 @@ services/api/staticfiles/
 # Local AI-agent instructions and configuration (any depth).
 AGENTS.md
 CLAUDE.md
+CLAUDE.local.md
 GEMINI.md
 .claude/
 .gemini/
