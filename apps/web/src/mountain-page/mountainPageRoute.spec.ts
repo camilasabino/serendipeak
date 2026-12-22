@@ -1,8 +1,10 @@
 import type { GetServerSidePropsContext } from 'next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Mountain, TranslationPreviewNotes } from '../api/contract';
+import type { Mountain, MountainIndexResult, TranslationPreviewNotes } from '../api/contract';
 import { FakeMountainApi } from '../api/test-support/FakeMountainApi';
 import { contractFixture } from '../api/test-support/contractFixtures';
+import { indexEntry } from '../api/test-support/indexEntries';
+import type { Locale } from '../i18n/locales';
 import { getServerSideProps } from '../pages/mountains/[slug]';
 
 const api = vi.hoisted(() => ({ current: undefined as unknown }));
@@ -86,6 +88,72 @@ describe('the mountain route', () => {
 		const unreachable = request('nowhere');
 		expect(await unreachable.result).toHaveProperty('props.model.reason', 'unreachable');
 		expect(unreachable.response.statusCode).toBe(503);
+	});
+});
+
+describe('the mountain route with a second public language', () => {
+	const slug = mountain.slug;
+	const neighbour = indexEntry('neighbour', 'Neighbour', {
+		coordinates: {
+			latitude: mountain.coordinates.latitude + 0.5,
+			longitude: mountain.coordinates.longitude
+		}
+	});
+	const english: MountainIndexResult = { kind: 'found', mountains: [neighbour] };
+	const spanish: MountainIndexResult = {
+		kind: 'found',
+		mountains: [indexEntry(slug, mountain.name, { contentLocale: 'es' })]
+	};
+
+	beforeEach(() => {
+		vi.stubEnv('SITE_ORIGIN', 'https://serendipeak.example');
+		vi.stubEnv('LOCALE_STAGE_ES', 'public');
+		api.current = new FakeMountainApi({ mountain: { kind: 'found', mountain } });
+	});
+
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.restoreAllMocks();
+	});
+
+	it('reads both indexes at once, after the mountain', async () => {
+		const answers = new Map<Locale, (result: MountainIndexResult) => void>();
+		(api.current as FakeMountainApi).getMountainIndex = ({ locale = 'en' } = {}) =>
+			new Promise((resolve) => answers.set(locale, resolve));
+
+		const { result } = request(slug);
+
+		// Neither read is answered until both have been asked for.
+		await vi.waitFor(() => expect([...answers.keys()]).toEqual(['en', 'es']));
+		answers.get('es')?.(spanish);
+		answers.get('en')?.(english);
+
+		const props = await result;
+		expect(props).toHaveProperty('props.nearby.0.slug', 'neighbour');
+		expect(props).toHaveProperty('props.alternates.1.hrefLang', 'es');
+	});
+
+	it.each([
+		['en', { nearby: 0, alternates: ['en', 'es', 'x-default'] }],
+		['es', { nearby: 1, alternates: [] }]
+	])('keeps what the other read answered when the %s index fails', async (failing, expected) => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		(api.current as FakeMountainApi).getMountainIndex = async ({ locale = 'en' } = {}) => {
+			if (locale === failing) {
+				throw new Error('boom');
+			}
+
+			return locale === 'es' ? spanish : english;
+		};
+
+		const { response, result } = request(slug);
+		const props = (await result) as {
+			props: { nearby: unknown[]; alternates: { hrefLang: string }[] };
+		};
+
+		expect(response.statusCode).toBe(200);
+		expect(props.props.nearby).toHaveLength(expected.nearby);
+		expect(props.props.alternates.map(({ hrefLang }) => hrefLang)).toEqual(expected.alternates);
 	});
 });
 
