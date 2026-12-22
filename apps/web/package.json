@@ -8,6 +8,7 @@
 	},
 	"scripts": {
 		"cesium:assets": "node scripts/copy-cesium-assets.mjs",
+		"sky-box:build": "node scripts/build-sky-box.mjs",
 		"predev": "npm run cesium:assets",
 		"dev": "next dev",
 		"prebuild": "npm run cesium:assets",

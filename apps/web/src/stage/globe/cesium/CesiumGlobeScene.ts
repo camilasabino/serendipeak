@@ -63,6 +63,7 @@ import { ViewerOrbit } from './ViewerOrbit';
 import { ViewerSummitOrbit } from './ViewerSummitOrbit';
 import { ViewerResolution } from './ViewerResolution';
 import { ViewSampler } from './ViewSampler';
+import { createSkyBox } from './skyBox';
 
 // Versioned by next.config.ts; the fallback only serves unit tests, which load no Cesium file.
 export const CESIUM_BASE_URL = process.env.NEXT_PUBLIC_CESIUM_BASE_URL ?? '/cesium/';
@@ -187,6 +188,7 @@ export class CesiumGlobeScene implements GlobeScene {
 			viewer = new cesium.Viewer(container, {
 				terrainProvider,
 				baseLayer,
+				skyBox: createSkyBox(cesium),
 				...VIEWER_OPTIONS
 			});
 		} catch (error) {

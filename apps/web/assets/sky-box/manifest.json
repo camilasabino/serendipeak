@@ -1,0 +1,13 @@
+{
+	"encoder": "cwebp 1.6.0 (libwebp)",
+	"quality": 75,
+	"method": 6,
+	"sources": {
+		"px": "075509b5c76a3db76baf219c71d1156c90bd87a201e4402e80d4fb1f16b526da",
+		"mx": "7eb5dfe95bebe58aaeff1a29f1e435e2e9985c7007d32397f63f1aa798062435",
+		"py": "62404c604baff09b6293e79d83a6c851428452a07568aca2f4b69cfd67c8a25a",
+		"my": "ee944d55d7abe7799f54768f59d6a3da6b802fabd50d20d3ceb898e888b6ca7a",
+		"pz": "8a367b21469de9c3d41dec0a9b1aaf80472b5945e7f6827fb3a403707333e13b",
+		"mz": "958b3d7779bf39e93dbb3373379a696c1b1d5660535d2ff963ab3c7f86d8042e"
+	}
+}
