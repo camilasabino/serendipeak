@@ -313,8 +313,8 @@ def test_each_locale_has_its_own_address_and_answer(catalog, client):
     spanish = client.get("/api/v1/mountains?locale=es")
 
     assert english["Cache-Control"] == spanish["Cache-Control"]
-    # The locale is in the address, so caches need no header to tell the answers apart.
-    assert english.get("Vary", "").lower() == spanish.get("Vary", "").lower() == "origin"
+    # The locale is in the address, so no header has to tell the two languages apart.
+    assert english["Vary"].lower() == spanish["Vary"].lower() == "accept-encoding, origin"
     assert english.content != spanish.content
     assert client.get("/api/v1/mountains?locale=en").content == english.content
 
