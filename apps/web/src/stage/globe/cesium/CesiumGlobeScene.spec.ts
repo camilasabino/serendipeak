@@ -7,6 +7,8 @@ const cesium = vi.hoisted(() => ({
 	releaseAtlas: vi.fn(),
 	releasePicker: vi.fn(),
 	releaseLook: vi.fn(),
+	renderRequestViewers: [] as unknown[],
+	releaseRenderRequests: vi.fn(),
 	lookStates: [] as boolean[],
 	pickerListeners: [] as unknown[],
 	atlasSets: [] as unknown[],
@@ -227,6 +229,16 @@ vi.mock('./ViewerSummitOrbit', () => ({
 	}
 }));
 vi.mock('./cesiumTerrain', () => ({ createCesiumTerrainSource: () => ({}) }));
+vi.mock('./ViewerRenderRequests', () => ({
+	ViewerRenderRequests: class {
+		constructor(viewer: unknown) {
+			cesium.renderRequestViewers.push(viewer);
+		}
+		release() {
+			cesium.releaseRenderRequests();
+		}
+	}
+}));
 
 import { CesiumGlobeScene } from './CesiumGlobeScene';
 
@@ -237,6 +249,9 @@ interface FakeViewer {
 		imageryLayers: { remove(): void };
 		screenSpaceCameraController: { zoomEventTypes: unknown };
 		preUpdate: { addEventListener(listener: () => void): () => void };
+		postRender: { addEventListener(listener: () => void): () => void };
+		globe: { tilesLoaded: boolean };
+		requestRender: ReturnType<typeof vi.fn>;
 		renderError: {
 			addEventListener(listener: (scene: unknown, error: unknown) => void): () => void;
 		};
@@ -244,6 +259,8 @@ interface FakeViewer {
 	};
 	/** Cesium raising its renderError event, as its render loop does when a frame throws. */
 	raiseRenderError(error: unknown): void;
+	/** Cesium drawing a frame. */
+	drawFrame(): void;
 	screenSpaceEventHandler: { removeInputAction(type: number): void };
 	/** Cesium's credit container; the attributes the scene set on it. */
 	bottomContainer: {
@@ -283,6 +300,7 @@ function fakeViewer(
 ): FakeViewer {
 	let destroyed = false;
 	const renderErrorListeners = new Set<(scene: unknown, error: unknown) => void>();
+	const postRenderListeners = new Set<() => void>();
 	return {
 		camera: { positionCartographic: { height: 5000 } },
 		resize: () => {},
@@ -290,6 +308,14 @@ function fakeViewer(
 			imageryLayers: { remove: () => {} },
 			screenSpaceCameraController: { zoomEventTypes: [3] },
 			preUpdate: { addEventListener: () => removeFrameListener },
+			postRender: {
+				addEventListener: (listener) => {
+					postRenderListeners.add(listener);
+					return () => postRenderListeners.delete(listener);
+				}
+			},
+			globe: { tilesLoaded: false },
+			requestRender: vi.fn(),
 			renderError: {
 				addEventListener: (listener) => {
 					renderErrorListeners.add(listener);
@@ -301,6 +327,11 @@ function fakeViewer(
 		raiseRenderError: (error) => {
 			for (const listener of [...renderErrorListeners]) {
 				listener({}, error);
+			}
+		},
+		drawFrame: () => {
+			for (const listener of [...postRenderListeners]) {
+				listener();
 			}
 		},
 		screenSpaceEventHandler: { removeInputAction },
@@ -353,6 +384,14 @@ describe('CesiumGlobeScene.create after the viewer exists', () => {
 		expect(cesium.viewerOptions[0]).toMatchObject({
 			skyBox: { sources: { positiveX: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_px.webp' } }
 		});
+	});
+
+	it('asks for the frames its changes need of the viewer it built', async () => {
+		cesium.renderRequestViewers.length = 0;
+		cesium.viewer = fakeViewer();
+		await create();
+
+		expect(cesium.renderRequestViewers).toEqual([cesium.viewer]);
 	});
 
 	it('destroys the viewer and rethrows when entity picking setup fails', async () => {
@@ -544,6 +583,7 @@ describe('CesiumGlobeScene.destroy', () => {
 		stubWindow(() => ({ matches: false }));
 		cesium.releaseLayerListener.mockReset();
 		cesium.releaseFlight.mockReset();
+		cesium.releaseRenderRequests.mockReset();
 	});
 
 	afterEach(() => {
@@ -590,6 +630,23 @@ describe('CesiumGlobeScene.destroy', () => {
 		scene.destroy();
 
 		expect(order).toEqual(['atlas reading', 'atlas picker', 'atlas markers', 'viewer']);
+	});
+
+	it('stops asking for frames before the markers and the viewer are taken down', async () => {
+		const order: string[] = [];
+		cesium.viewer = fakeViewer(
+			() => {},
+			() => {},
+			() => order.push('viewer')
+		);
+		cesium.releaseRenderRequests.mockImplementation(() => order.push('render requests'));
+		cesium.releaseAtlas.mockImplementation(() => order.push('atlas markers'));
+		const scene = await create();
+
+		scene.destroy();
+		scene.destroy();
+
+		expect(order).toEqual(['render requests', 'atlas markers', 'viewer']);
 	});
 
 	it('still destroys the viewer when the first disposer throws', async () => {
@@ -695,6 +752,57 @@ describe('CesiumGlobeScene.destroy', () => {
 
 		expect(cesium.releaseFlight).toHaveBeenCalledOnce();
 		expect(cesium.viewer.destroy).toHaveBeenCalledOnce();
+	});
+});
+
+describe('CesiumGlobeScene view readiness', () => {
+	beforeEach(() => {
+		vi.stubGlobal('HTMLLinkElement', FakeLinkElement);
+		vi.stubGlobal('document', { getElementById: () => new FakeLinkElement() });
+		stubWindow(() => ({ matches: false }));
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	// The scene draws on demand, so a ready view that nothing moves would otherwise never be drawn.
+	it('asks a still scene for a frame and settles on it when the view is already ready', async () => {
+		cesium.viewer = fakeViewer();
+		const scene = await create();
+		cesium.viewer.scene.globe.tilesLoaded = true;
+		let settled = false;
+
+		const ready = scene.whenViewReady().then(() => {
+			settled = true;
+		});
+		await Promise.resolve();
+
+		expect(cesium.viewer.scene.requestRender).toHaveBeenCalledOnce();
+		expect(settled).toBe(false);
+
+		cesium.viewer.drawFrame();
+		await ready;
+		expect(settled).toBe(true);
+	});
+
+	it('waits through frames drawn while the tiles are still loading', async () => {
+		cesium.viewer = fakeViewer();
+		const scene = await create();
+		let settled = false;
+		const ready = scene.whenViewReady().then(() => {
+			settled = true;
+		});
+
+		cesium.viewer.drawFrame();
+		await Promise.resolve();
+		expect(settled).toBe(false);
+
+		cesium.viewer.scene.globe.tilesLoaded = true;
+		cesium.viewer.drawFrame();
+		await ready;
+		expect(settled).toBe(true);
 	});
 });
 
