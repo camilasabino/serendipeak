@@ -61,6 +61,7 @@ import { SummitMarkers } from './SummitMarkers';
 import { ViewerCameraFlight } from './ViewerCameraFlight';
 import { ViewerOrbit } from './ViewerOrbit';
 import { ViewerSummitOrbit } from './ViewerSummitOrbit';
+import { ViewerRenderRequests } from './ViewerRenderRequests';
 import { ViewerResolution } from './ViewerResolution';
 import { ViewSampler } from './ViewSampler';
 import { createSkyBox } from './skyBox';
@@ -144,6 +145,7 @@ export class CesiumGlobeScene implements GlobeScene {
 	private yieldingFlight = false;
 	private readonly summitMarkers: SummitMarkers;
 	private readonly resolution: ViewerResolution;
+	private readonly renderRequests: ViewerRenderRequests;
 	private destroyed = false;
 
 	static async create(
@@ -270,6 +272,8 @@ export class CesiumGlobeScene implements GlobeScene {
 		this.imagery = imagery;
 		this.failedBaseLayer = failedBaseLayer;
 		this.reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
+		// Before any entity exists, so none is drawn late.
+		this.renderRequests = new ViewerRenderRequests(viewer);
 		// Before any marker is drawn, so every sprite is made for the density the stage renders at.
 		this.resolution = new ViewerResolution(viewer);
 		this.sampler = new ViewSampler(cesium, viewer);
@@ -567,6 +571,8 @@ export class CesiumGlobeScene implements GlobeScene {
 				}
 			});
 			this.viewReadyWaiter = waiter;
+			// A still scene draws no frame, so a view that is already ready is drawn once to say so.
+			this.viewer.scene.requestRender();
 		});
 	}
 
@@ -826,6 +832,8 @@ export class CesiumGlobeScene implements GlobeScene {
 			['ground mark reading', releaseGroundMarkReading],
 			['interaction listeners', releaseInteraction],
 			['render failure listener', releaseFailure],
+			// Early, so the teardown that follows asks for no frame.
+			['render requests', () => this.renderRequests.release()],
 			['orbit', () => this.orbit.stop()],
 			['mountain orbit', () => this.summitOrbit.stop()],
 			['view-ready waiter', () => this.viewReadyWaiter?.settle()],

@@ -30,6 +30,11 @@ describe('VIEWER_OPTIONS', () => {
 		}
 	});
 
+	it('draws a frame only when something changes, never for simulation time', () => {
+		expect(VIEWER_OPTIONS.requestRenderMode).toBe(true);
+		expect(VIEWER_OPTIONS.maximumRenderTimeChange).toBe(Number.POSITIVE_INFINITY);
+	});
+
 	it('leaves fullscreen to the stage controls', () => {
 		expect(VIEWER_OPTIONS.fullscreenButton).toBe(false);
 		expect(VIEWER_OPTIONS).not.toHaveProperty('fullscreenElement');

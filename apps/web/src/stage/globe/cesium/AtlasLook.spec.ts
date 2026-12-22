@@ -30,6 +30,7 @@ function counted<T extends object>(target: T, onWrite: () => void): T {
 
 function setup({ reduced = false, layers = 1 }: { reduced?: boolean; layers?: number } = {}) {
 	let writes = 0;
+	let renderRequests = 0;
 	const onWrite = () => (writes += 1);
 	const listeners = new Set<() => void>();
 	const added = vi.fn();
@@ -60,6 +61,9 @@ function setup({ reduced = false, layers = 1 }: { reduced?: boolean; layers?: nu
 					removed();
 				};
 			}
+		},
+		requestRender: () => {
+			renderRequests += 1;
 		}
 	};
 	// The base layer's own writes count too.
@@ -85,6 +89,9 @@ function setup({ reduced = false, layers = 1 }: { reduced?: boolean; layers?: nu
 		},
 		get writes() {
 			return writes;
+		},
+		get renderRequests() {
+			return renderRequests;
 		},
 		/** One rendered frame, `ms` after the last. */
 		frame(ms = 16) {
@@ -492,6 +499,98 @@ describe('AtlasLook', () => {
 
 			expect(context.removed).toHaveBeenCalledTimes(1);
 			expect(context.added).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	// The scene draws on demand: a frame listener is only heard when something asks for a frame.
+	describe('frames asked of an on-demand scene', () => {
+		it('asks for one frame when the look is placed at once', () => {
+			const context = setup();
+
+			context.look.setActive(true);
+
+			expect(context.renderRequests).toBe(1);
+		});
+
+		it('asks for none for a scene that never wears the look', () => {
+			const context = setup();
+
+			context.look.setActive(false);
+			context.look.setActive(false);
+			context.frame();
+
+			expect(context.renderRequests).toBe(0);
+		});
+
+		it('asks for every frame of a fade, and for none once it is over', () => {
+			const context = setup();
+			context.look.setActive(false);
+
+			context.look.setActive(true);
+			expect(context.renderRequests).toBe(1);
+
+			context.frame();
+			context.frame(FADE_MS / 2);
+			expect(context.renderRequests).toBe(3);
+
+			context.finishFade();
+			const afterFade = context.renderRequests;
+			expect(context.look.read()?.intensity).toBe(1);
+
+			for (let index = 0; index < 10; index += 1) {
+				context.frame();
+			}
+			expect(context.renderRequests).toBe(afterFade);
+		});
+
+		it('asks for the frames of a fade out, ending with the original look restored', () => {
+			const context = setup();
+			context.look.setActive(true);
+
+			context.look.setActive(false);
+			const atStart = context.renderRequests;
+			context.frame();
+			expect(context.renderRequests).toBe(atStart + 1);
+
+			context.finishFade();
+			const afterFade = context.renderRequests;
+			context.frame();
+
+			expectOriginal(context);
+			expect(context.listeners).toBe(0);
+			expect(context.renderRequests).toBe(afterFade);
+		});
+
+		it('asks for no frame when presented again while already presented and still', () => {
+			const context = setup();
+			context.look.setActive(true);
+			const placed = context.renderRequests;
+
+			context.look.setActive(true);
+
+			expect(context.renderRequests).toBe(placed);
+		});
+
+		it('places the look at once under reduced motion, with one frame', () => {
+			const context = setup({ reduced: true });
+			context.look.setActive(false);
+
+			context.look.setActive(true);
+
+			expectFull(context);
+			expect(context.renderRequests).toBe(1);
+		});
+
+		it('leaves following the camera to the frames the camera already draws', () => {
+			const context = setup();
+			context.look.setActive(true);
+			const placed = context.renderRequests;
+
+			context.camera.positionCartographic.height = MOUNTAIN;
+			context.frame();
+
+			expect(context.look.read()?.intensity).toBe(0);
+			expect(context.renderRequests).toBe(placed);
 		});
 	});
 

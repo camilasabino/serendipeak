@@ -10,7 +10,13 @@ export const VIEWER_OPTIONS = {
 	navigationHelpButton: false,
 	fullscreenButton: false,
 	// Cesium's own panel prints the raw DeveloperError; the scene reports render failures instead.
-	showRenderLoopErrors: false
+	showRenderLoopErrors: false,
+	// A still globe is not redrawn. Cesium draws by itself when the camera moves, a tile, request or
+	// worker task completes, the canvas resizes or the imagery layers change; the scene asks for a
+	// frame after any other change it makes. See `ViewerRenderRequests` and `AtlasLook`.
+	requestRenderMode: true,
+	// The Viewer's clock does not animate, so simulation time is never a reason to draw a frame.
+	maximumRenderTimeChange: Number.POSITIVE_INFINITY
 } as const;
 
 // With 4x MSAA, Chrome on an Adreno 830 drops the summit billboards for single frames while the

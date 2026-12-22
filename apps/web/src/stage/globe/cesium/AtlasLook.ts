@@ -44,6 +44,7 @@ export interface LookScene {
 	imageryLayers: { readonly length: number; get(index: number): LookLayer };
 	camera: { positionCartographic: { height: number } };
 	preRender: { addEventListener(listener: () => void): () => void };
+	requestRender(): void;
 }
 
 interface LookOptions {
@@ -69,6 +70,9 @@ interface Original {
  * changes is captured when the look first appears and put back exactly when it is gone, and a
  * scene that never wears it is never written to. A frame listener exists only while there is
  * something to follow: the atlas is presented or a fade is still running.
+ *
+ * The scene draws on demand, and nothing but a moving camera makes it draw by itself: the look asks
+ * for a frame when it is placed outside one, and for the next frame for as long as a fade runs.
  */
 export class AtlasLook {
 	private readonly now: () => number;
@@ -103,7 +107,9 @@ export class AtlasLook {
 		}
 		this.configured = true;
 		this.lastHeight = Number.NaN;
-		this.update(0);
+		if (this.update(0) || this.fading) {
+			this.scene.requestRender();
+		}
 		this.listenWhileNeeded();
 	}
 
@@ -156,12 +162,21 @@ export class AtlasLook {
 		const now = this.now();
 		const elapsed = this.lastFrameAt === undefined ? 0 : (now - this.lastFrameAt) / 1000;
 		this.lastFrameAt = now;
+		// Written before this frame is drawn, so only a fade that goes on needs another one.
 		this.update(elapsed);
+		if (this.fading) {
+			this.scene.requestRender();
+		}
 		this.listenWhileNeeded();
 	}
 
-	private update(elapsedSeconds: number): void {
-		const fading = this.presentation !== this.target;
+	private get fading(): boolean {
+		return this.presentation !== this.target;
+	}
+
+	/** Whether the scene was written to. */
+	private update(elapsedSeconds: number): boolean {
+		const fading = this.fading;
 		if (fading) {
 			this.presentation = advancePresentation(this.presentation, this.target, elapsedSeconds);
 		}
@@ -169,28 +184,28 @@ export class AtlasLook {
 		// moved costs nothing.
 		const height = this.scene.camera.positionCartographic.height;
 		if (!fading && height === this.lastHeight) {
-			return;
+			return false;
 		}
 		this.lastHeight = height;
-		this.apply(atlasLookIntensity(this.presentation, height));
+		return this.apply(atlasLookIntensity(this.presentation, height));
 	}
 
-	private apply(intensity: number): void {
+	private apply(intensity: number): boolean {
 		const settled = intensity === 0 || intensity === 1;
 		if (
 			intensity === this.applied ||
 			(!settled && Math.abs(intensity - this.applied) < ATLAS_LOOK.minStep)
 		) {
-			return;
+			return false;
 		}
 		if (intensity === 0) {
-			this.restore();
-			return;
+			return this.restore();
 		}
 
 		const original = (this.original ??= this.capture());
 		this.write(original, intensity);
 		this.applied = intensity;
+		return true;
 	}
 
 	private capture(): Original {
@@ -277,12 +292,12 @@ export class AtlasLook {
 		layer.contrast = mix(original.layer.contrast, look.contrast, intensity);
 	}
 
-	private restore(): void {
+	private restore(): boolean {
 		const original = this.original;
 		this.original = undefined;
 		this.applied = 0;
 		if (!original) {
-			return;
+			return false;
 		}
 
 		const { backgroundColor, sun, moon, skyAtmosphere, globe } = this.scene;
@@ -300,6 +315,7 @@ export class AtlasLook {
 			globe.atmosphereBrightnessShift = original.ground.atmosphereBrightnessShift;
 		}
 		this.restoreLayer(original);
+		return true;
 	}
 
 	private restoreLayer(original: Original): void {
