@@ -8,14 +8,17 @@ export interface SummitDrawing {
 
 /**
  * Finds the summit on the stage by what it is made of, since the canvas holds no DOM to ask: the
- * disc is the only solid copper block, and the pill is the run of basalt just above it.
+ * disc is the only solid copper block, and the pill is the uniform run just above it that only
+ * basalt at the pill's alpha can make. The plate is translucent, so the terrain behind it shows
+ * through and its colour is no fixed value: it must lie between basalt dimmed by the alpha (a black
+ * backdrop) and that plus the whole backdrop share (a white one).
  */
 export async function readSummit(page: Page): Promise<SummitDrawing | undefined> {
 	const stage = (await page.locator('canvas').first().boundingBox())!;
 	const shot = (await page.screenshot({ clip: stage })).toString('base64');
 
 	return page.evaluate(
-		async ({ png, colors }) => {
+		async ({ png, colors, plateAlpha }) => {
 			const image = new Image();
 			image.src = `data:image/png;base64,${png}`;
 			await image.decode();
@@ -31,6 +34,22 @@ export async function readSummit(page: Page): Promise<SummitDrawing | undefined>
 					Math.abs(data[at + 1]! - ((value >> 8) & 255)) <= tolerance &&
 					Math.abs(data[at + 2]! - (value & 255)) <= tolerance
 				);
+			};
+			const channels = (x: number, y: number) => {
+				const at = (y * width + x) * 4;
+				return [data[at]!, data[at + 1]!, data[at + 2]!];
+			};
+			const sameAs = (x: number, y: number, reference: number[], tolerance: number) =>
+				channels(x, y).every((value, index) => Math.abs(value - reference[index]!) <= tolerance);
+			const basaltOverAnything = (x: number, y: number, tolerance: number) => {
+				const basalt = Number.parseInt(colors.basalt.slice(1), 16);
+				const base = [basalt >> 16, (basalt >> 8) & 255, basalt & 255];
+				return channels(x, y).every((value, index) => {
+					const dimmed = base[index]! * plateAlpha;
+					return (
+						value >= dimmed - tolerance && value <= dimmed + (1 - plateAlpha) * 255 + tolerance
+					);
+				});
 			};
 			const solid = (x: number, y: number) => {
 				for (let dy = -2; dy <= 2; dy += 1) {
@@ -54,17 +73,23 @@ export async function readSummit(page: Page): Promise<SummitDrawing | undefined>
 
 			// Below the text, inside the pill's lower padding, so the run of basalt is not broken by letters.
 			const row = disc.y - 16;
+			if (!basaltOverAnything(disc.x, row, 6)) return { disc, pill: undefined };
+			const plate = channels(disc.x, row);
 			let left = disc.x;
 			let right = disc.x;
-			while (left > 0 && near(left - 1, row, colors.basalt, 6)) left -= 1;
-			while (right < width - 1 && near(right + 1, row, colors.basalt, 6)) right += 1;
+			while (left > 0 && sameAs(left - 1, row, plate, 6)) left -= 1;
+			while (right < width - 1 && sameAs(right + 1, row, plate, 6)) right += 1;
 			if (right - left < 40) return { disc, pill: undefined };
 
 			let bottom = row;
-			while (bottom < height - 1 && near(disc.x - 30, bottom + 1, colors.basalt, 6)) bottom += 1;
+			while (bottom < height - 1 && sameAs(disc.x - 30, bottom + 1, plate, 6)) bottom += 1;
 
 			return { disc, pill: { left, right, bottom } };
 		},
-		{ png: shot, colors: SUMMIT_MARKER_STYLE.colors }
+		{
+			png: shot,
+			colors: SUMMIT_MARKER_STYLE.colors,
+			plateAlpha: SUMMIT_MARKER_STYLE.summit.pill.backgroundAlpha
+		}
 	);
 }

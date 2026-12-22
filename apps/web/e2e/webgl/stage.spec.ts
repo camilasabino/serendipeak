@@ -31,6 +31,23 @@ async function tagCanvas(page: Page) {
 	await page.evaluate(() => document.querySelector('canvas')?.setAttribute('data-probe', 'first'));
 }
 
+// A document load starts a new window, so a value set on this one proves every route change after
+// it was made by the client router, which is what these steps are about.
+async function markDocument(page: Page) {
+	await page.evaluate(() => {
+		(window as Window & { __documentMarker?: true }).__documentMarker = true;
+	});
+}
+
+async function expectSameDocument(page: Page) {
+	expect(
+		await page.evaluate(
+			() => (window as Window & { __documentMarker?: true }).__documentMarker === true
+		),
+		'the route changed without reloading the document'
+	).toBe(true);
+}
+
 async function openPermalink(page: Page) {
 	await page.setViewportSize(DESKTOP);
 	await page.goto(PERMALINK);
@@ -83,7 +100,8 @@ test.describe('@webgl @lifecycle stage boot', () => {
 			'Start mountain orbit',
 			'Hide mountain markers',
 			'Point info',
-			'Enter fullscreen'
+			'Enter fullscreen',
+			'Mountain details'
 		]);
 	});
 });
@@ -98,6 +116,7 @@ test.describe('@webgl @lifecycle stage routes', () => {
 		await expectReadyStage(page);
 		await expectCanonicalPose(page, ACONCAGUA.camera);
 		await tagCanvas(page);
+		await markDocument(page);
 
 		await test.step('the daily page and its permalink share one Viewer and one pose', async () => {
 			await pushRoute(page, PERMALINK);
@@ -116,14 +135,19 @@ test.describe('@webgl @lifecycle stage routes', () => {
 			await expect(page.locator('canvas[data-probe="first"]')).toHaveCount(1);
 		});
 
+		// The proxy matches every page route, so the client router asks it for a data file first and
+		// answers an unknown path like /404 with a full document load: a Viewer that dies with its
+		// document proves nothing about teardown. About is a real page the router can reach alone.
 		await test.step('a page without a mountain tears the Viewer down', async () => {
-			await pushRoute(page, '/404');
+			await pushRoute(page, '/about');
 
+			await expect(page).toHaveURL(/\/about$/);
 			await expect.poll(() => liveViewers(page)).toEqual({ canvases: 0, viewers: 0 });
 			expect(await cameraReading(page)).toBeUndefined();
 			await expect.poll(() => probe.stageObservers()).toMatchObject({ live: 0 });
 			await page.setViewportSize({ width: 390, height: 844 });
 			await page.setViewportSize(DESKTOP);
+			await expectSameDocument(page);
 		});
 
 		await test.step('coming back builds a fresh Viewer', async () => {
@@ -135,6 +159,7 @@ test.describe('@webgl @lifecycle stage routes', () => {
 			await expect(page.locator('canvas[data-probe="first"]')).toHaveCount(0);
 			expect(await probe.contextsCreated()).toBe(2);
 			expect(await probe.contextsLive()).toBe(1);
+			await expectSameDocument(page);
 		});
 	});
 });
