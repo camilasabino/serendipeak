@@ -45,9 +45,10 @@ export const getServerSideProps = withLanguages<MountainPageProps>(
 		}
 
 		const { props } = applyPageLoad(res, load);
-		const nearby = await loadNearbyFor(api, props.model, pageLocale);
-
-		const alternates = await alternatesForPage(api, props.model, pageLocale, process.env);
+		const [nearby, alternates] = await Promise.all([
+			loadNearbyFor(api, props.model, pageLocale),
+			alternatesForPage(api, props.model, pageLocale, process.env)
+		]);
 
 		return { props: { ...props, nearby, siteOrigin: siteOriginProp(), alternates } };
 	},
