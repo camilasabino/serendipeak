@@ -162,7 +162,7 @@ export class CesiumGlobeScene implements GlobeScene {
 		// Cesium reads the base URL lazily, so it must be set before the module is first used.
 		(window as Window & { CESIUM_BASE_URL?: string }).CESIUM_BASE_URL = CESIUM_BASE_URL;
 
-		const [cesium] = await Promise.all([import('cesium'), ensureWidgetStyles()]);
+		const [cesium] = await Promise.all([import('./cesiumRuntime'), ensureWidgetStyles()]);
 		signal.throwIfAborted();
 
 		cesium.Ion.defaultAccessToken = ionToken;

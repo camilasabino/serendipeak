@@ -46,13 +46,33 @@ describe('cesium import boundary (sources)', () => {
 		expect(importers.filter((file) => !file.startsWith(ADAPTER_DIRECTORY))).toEqual([]);
 	});
 
-	it('is dynamically imported only by CesiumGlobeScene', () => {
-		const dynamic = files.filter((file) => {
+	it('reaches runtime code only through the runtime module', () => {
+		const valueImporters = files.filter((file) => {
 			const source = readFileSync(join(SRC, file), 'utf8');
-			return /(?<!typeof\s+)\bimport\s*\(\s*['"]cesium['"]\s*\)/.test(source);
+			return (
+				/^\s*(?:import|export)\s+(?!type\b)[^;]*?\bfrom\s+['"]cesium['"]/m.test(source) ||
+				/(?<!typeof\s+)\bimport\s*\(\s*['"]cesium['"]\s*\)/.test(source)
+			);
 		});
 
-		expect(dynamic).toEqual([join(ADAPTER_DIRECTORY, 'CesiumGlobeScene.ts')]);
+		expect(valueImporters).toEqual([join(ADAPTER_DIRECTORY, 'cesiumRuntime.ts')]);
+	});
+
+	it('loads the runtime module lazily, from CesiumGlobeScene only', () => {
+		const typeOnly =
+			/\btypeof\s+import\s*\(\s*['"][^'"]*cesiumRuntime['"]\s*\)|^\s*import\s+type\b[^;]*;/gm;
+		const anyImport = /['"][^'"]*cesiumRuntime['"]/g;
+		const lazyImport = /\bimport\s*\(\s*['"][^'"]*cesiumRuntime['"]\s*\)/g;
+		const runtimeImports = files.flatMap((file) => {
+			const source = readFileSync(join(SRC, file), 'utf8').replace(typeOnly, '');
+			const all = source.match(anyImport)?.length ?? 0;
+			const lazy = source.match(lazyImport)?.length ?? 0;
+			return all > 0 ? [{ file, eager: all - lazy }] : [];
+		});
+
+		expect(runtimeImports).toEqual([
+			{ file: join(ADAPTER_DIRECTORY, 'CesiumGlobeScene.ts'), eager: 0 }
+		]);
 	});
 });
 

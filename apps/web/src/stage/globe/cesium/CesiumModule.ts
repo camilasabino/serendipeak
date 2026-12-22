@@ -1,1 +1,1 @@
-export type CesiumModule = typeof import('cesium');
+export type CesiumModule = typeof import('./cesiumRuntime');
