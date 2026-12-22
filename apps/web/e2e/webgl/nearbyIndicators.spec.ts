@@ -143,6 +143,26 @@ async function expectInsideStage(link: Locator, page: Page, part: 'chip' | 'labe
 	expect(box.y + box.height).toBeLessThanOrEqual(stage.y + stage.height - 8 + 1);
 }
 
+/**
+ * The chip is 2 rem tall and a pseudo-element reaches its press area to 44 px, which no box
+ * measurement sees; so walk out from the chip's centre line, asking the page what a finger would
+ * hit, until it is no longer the mark's own link.
+ */
+async function pressAreaHeight(link: Locator) {
+	return link.evaluate((element) => {
+		const chip = element.querySelector<HTMLElement>('[data-part="chip"]')!.getBoundingClientRect();
+		const x = (chip.left + chip.right) / 2;
+		const STEP = 0.25;
+		const hits = (y: number) => element.contains(document.elementFromPoint(x, y));
+		let above = 0;
+		while (hits(chip.top - above - STEP)) above += STEP;
+		let below = 0;
+		while (hits(chip.bottom + below + STEP)) below += STEP;
+
+		return { chip: chip.height, press: chip.height + above + below };
+	});
+}
+
 /** A bearing chip's box and the column it is centred on, in page pixels. */
 async function bearingOf(link: Locator) {
 	return link.evaluate((element) => {
@@ -204,9 +224,9 @@ test.describe('@webgl nearby mountains on the stage', () => {
 			for (const name of Object.keys(SUMMITS)) {
 				if ((await stateOf(mark(page, name))) === 'edge') {
 					await expectInsideStage(mark(page, name), page, 'chip');
-					expect(
-						(await mark(page, name).locator('[data-part="chip"]').boundingBox())!.height
-					).toBeGreaterThanOrEqual(44);
+					const { chip, press } = await pressAreaHeight(mark(page, name));
+					expect(chip, 'the chip stays lighter than its press area').toBeLessThan(44);
+					expect(press, 'press area of an edge chip').toBeGreaterThanOrEqual(44);
 				}
 			}
 			await expect(group(page)).toBeVisible();
@@ -225,7 +245,9 @@ test.describe('@webgl nearby mountains on the stage', () => {
 			await link.focus();
 			await expect(link).toBeFocused();
 
-			await zoomUntil(page, link, 'summit', 600);
+			// El Plata is in view and clear of Aconcagua's own marker only between about 80 and 150 km of
+			// range, and a wheel step of 600 multiplies the range by almost 4, which steps over it.
+			await zoomUntil(page, link, 'summit', 150);
 
 			await expect(link).toBeFocused();
 			await expect(marks(page).filter({ hasText: 'Cerro El Plata' })).toHaveCount(1);

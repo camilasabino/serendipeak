@@ -21,6 +21,11 @@ const show = (page: Page) => page.getByRole('button', { name: 'Show mountain mar
 const canvas = (page: Page) => page.locator('main canvas');
 const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
 const stage = (page: Page) => page.locator('main [data-stage]');
+// A continent is a button that opens its ranges, or a summary that opens its list when the index has none.
+const continent = (page: Page, name: string) =>
+	list(page)
+		.locator('summary, button')
+		.filter({ hasText: new RegExp(`^${name}`) });
 
 const summitDrawn = async (page: Page) => (await readSummit(page))?.disc !== undefined;
 const pillDrawn = async (page: Page) => (await readSummit(page))?.pill !== undefined;
@@ -199,10 +204,7 @@ test.describe('@webgl summit marker visibility', () => {
 		});
 
 		await test.step('still hidden on a mountain opened from the atlas list', async () => {
-			await list(page)
-				.locator('summary')
-				.filter({ hasText: /^Europe/ })
-				.click();
+			await continent(page, 'Europe').click();
 			await list(page)
 				.getByRole('link', { name: new RegExp(OLYMPUS.name) })
 				.click();

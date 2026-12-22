@@ -69,11 +69,12 @@
 		background-color var(--sp-duration-short);
 }
 
-/* Reaches the press area to 44 px tall without making the chip heavier. */
+/* Reaches the press area to 44 px tall without making the chip heavier. An absolute box starts at
+   the padding edge, inside the 1 px border, so the border is added back on each side. */
 .chip::after {
 	content: '';
 	position: absolute;
-	inset: -0.375rem 0;
+	inset: calc(-0.375rem - 1px) 0;
 }
 
 /* The arrow leads on the side the summit lies past. */
@@ -135,11 +136,11 @@
 	visibility: hidden;
 }
 
-/* Reaches the label's press area to 44 px tall without making the label heavier. */
+/* Reaches the label's press area to 44 px tall without making the label heavier, past its border as the chip's does. */
 .label::after {
 	content: '';
 	position: absolute;
-	inset: -0.375rem 0;
+	inset: calc(-0.375rem - 1px) 0;
 }
 
 .mark:hover .chip,
