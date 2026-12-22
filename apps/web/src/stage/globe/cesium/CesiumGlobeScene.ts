@@ -64,7 +64,8 @@ import { ViewerSummitOrbit } from './ViewerSummitOrbit';
 import { ViewerResolution } from './ViewerResolution';
 import { ViewSampler } from './ViewSampler';
 
-export const CESIUM_BASE_URL = '/cesium/';
+// Versioned by next.config.ts; the fallback only serves unit tests, which load no Cesium file.
+export const CESIUM_BASE_URL = process.env.NEXT_PUBLIC_CESIUM_BASE_URL ?? '/cesium/';
 
 const CLEANUP_OWNER = 'Cesium scene';
 const WIDGETS_STYLESHEET_ID = 'cesium-widgets-stylesheet';

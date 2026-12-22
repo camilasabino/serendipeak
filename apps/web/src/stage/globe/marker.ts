@@ -115,13 +115,14 @@ export const SUMMIT_MARKER_STYLE = {
 		ringAlpha: 0.16,
 		shadow: { blur: 10, offsetY: 4, alpha: 0.5 },
 		name: {
-			family: "'Marcellus', 'Optima', 'Candara', serif",
+			family:
+				"'Marcellus', 'Marcellus Fallback Optima', 'Marcellus Fallback Georgia', 'Marcellus Fallback Noto', 'Optima', 'Candara', serif",
 			weight: 400,
 			sizePixels: 13,
 			letterSpacingEm: 0.015
 		},
 		elevation: {
-			family: "'Archivo Variable', 'Helvetica Neue', Arial, sans-serif",
+			family: "'Archivo Variable', 'Archivo Fallback', 'Helvetica Neue', Arial, sans-serif",
 			weight: 600,
 			sizePixels: 11,
 			// Canvas takes width keywords only; the approved 92 % has none, and 87.5 % is the nearest.

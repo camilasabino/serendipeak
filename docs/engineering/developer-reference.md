@@ -677,7 +677,7 @@ The server also reads runtime values, so changing one needs a restart but no new
 | `npm test`                      | Vitest unit tests (`src/**/*.spec.{ts,tsx}`), without a coverage report                                                                                                                                                                                                      |
 | `npm run test:cov`              | The same Vitest run, with a V8 coverage report under `coverage/` (see [Test coverage](#test-coverage))                                                                                                                                                                       |
 | `npm run build`                 | Next production build                                                                                                                                                                                                                                                   |
-| `npm run cesium:assets`         | Copies Cesium `Workers`, `ThirdParty`, `Assets` and `Widgets` into `public/cesium` (gitignored), served under `CESIUM_BASE_URL` `/cesium/`; runs before `dev` and `build`                                                                                               |
+| `npm run cesium:assets`         | Copies Cesium `Workers`, `ThirdParty`, `Assets` and `Widgets` into `public/cesium/<version>-<content hash>/` (gitignored), the `CESIUM_BASE_URL` the build inlines; runs before `dev` and `build` (see [Static asset caching](#static-asset-caching)) |
 | `npm run test:ssr`              | Builds with `NEXT_PUBLIC_API_BASE_URL` pointing at the stub API, starts `next start` and the stub, and runs the HTTP-level SSR tests (status, title, heading, `Cache-Control`) plus the Try again browser flow; overwrites `.next`, so run it after the production gate |
 | `npm run check:production-gate` | Fails when forbidden diagnostic identifiers reach `.next/static` or `.next/server`; run it after `build`                                                                                                                                                                |
 | `npm run test:nogl`             | Builds against the stub API and runs the browser tests that need no WebGL (pages, search, atlas browsing, the stage view choice and stage failure states); overwrites `.next` like `test:ssr`                                                                                                                           |
@@ -696,6 +696,18 @@ Repository-root commands for the local stack (logs and PID files under `.dev-log
 | `npm run dev:reset` | Destructive wipe of `serendipeak-v2_db-data` (confirmation or `--yes`) |
 
 Only one API/web pair can bind `:8000` / `:3000`. Scripts stop processes whose working directory is this worktree and refuse to kill listeners owned by another tree or project.
+
+### Static asset caching
+
+A production build sends these `Cache-Control` values for files served by `next start`. The development server keeps Next's revalidate-always default. The rules are in `src/config/staticCacheHeaders.ts` and, like the security headers, are frozen into the build.
+
+| Files | `Cache-Control` | How a change reaches returning visitors |
+| ----- | --------------- | --------------------------------------- |
+| `/_next/static/**` | `public, max-age=31536000, immutable` (Next) | New file names |
+| `/cesium/<revision>/**` | `public, max-age=31536000, immutable` | New path: the revision hashes the Cesium version and every published file (`src/config/cesiumAssets.ts`) |
+| `/brand/*.{png,svg}`, `/about/*.webp`, `/favicon.{ico,svg}` | `public, max-age=86400, stale-while-revalidate=604800` | Within a day, or on the visit after a background refresh for up to a week more |
+
+A replaced brand or About file that must not linger needs a new name. Not-found answers under any of these paths are `no-store`, so a request for a revision that an instance does not have yet is not remembered. Only the current Cesium revision is published: a tab opened before a deploy that changes Cesium has to reload, as it does for replaced Next chunks. Photograph renditions live on the media host and carry their own headers.
 
 ### 3D scene
 
