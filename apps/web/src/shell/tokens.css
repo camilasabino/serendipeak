@@ -71,8 +71,10 @@
 	--sp-contour-index: color-mix(in srgb, var(--sp-copper) 34%, transparent);
 
 	/* Marcellus has a single weight and no tabular figures, so every figure is set in Archivo. */
-	--sp-face-display: 'Marcellus', 'Optima', 'Candara', serif;
-	--sp-face-ui: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+	--sp-face-display:
+		'Marcellus', 'Marcellus Fallback Optima', 'Marcellus Fallback Georgia',
+		'Marcellus Fallback Noto', 'Optima', 'Candara', serif;
+	--sp-face-ui: 'Archivo Variable', 'Archivo Fallback', 'Helvetica Neue', Arial, sans-serif;
 	--sp-stretch-label: 92%;
 	--sp-stretch-figure: 88%;
 	--sp-stretch-nav: 87.5%;

@@ -18,6 +18,7 @@ import { MountainIndexProvider } from '../mountain-index/MountainIndexContext';
 import { MountainIndexStore } from '../mountain-index/MountainIndexStore';
 import { AppFrame } from '../mountain-page/AppFrame';
 import { browserPreferenceStorage } from '../preferenceStorage';
+import '../shell/fontFallbacks.css';
 import '../shell/tokens.css';
 import { TransitionCoordinator } from '../stage/TransitionCoordinator';
 import { TransitionCoordinatorProvider } from '../stage/TransitionCoordinatorContext';

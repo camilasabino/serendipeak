@@ -1,0 +1,248 @@
+/* Stand-ins shown while Marcellus and Archivo download. Each is a system face scaled to the web
+   font's advance widths (size-adjust) and given its line metrics (the overrides, divided by
+   size-adjust because the browser scales them too), so the swap does not rewrap or move text.
+
+   The system faces have no width axis, hence one Archivo face per font-stretch in use, and per
+   weight. Widths were measured over the site's own copy against Helvetica Neue, Arial, Optima and
+   Georgia; Roboto and Noto Serif are estimated from published average widths. The unicode-range
+   keeps arrows and symbols Archivo does not draw on the rest of the stack, unscaled. */
+
+@font-face {
+	font-family: 'Marcellus Fallback Optima';
+	src: local('Optima Regular'), local('Optima-Regular');
+	size-adjust: 104.6%;
+	ascent-override: 93.13%;
+	descent-override: 26.75%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Marcellus Fallback Georgia';
+	src: local('Georgia');
+	size-adjust: 101.1%;
+	ascent-override: 96.35%;
+	descent-override: 27.68%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Marcellus Fallback Noto';
+	src: local('Noto Serif'), local('NotoSerif');
+	size-adjust: 93.7%;
+	ascent-override: 103.96%;
+	descent-override: 29.86%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue'), local('HelveticaNeue'), local('Arial'), local('ArialMT'),
+		local('Liberation Sans'), local('Roboto'), local('Roboto-Regular');
+	font-weight: 100 450;
+	font-stretch: 62% 86%;
+	size-adjust: 87%;
+	ascent-override: 100.92%;
+	descent-override: 24.14%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue Medium'), local('HelveticaNeue-Medium'), local('Arial'), local('ArialMT'),
+		local('Liberation Sans'), local('Roboto Medium'), local('Roboto-Medium');
+	font-weight: 451 550;
+	font-stretch: 62% 86%;
+	size-adjust: 86.8%;
+	ascent-override: 101.15%;
+	descent-override: 24.19%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue Bold'), local('HelveticaNeue-Bold'), local('Arial Bold'),
+		local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold'), local('Roboto-Bold');
+	font-weight: 551 900;
+	font-stretch: 62% 86%;
+	size-adjust: 86.8%;
+	ascent-override: 101.15%;
+	descent-override: 24.19%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue'), local('HelveticaNeue'), local('Arial'), local('ArialMT'),
+		local('Liberation Sans'), local('Roboto'), local('Roboto-Regular');
+	font-weight: 100 450;
+	font-stretch: 86.5% 87.75%;
+	size-adjust: 88%;
+	ascent-override: 99.77%;
+	descent-override: 23.86%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue Medium'), local('HelveticaNeue-Medium'), local('Arial'), local('ArialMT'),
+		local('Liberation Sans'), local('Roboto Medium'), local('Roboto-Medium');
+	font-weight: 451 550;
+	font-stretch: 86.5% 87.75%;
+	size-adjust: 90.5%;
+	ascent-override: 97.02%;
+	descent-override: 23.2%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue Bold'), local('HelveticaNeue-Bold'), local('Arial Bold'),
+		local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold'), local('Roboto-Bold');
+	font-weight: 551 900;
+	font-stretch: 86.5% 87.75%;
+	size-adjust: 86%;
+	ascent-override: 102.09%;
+	descent-override: 24.42%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue'), local('HelveticaNeue'), local('Arial'), local('ArialMT'),
+		local('Liberation Sans'), local('Roboto'), local('Roboto-Regular');
+	font-weight: 100 450;
+	font-stretch: 87.8% 90%;
+	size-adjust: 88.7%;
+	ascent-override: 98.99%;
+	descent-override: 23.68%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue Medium'), local('HelveticaNeue-Medium'), local('Arial'), local('ArialMT'),
+		local('Liberation Sans'), local('Roboto Medium'), local('Roboto-Medium');
+	font-weight: 451 550;
+	font-stretch: 87.8% 90%;
+	size-adjust: 93.9%;
+	ascent-override: 93.5%;
+	descent-override: 22.36%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue Bold'), local('HelveticaNeue-Bold'), local('Arial Bold'),
+		local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold'), local('Roboto-Bold');
+	font-weight: 551 900;
+	font-stretch: 87.8% 90%;
+	size-adjust: 95.7%;
+	ascent-override: 91.75%;
+	descent-override: 21.94%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue'), local('HelveticaNeue'), local('Arial'), local('ArialMT'),
+		local('Liberation Sans'), local('Roboto'), local('Roboto-Regular');
+	font-weight: 100 450;
+	font-stretch: 90.5% 95%;
+	size-adjust: 91.6%;
+	ascent-override: 95.85%;
+	descent-override: 22.93%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue Medium'), local('HelveticaNeue-Medium'), local('Arial'), local('ArialMT'),
+		local('Liberation Sans'), local('Roboto Medium'), local('Roboto-Medium');
+	font-weight: 451 550;
+	font-stretch: 90.5% 95%;
+	size-adjust: 91.4%;
+	ascent-override: 96.06%;
+	descent-override: 22.98%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue Bold'), local('HelveticaNeue-Bold'), local('Arial Bold'),
+		local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold'), local('Roboto-Bold');
+	font-weight: 551 900;
+	font-stretch: 90.5% 95%;
+	size-adjust: 89.5%;
+	ascent-override: 98.1%;
+	descent-override: 23.46%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue'), local('HelveticaNeue'), local('Arial'), local('ArialMT'),
+		local('Liberation Sans'), local('Roboto'), local('Roboto-Regular');
+	font-weight: 100 450;
+	font-stretch: 95.5% 125%;
+	size-adjust: 97.8%;
+	ascent-override: 89.78%;
+	descent-override: 21.47%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue Medium'), local('HelveticaNeue-Medium'), local('Arial'), local('ArialMT'),
+		local('Liberation Sans'), local('Roboto Medium'), local('Roboto-Medium');
+	font-weight: 451 550;
+	font-stretch: 95.5% 125%;
+	size-adjust: 98.2%;
+	ascent-override: 89.41%;
+	descent-override: 21.38%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}
+
+@font-face {
+	font-family: 'Archivo Fallback';
+	src:
+		local('Helvetica Neue Bold'), local('HelveticaNeue-Bold'), local('Arial Bold'),
+		local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold'), local('Roboto-Bold');
+	font-weight: 551 900;
+	font-stretch: 95.5% 125%;
+	size-adjust: 95.6%;
+	ascent-override: 91.84%;
+	descent-override: 21.97%;
+	line-gap-override: 0%;
+	unicode-range: U+0000-024F, U+2000-206F;
+}

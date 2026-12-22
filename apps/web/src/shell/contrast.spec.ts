@@ -366,7 +366,7 @@ describe('fonts', () => {
 	});
 
 	it('puts the identity families first and keeps every width inside the Archivo axis', () => {
-		expect(tokens).toMatch(/--sp-face-display: 'Marcellus',/);
+		expect(tokens).toMatch(/--sp-face-display:\s*'Marcellus',/);
 		expect(tokens).toMatch(/--sp-face-ui: 'Archivo Variable',/);
 
 		const archivo = readFileSync(
