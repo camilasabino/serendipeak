@@ -181,6 +181,42 @@
 	margin-top: var(--sp-space-3);
 }
 
+.credits {
+	margin-top: clamp(2.5rem, 7vh, 4rem);
+	padding-top: var(--sp-space-4);
+	border-top: 1px solid var(--sp-divider);
+	color: var(--sp-text-muted);
+	font-size: 0.8125rem;
+	line-height: 1.5;
+}
+
+.credits p {
+	max-width: 38rem;
+	margin: 0;
+}
+
+.creditsLabel {
+	margin-bottom: 0.25rem;
+	font-stretch: var(--sp-stretch-caps);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.creditLink {
+	color: inherit;
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
+}
+
+.creditLink:hover {
+	color: var(--sp-text);
+}
+
+.creditLink:focus-visible {
+	outline: 2px solid var(--sp-focus-ring);
+	outline-offset: 2px;
+}
+
 @media (min-width: 64rem) {
 	.page {
 		--page-pad-top: clamp(2rem, 8vh, 5rem);

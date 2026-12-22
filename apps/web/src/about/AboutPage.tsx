@@ -7,7 +7,13 @@ import { PORTFOLIO_URL } from '../links/portfolioUrl';
 import { ContourMotif } from '../shell/ContourMotif';
 import { ABOUT_CONTOURS } from '../shell/contourPatterns';
 import styles from './AboutPage.module.css';
-import { ABOUT_COPY, ABOUT_PATH, BEHIND_AUTHOR } from './aboutCopy';
+import {
+	ABOUT_COPY,
+	ABOUT_PATH,
+	BEHIND_AUTHOR,
+	SKY_BOX_SOURCE,
+	SKY_BOX_SOURCE_URL
+} from './aboutCopy';
 import { alternateLinks } from '../seo/alternateLinks';
 import type { LanguageAlternate } from '../seo/languageLinks';
 import { useLocale } from '../i18n/LocaleContext';
@@ -26,6 +32,24 @@ function BehindParagraph({ text }: { text: string }) {
 			{before}
 			<ExternalLink className={styles.author} href={authorUrl}>
 				{BEHIND_AUTHOR}
+			</ExternalLink>
+			{after}
+		</p>
+	);
+}
+
+function SkyBoxCredit({ text }: { text: string }) {
+	const [before, after] = text.split(SKY_BOX_SOURCE);
+
+	if (after === undefined) {
+		return <p>{text}</p>;
+	}
+
+	return (
+		<p>
+			{before}
+			<ExternalLink className={styles.creditLink} href={SKY_BOX_SOURCE_URL}>
+				{SKY_BOX_SOURCE}
 			</ExternalLink>
 			{after}
 		</p>
@@ -130,6 +154,11 @@ export function AboutPage({ siteOrigin, alternates = [] }: AboutPageProps) {
 							))}
 						</div>
 					</section>
+
+					<footer className={styles.credits}>
+						<p className={styles.creditsLabel}>{copy.creditsLabel}</p>
+						<SkyBoxCredit text={copy.skyBoxCredit} />
+					</footer>
 				</div>
 			</main>
 		</>

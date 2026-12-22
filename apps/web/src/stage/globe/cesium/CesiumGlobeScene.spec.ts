@@ -28,6 +28,7 @@ const cesium = vi.hoisted(() => ({
 	zooms: [] as { direction: string; durationSeconds: number }[],
 	destroyLayer: vi.fn(),
 	viewerError: undefined as Error | undefined,
+	viewerOptions: [] as unknown[],
 	Ion: { defaultAccessToken: '' },
 	ScreenSpaceEventType: { LEFT_CLICK: 0, LEFT_DOUBLE_CLICK: 1 },
 	CameraEventType: { WHEEL: 3 },
@@ -42,7 +43,12 @@ const cesium = vi.hoisted(() => ({
 		})
 	},
 	IonImageryProvider: { fromAssetId: () => ({}) },
-	Viewer: function Viewer() {
+	buildModuleUrl: (path: string) => `/cesium/${path}`,
+	SkyBox: function SkyBox(this: { sources: unknown }, options: { sources: unknown }) {
+		this.sources = options.sources;
+	},
+	Viewer: function Viewer(_container: unknown, options: unknown) {
+		cesium.viewerOptions.push(options);
 		if (cesium.viewerError) {
 			throw cesium.viewerError;
 		}
@@ -337,6 +343,16 @@ describe('CesiumGlobeScene.create after the viewer exists', () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
+	});
+
+	it("builds the viewer with the sky box from its own faces, not Cesium's default", async () => {
+		cesium.viewerOptions.length = 0;
+		cesium.viewer = fakeViewer(() => {});
+		await create();
+
+		expect(cesium.viewerOptions[0]).toMatchObject({
+			skyBox: { sources: { positiveX: '/cesium/Assets/Textures/SkyBox/tycho2t3_80_px.webp' } }
+		});
 	});
 
 	it('destroys the viewer and rethrows when entity picking setup fails', async () => {

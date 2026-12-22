@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { anchorsOf, countOf, hasEmptyElement, textsOf } from '../mountain-page/test-support/markup';
 import { PAGE_COPY } from '../mountain-page/pageCopy';
 import { AboutPage } from './AboutPage';
-import { ABOUT_COPY, BEHIND_AUTHOR } from './aboutCopy';
+import { ABOUT_COPY, BEHIND_AUTHOR, SKY_BOX_SOURCE, SKY_BOX_SOURCE_URL } from './aboutCopy';
 
 const {
 	title: ABOUT_TITLE,
@@ -16,7 +16,9 @@ const {
 	love: LOVE_PARAGRAPHS,
 	behindHeading: BEHIND_HEADING,
 	behind: BEHIND_PARAGRAPHS,
-	photos: BEHIND_PHOTOS
+	photos: BEHIND_PHOTOS,
+	creditsLabel: CREDITS_LABEL,
+	skyBoxCredit: SKY_BOX_CREDIT
 } = ABOUT_COPY.en;
 const SITE_TAGLINE = PAGE_COPY.en.tagline;
 
@@ -75,14 +77,16 @@ describe('About page content', () => {
 		);
 	});
 
-	it('uses the site tagline as its heading and ends after the last section', () => {
+	it('uses the site tagline as its heading and ends after the credits', () => {
 		expect(ABOUT_HEADING).toBe(SITE_TAGLINE);
 		expect(SITE_TAGLINE).toBe('A world of mountains to explore.');
 		expect(html).not.toMatch(
 			/Where it could go|Possibilities|Tomorrow, another|Somewhere on Earth/
 		);
 		expect(html.trimEnd().endsWith('</main>')).toBe(true);
-		expect(html.slice(html.lastIndexOf('</section>'))).toBe('</section></div></main>');
+		expect(html.slice(html.lastIndexOf('</section>'))).toMatch(
+			/^<\/section><footer[^>]*>.*<\/footer><\/div><\/main>$/
+		);
 	});
 
 	it('offers a way back to the daily mountain in the introduction only', () => {
@@ -107,19 +111,22 @@ describe('About page content', () => {
 		expect(copy).not.toMatch(/route|track|planning/i);
 	});
 
-	it('links outside the site only to the author, safely and from within the story', () => {
+	it('links outside the site only to the author and the sky box source, safely', () => {
 		const external = anchorsOf(html).filter(({ href }) => /^https?:/.test(href));
 
 		expect(external.map(({ href, text }) => ({ href, text }))).toEqual([
-			{ href: 'https://camilasabino.dev/', text: BEHIND_AUTHOR }
+			{ href: 'https://camilasabino.dev/', text: BEHIND_AUTHOR },
+			{ href: SKY_BOX_SOURCE_URL, text: SKY_BOX_SOURCE }
 		]);
-		expect(external[0]?.attributes).toContain('rel="external noopener noreferrer"');
+		for (const { attributes } of external) {
+			expect(attributes).toContain('rel="external noopener noreferrer"');
+		}
 		expect(html.indexOf('https://camilasabino.dev/')).toBeGreaterThan(html.indexOf('about-behind'));
 	});
 });
 
 describe('About page personal section', () => {
-	const section = html.slice(html.lastIndexOf('<section'));
+	const section = html.slice(html.lastIndexOf('<section'), html.lastIndexOf('</section>'));
 	const photos = BEHIND_PHOTOS;
 
 	it('tells the story in the first person with the approved paragraphs', () => {
@@ -154,6 +161,29 @@ describe('About page personal section', () => {
 			}
 		}
 		expect(html).not.toMatch(/Downloads|PSX_|\/Users\//);
+	});
+});
+
+describe('About page credits', () => {
+	const credits = html.slice(html.indexOf('<footer'));
+
+	it('credits NASA for the sky box star map and says it was adapted to WebP', () => {
+		expect(textsOf(credits, 'p')).toEqual([CREDITS_LABEL, SKY_BOX_CREDIT]);
+		expect(SKY_BOX_CREDIT).toContain('NASA');
+		expect(SKY_BOX_CREDIT).toContain('WebP');
+	});
+
+	it('credits it in Spanish too, with the same source and its adaptation', () => {
+		const { skyBoxCredit, creditsLabel } = ABOUT_COPY.es;
+
+		expect(creditsLabel).toBe('Créditos');
+		expect(skyBoxCredit).toContain(SKY_BOX_SOURCE);
+		expect(skyBoxCredit).toContain('WebP');
+	});
+
+	it('comes after the last section and carries no heading', () => {
+		expect(html.indexOf('<footer')).toBeGreaterThan(html.lastIndexOf('</section>'));
+		expect(textsOf(credits, 'h2')).toEqual([]);
 	});
 });
 

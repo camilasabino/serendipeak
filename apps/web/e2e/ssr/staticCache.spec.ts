@@ -10,7 +10,8 @@ const { baseUrl } = readCesiumAssets(process.cwd());
 for (const path of [
 	`${baseUrl}Widgets/widgets.css`,
 	`${baseUrl}Workers/createVerticesFromHeightmap.js`,
-	`${baseUrl}Assets/approximateTerrainHeights.json`
+	`${baseUrl}Assets/approximateTerrainHeights.json`,
+	`${baseUrl}Assets/Textures/SkyBox/tycho2t3_80_px.webp`
 ]) {
 	test(`${path} is cached as immutable`, async ({ request }) => {
 		const response = await request.get(path);
@@ -35,8 +36,14 @@ for (const path of [
 	});
 }
 
-// During a rollout an old instance can be asked for a revision it does not have yet.
-for (const path of [`${baseUrl}missing.js`, '/cesium/Widgets/widgets.css', '/brand/missing.png']) {
+// During a rollout an old instance can be asked for a revision it does not have yet. Cesium's own
+// JPEG sky box faces are not published at all: the WebP ones take their place.
+for (const path of [
+	`${baseUrl}missing.js`,
+	`${baseUrl}Assets/Textures/SkyBox/tycho2t3_80_px.jpg`,
+	'/cesium/Widgets/widgets.css',
+	'/brand/missing.png'
+]) {
 	test(`${path} is not found and not stored`, async ({ request }) => {
 		const response = await request.get(path);
 
