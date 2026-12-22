@@ -5,6 +5,10 @@ export const ABOUT_PATH = '/about';
 
 export const BEHIND_AUTHOR = 'Camila Sabino';
 
+export const SKY_BOX_SOURCE = 'NASA Scientific Visualization Studio';
+
+export const SKY_BOX_SOURCE_URL = 'https://svs.gsfc.nasa.gov/3572/';
+
 export interface Feature {
 	name: string;
 	description: string;
@@ -35,6 +39,9 @@ export interface AboutCopy {
 	/** The paragraph that names the author links the name. */
 	behind: readonly string[];
 	photos: readonly BehindPhoto[];
+	creditsLabel: string;
+	/** Contains SKY_BOX_SOURCE, which the page links. */
+	skyBoxCredit: string;
 }
 
 function behindPhoto(name: string, alt: string): BehindPhoto {
@@ -106,7 +113,9 @@ export const ABOUT_COPY: Catalog<AboutCopy> = {
 			'Camila smiling in a green fleece and orange cap, standing on rocky ground below a wall of glacier ice.',
 			'Camila in a blue down jacket and orange beanie, sitting on a rock at high camp and looking out over a valley under a pink sunset sky.',
 			'Camila in a turquoise jacket and blue helmet on the summit of Aconcagua, next to the summit sign and a pole hung with prayer flags.'
-		])
+		]),
+		creditsLabel: 'Credits',
+		skyBoxCredit: `Stars in the 3D sky: star map from the ${SKY_BOX_SOURCE} (Tycho and Hipparcos catalogues), distributed with CesiumJS and adapted to WebP.`
 	},
 	es: {
 		title: 'Acerca de SerendiPeak — Nuestra historia',
@@ -154,6 +163,8 @@ export const ABOUT_COPY: Catalog<AboutCopy> = {
 			'Camila sonríe, con un forro polar verde y una gorra naranja, de pie sobre terreno rocoso al pie de una pared de hielo glaciar.',
 			'Camila, con una chaqueta de plumas azul y un gorro naranja, sentada sobre una roca en un campamento de altura, contempla un valle bajo el cielo rosado del atardecer.',
 			'Camila, con una chaqueta turquesa y un casco azul, en la cumbre del Aconcagua, junto al cartel de la cima y un poste con banderas de oración.'
-		])
+		]),
+		creditsLabel: 'Créditos',
+		skyBoxCredit: `Estrellas del cielo 3D: mapa estelar del ${SKY_BOX_SOURCE} (catálogos Tycho e Hipparcos), distribuido con CesiumJS y adaptado a WebP.`
 	}
 };

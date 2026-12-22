@@ -30,8 +30,10 @@ encoding changed.
   third-party copyrighted material. The Apache-2.0 licence of the `cesium` package covers its own
   code, not these images.
 - **How the site complies.** The faces are a background of stars in the 3D stage; they are not
-  presented as NASA material, carry no NASA marks and imply no endorsement. Credit is given here: _Star map images: NASA Scientific Visualization Studio
-  (Tycho and Hipparcos catalogues), distributed with CesiumJS and re-encoded to WebP._ The only
+  presented as NASA material, carry no NASA marks and imply no endorsement. Credit is given in the credits note at the end of the About page
+  (`src/about/aboutCopy.ts`, English and Spanish) and here: _Star map images: NASA Scientific
+  Visualization Studio (Tycho and Hipparcos catalogues), distributed with CesiumJS and re-encoded to
+  WebP._ The only
   modification is the re-encoding described below. If the site starts using the sky outside the 3D
   stage (marketing, merchandise, social images), revisit the guidelines first.
 
