@@ -750,16 +750,20 @@ describe('deploy runner', () => {
 			calls.push({ url, body: init.body, headers: init.headers });
 
 			if (isGitHubApiHost(url)) {
-				if (String(url).includes('/actions/variables/RAILWAY_DEPLOY_ENABLED')) {
-					if (options.flagStatus) {
-						return json(options.flagStatus, options.flagBody ?? {});
+				// GITHUB_TOKEN has no permission that covers Actions variables.
+				if (String(url).includes('/actions/variables/')) {
+					return json(403, { message: 'Resource not accessible by integration' });
+				}
+
+				if (String(url).endsWith('/actions/workflows/deploy-railway.yml')) {
+					if (options.workflowThrows) {
+						throw new Error('socket reset');
 					}
 
-					if (options.flagValue === null) {
-						return json(404, { message: 'Not Found' });
-					}
-
-					return json(200, { name: 'RAILWAY_DEPLOY_ENABLED', value: options.flagValue ?? 'true' });
+					return json(
+						options.workflowHttpStatus ?? 200,
+						options.workflowBody ?? { state: options.workflowState ?? 'active' },
+					);
 				}
 
 				if (String(url).includes('/jobs')) {
@@ -1082,39 +1086,88 @@ describe('deploy runner', () => {
 		assert.equal(deploy.mutations(), 0);
 	});
 
-	test('rechecks the deploy flag after a wait and does not mutate when it is off', async () => {
-		const deploy = harness({
-			flagValue: 'false',
-			active: (phase) =>
-				phase === 'SUCCESS'
-					? [deployment('old-live', 'SUCCESS', base, '2026-12-13T08:30:00.000Z')]
-					: [deployment('live', 'SUCCESS', docs, '2026-12-13T09:00:00.000Z')],
-			running: (phase) =>
-				phase === 'initial' ? [deployment('queued-old', 'QUEUED', base, '2026-12-13T08:20:00.000Z')] : [],
-			statuses: ['SUCCESS'],
-			nameStatus: 'M\tservices/api/serendipeak/catalog/slug.py\n',
-		});
-		const result = await deploy.run('deploy');
-		const pollAt = deploy.calls.findIndex((call) => String(call.body).includes('"id":"queued-old"'));
-		const flagAt = deploy.calls.findIndex((call) => String(call.url).includes('RAILWAY_DEPLOY_ENABLED'));
-
-		assert.equal(result.action, 'skip');
-		assert.equal(result.reason, 'disabled');
-		assert.equal(result.exitCode, 0);
-		assert.ok(pollAt >= 0);
-		assert.ok(flagAt > pollAt);
-		assert.equal(deploy.mutations(), 0);
-	});
-
-	test('does not mutate when the deploy flag cannot be reread', async () => {
-		for (const options of [{ flagStatus: 500 }, { flagStatus: 200, flagBody: {} }, { flagValue: null }]) {
-			const deploy = harness({ ...options, statuses: ['SUCCESS'] });
+	test('rechecks the workflow state after a wait and does not mutate unless it is active', async () => {
+		for (const workflowState of ['disabled_manually', 'disabled_inactivity', 'disabled_fork', 'deleted']) {
+			const deploy = harness({
+				workflowState,
+				active: (phase) =>
+					phase === 'SUCCESS'
+						? [deployment('old-live', 'SUCCESS', base, '2026-12-13T08:30:00.000Z')]
+						: [deployment('live', 'SUCCESS', docs, '2026-12-13T09:00:00.000Z')],
+				running: (phase) =>
+					phase === 'initial' ? [deployment('queued-old', 'QUEUED', base, '2026-12-13T08:20:00.000Z')] : [],
+				statuses: ['SUCCESS'],
+				nameStatus: 'M\tservices/api/serendipeak/catalog/slug.py\n',
+			});
 			const result = await deploy.run('deploy');
+			const pollAt = deploy.calls.findIndex((call) => String(call.body).includes('"id":"queued-old"'));
+			const stateAt = deploy.calls.findIndex((call) => String(call.url).endsWith('/deploy-railway.yml'));
 
-			assert.equal(result.action, options.flagValue === null ? 'skip' : 'refuse');
-			assert.equal(result.reason, options.flagValue === null ? 'disabled' : 'github-error');
+			assert.equal(result.action, 'skip');
+			assert.equal(result.reason, 'workflow-disabled');
+			assert.equal(result.exitCode, 0);
+			assert.ok(pollAt >= 0);
+			assert.ok(stateAt > pollAt);
 			assert.equal(deploy.mutations(), 0);
 		}
+	});
+
+	test('reads the workflow state, not a repository variable, right before the mutation', async () => {
+		const deploy = harness({ statuses: ['SUCCESS'] });
+		const result = await deploy.run('deploy');
+		const stateAt = deploy.calls.findIndex((call) => String(call.url).endsWith('/deploy-railway.yml'));
+		const mutationAt = deploy.calls.findIndex((call) => String(call.body).includes('serviceInstanceDeployV2'));
+
+		assert.equal(result.status, 'SUCCESS');
+		assert.ok(stateAt >= 0);
+		assert.equal(mutationAt, stateAt + 1);
+		assert.equal(deploy.calls[stateAt].headers.Authorization, 'Bearer github-token');
+		assert.equal(
+			deploy.calls.some((call) => String(call.url).includes('/actions/variables/')),
+			false,
+		);
+	});
+
+	test('does not mutate when the workflow state cannot be read, and reports the HTTP status', async () => {
+		const cases = [
+			[{ workflowHttpStatus: 403, workflowBody: { message: 'github-token leaked' } }, 403],
+			[{ workflowHttpStatus: 404 }, 404],
+			[{ workflowHttpStatus: 500, workflowBody: { state: 'active' } }, 500],
+			[{ workflowBody: {} }, 200],
+			[{ workflowThrows: true }, undefined],
+		];
+
+		for (const [options, httpStatus] of cases) {
+			const deploy = harness(options);
+			const result = await deploy.run('deploy');
+
+			assert.equal(result.exitCode, 1);
+			assert.deepEqual(summarize(result), {
+				service: 'api',
+				action: 'refuse',
+				reason: 'github-error',
+				sha: docs,
+				source: 'workflow-state',
+				...(httpStatus !== undefined && { httpStatus }),
+			});
+			assert.equal(deploy.mutations(), 0);
+		}
+	});
+
+	test('reports which CI read GitHub rejected', async () => {
+		const runs = harness({ githubStatus: 403 });
+
+		for (const command of ['guard', 'deploy']) {
+			const result = await runs.run(command);
+
+			assert.equal(result.source, 'ci-runs');
+			assert.equal(result.httpStatus, 403);
+		}
+
+		const jobs = await harness({ jobsStatus: 403 }).run('deploy');
+
+		assert.equal(jobs.source, 'ci-jobs');
+		assert.equal(jobs.httpStatus, 403);
 	});
 
 	test('does not deploy an older SHA once a newer deployment has succeeded', async () => {
@@ -1279,7 +1332,8 @@ describe('workflow wiring', () => {
 	});
 
 	test('pins actions, keeps least privilege, and isolates the project token', () => {
-		assert.match(workflow, /permissions:\n {2}contents: read\n {2}actions: read/);
+		assert.match(workflow, /permissions:\n {2}contents: read\n {2}actions: read\n\njobs:/);
+		assert.equal(workflow.match(/permissions:/g).length, 1);
 		assert.match(workflow, /actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\.0\.1/);
 		assert.match(workflow, /actions\/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7\.2\.0/);
 		assert.match(workflow, /persist-credentials: false/);

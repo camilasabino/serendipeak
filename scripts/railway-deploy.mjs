@@ -33,12 +33,23 @@ export const RAILWAY_API = 'https://backboard.railway.com/graphql/v2';
 export const GITHUB_API = 'https://api.github.com';
 
 const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const DEPLOY_WORKFLOW = 'deploy-railway.yml';
 const SERVICE_ID_ENV = {
 	web: 'RAILWAY_WEB_SERVICE_ID',
 	api: 'RAILWAY_API_SERVICE_ID',
 	backup: 'RAILWAY_BACKUP_SERVICE_ID',
 };
-const LOG_KEYS = ['service', 'action', 'reason', 'sha', 'deploymentId', 'status', 'command'];
+const LOG_KEYS = [
+	'service',
+	'action',
+	'reason',
+	'sha',
+	'deploymentId',
+	'status',
+	'source',
+	'httpStatus',
+	'command',
+];
 
 const LIST_QUERY = `query Deployments($input: DeploymentListInput!, $first: Int) {
   deployments(input: $input, first: $first) {
@@ -149,20 +160,18 @@ function githubHeaders(env) {
 	};
 }
 
-async function readCi(fetchImpl, env, sha) {
-	if (!plain(env.GITHUB_TOKEN) || !REPOSITORY.test(env.GITHUB_REPOSITORY ?? '')) {
-		return { ok: false, reason: 'github-error' };
-	}
+function hasGitHubContext(env) {
+	return plain(env.GITHUB_TOKEN) && REPOSITORY.test(env.GITHUB_REPOSITORY ?? '');
+}
 
-	const url =
-		`${GITHUB_API}/repos/${env.GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs` +
-		`?head_sha=${sha}&per_page=20`;
+async function githubGet(fetchImpl, env, path) {
+	const url = `${GITHUB_API}/repos/${env.GITHUB_REPOSITORY}${path}`;
 	let response;
 
 	try {
 		response = await fetchImpl(url, { headers: githubHeaders(env) });
 	} catch {
-		return { ok: false, reason: 'github-error' };
+		return { httpStatus: undefined, body: null };
 	}
 
 	let body = null;
@@ -173,65 +182,50 @@ async function readCi(fetchImpl, env, sha) {
 		body = null;
 	}
 
-	return parseCiRuns(response.status, body, sha);
+	return { httpStatus: response.status, body };
+}
+
+// Only the failing read and its status are kept: response bodies are not logged.
+function githubFailure(source, httpStatus) {
+	return { ok: false, reason: 'github-error', source, httpStatus };
+}
+
+async function readCi(fetchImpl, env, sha) {
+	if (!hasGitHubContext(env)) {
+		return githubFailure('ci-runs');
+	}
+
+	const path = `/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=20`;
+	const { httpStatus, body } = await githubGet(fetchImpl, env, path);
+	const parsed = parseCiRuns(httpStatus, body, sha);
+
+	return parsed.ok ? parsed : githubFailure('ci-runs', httpStatus);
 }
 
 async function readCiJobs(fetchImpl, env, runId) {
-	const url = `${GITHUB_API}/repos/${env.GITHUB_REPOSITORY}/actions/runs/${runId}/jobs?per_page=100`;
-	let response;
+	const path = `/actions/runs/${runId}/jobs?per_page=100`;
+	const { httpStatus, body } = await githubGet(fetchImpl, env, path);
+	const parsed = parseCiJobs(httpStatus, body);
 
-	try {
-		response = await fetchImpl(url, { headers: githubHeaders(env) });
-	} catch {
-		return { ok: false, reason: 'github-error' };
-	}
-
-	let body = null;
-
-	try {
-		body = await response.json();
-	} catch {
-		body = null;
-	}
-
-	return parseCiJobs(response.status, body);
+	return parsed.ok ? parsed : githubFailure('ci-jobs', httpStatus);
 }
 
-async function readDeploymentEnabled(fetchImpl, env) {
-	if (!plain(env.GITHUB_TOKEN) || !REPOSITORY.test(env.GITHUB_REPOSITORY ?? '')) {
-		return { ok: false, reason: 'github-error' };
+// The stop for a job that is already running. It reads the workflow state because
+// GITHUB_TOKEN cannot be granted access to repository variables.
+async function readWorkflowState(fetchImpl, env) {
+	if (!hasGitHubContext(env)) {
+		return githubFailure('workflow-state');
 	}
 
-	const url = `${GITHUB_API}/repos/${env.GITHUB_REPOSITORY}/actions/variables/RAILWAY_DEPLOY_ENABLED`;
-	let response;
+	const path = `/actions/workflows/${DEPLOY_WORKFLOW}`;
+	const { httpStatus, body } = await githubGet(fetchImpl, env, path);
+	const answered = Number.isInteger(httpStatus) && httpStatus >= 200 && httpStatus < 300;
 
-	try {
-		response = await fetchImpl(url, { headers: githubHeaders(env) });
-	} catch {
-		return { ok: false, reason: 'github-error' };
+	if (!answered || typeof body?.state !== 'string') {
+		return githubFailure('workflow-state', httpStatus);
 	}
 
-	if (response.status === 404) {
-		return { ok: true, enabled: false };
-	}
-
-	let body = null;
-
-	try {
-		body = await response.json();
-	} catch {
-		body = null;
-	}
-
-	if (!Number.isInteger(response.status) || response.status < 200 || response.status >= 300) {
-		return { ok: false, reason: 'github-error' };
-	}
-
-	if (body === null || typeof body !== 'object' || typeof body.value !== 'string') {
-		return { ok: false, reason: 'github-error' };
-	}
-
-	return { ok: true, enabled: deploymentEnabled(body.value) };
+	return { ok: true, active: body.state === 'active' };
 }
 
 async function railway(fetchImpl, env, query, variables, requestTimeoutMs) {
@@ -647,14 +641,16 @@ async function reconcile(io, env, ids, service, sha, ciJobs) {
 			});
 		}
 
-		const flag = await readDeploymentEnabled(io.fetch, env);
+		const workflow = await readWorkflowState(io.fetch, env);
 
-		if (!flag.ok) {
-			return finish({ service, action: 'refuse', reason: 'github-error', sha });
+		if (!workflow.ok) {
+			const { reason, source, httpStatus } = workflow;
+
+			return finish({ service, action: 'refuse', reason, sha, source, httpStatus });
 		}
 
-		if (!flag.enabled) {
-			return finish({ service, action: 'skip', reason: 'disabled', sha });
+		if (!workflow.active) {
+			return finish({ service, action: 'skip', reason: 'workflow-disabled', sha });
 		}
 
 		mutated = true;
@@ -742,7 +738,9 @@ export async function runRailwayDeploy(io) {
 	const ci = await readCi(io.fetch, env, sha);
 
 	if (!ci.ok) {
-		return finish({ service, action: 'refuse', reason: 'github-error', sha });
+		const { reason, source, httpStatus } = ci;
+
+		return finish({ service, action: 'refuse', reason, sha, source, httpStatus });
 	}
 
 	if (!ci.success) {
@@ -760,7 +758,9 @@ export async function runRailwayDeploy(io) {
 	const jobs = await readCiJobs(io.fetch, env, ci.runId);
 
 	if (!jobs.ok) {
-		return finish({ service, action: 'refuse', reason: 'github-error', sha });
+		const { reason, source, httpStatus } = jobs;
+
+		return finish({ service, action: 'refuse', reason, sha, source, httpStatus });
 	}
 
 	const ids = {
