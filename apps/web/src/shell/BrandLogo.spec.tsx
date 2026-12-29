@@ -39,6 +39,7 @@ describe('BrandWordmark', () => {
 	it('reads as one word', () => {
 		const html = renderToStaticMarkup(<BrandWordmark />);
 
-		expect(html.replace(/<[^>]+>/g, '')).toBe('SerendiPeak');
+		// The two halves touch, and there is no other text.
+		expect(html).toMatch(/^<span[^>]*>Serendi<span[^>]*>Peak<\/span><\/span>$/);
 	});
 });
