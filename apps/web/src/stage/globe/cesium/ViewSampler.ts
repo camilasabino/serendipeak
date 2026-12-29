@@ -5,7 +5,7 @@ import { DEFAULT_UNIT_SYSTEM, type UnitSystem } from '../../../units/unitSystem'
 import { greatCircleDistanceMeters } from '../geodesic';
 import { viewHeadingDegrees } from '../orientation';
 import { scaleBarFor, scaleSpecForStage, type ScaleReading } from '../scaleBar';
-import type { StageSize } from '../stageFrame';
+import { centreShare, type StageSize } from '../stageFrame';
 import {
 	UNKNOWN_SIGHTING,
 	sightBearing,
@@ -28,6 +28,7 @@ export class ViewSampler {
 	private readonly frame: InstanceType<CesiumModule['Matrix4']>;
 	private readonly inverse: InstanceType<CesiumModule['Matrix4']>;
 	private readonly direction: Cartesian3;
+	private readonly facing: Cartesian3;
 	private readonly up: Cartesian3;
 	private readonly ray: InstanceType<CesiumModule['Ray']>;
 	private readonly screen: InstanceType<CesiumModule['Cartesian2']>;
@@ -41,11 +42,14 @@ export class ViewSampler {
 
 	constructor(
 		private readonly cesium: CesiumModule,
-		private readonly viewer: Viewer
+		private readonly viewer: Viewer,
+		/** Where the reader's view is centred across the canvas, as `viewCentreX` gives it. */
+		private readonly centreX: () => number = () => 0
 	) {
 		this.frame = new cesium.Matrix4();
 		this.inverse = new cesium.Matrix4();
 		this.direction = new cesium.Cartesian3();
+		this.facing = new cesium.Cartesian3();
 		this.up = new cesium.Cartesian3();
 		this.ray = new cesium.Ray();
 		this.screen = new cesium.Cartesian2();
@@ -70,10 +74,26 @@ export class ViewSampler {
 			return Number.NaN;
 		}
 
-		const direction = Matrix4.multiplyByPointAsVector(inverse, camera.directionWC, this.direction);
+		const facing = this.centreDirection(this.facing, this.facingShare());
+		const direction = Matrix4.multiplyByPointAsVector(inverse, facing, this.direction);
 		const up = Matrix4.multiplyByPointAsVector(inverse, camera.upWC, this.up);
 
 		return viewHeadingDegrees(direction.x, direction.y, direction.z, up.x, up.y);
+	}
+
+	/** The direction of the ray through the middle of the reader's view, or `share` of the way to it. */
+	centreDirection(result: Cartesian3, share = 1): Cartesian3 {
+		const { Cartesian3 } = this.cesium;
+		const { camera } = this.viewer;
+		const aside = this.centreX() * share;
+		const lens = aside === 0 ? undefined : this.lens();
+		if (!lens) {
+			return Cartesian3.clone(camera.directionWC, result);
+		}
+		Cartesian3.multiplyByScalar(camera.rightWC, aside * lens.tanHalfWidth, result);
+		Cartesian3.add(camera.directionWC, result, result);
+
+		return Cartesian3.normalize(result, result);
 	}
 
 	groundScale(system: UnitSystem = DEFAULT_UNIT_SYSTEM): ScaleReading | undefined {
@@ -209,6 +229,7 @@ export class ViewSampler {
 		return { width, height };
 	}
 
+	/** Where the summit stands in the frame, measured from the middle of the canvas. */
 	projectFraming(summit: Cartesian3): { x: number; y: number } | undefined {
 		const { Cartesian3, SceneTransforms } = this.cesium;
 		const { camera, scene } = this.viewer;
@@ -233,6 +254,18 @@ export class ViewSampler {
 		const y = (height / 2 - windowPosition.y) / (height / 2);
 
 		return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined;
+	}
+
+	private facingShare(): number {
+		if (this.centreX() === 0) {
+			return 0;
+		}
+		const { Cartesian3 } = this.cesium;
+		const { camera } = this.viewer;
+
+		return centreShare(
+			Cartesian3.dot(camera.directionWC, Cartesian3.normalize(camera.positionWC, this.offset))
+		);
 	}
 
 	private lens(): Lens | undefined {

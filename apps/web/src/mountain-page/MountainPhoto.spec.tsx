@@ -128,22 +128,22 @@ describe('MountainPhoto', () => {
 		expect(render(image, preloader)).toMatch(/aspect-ratio:1\.5[;"]/);
 	});
 
-	it('fills the frame with a photograph inside the plate band', () => {
-		expect(render(image)).not.toContain('data-matted');
+	it('marks no landscape photograph as a portrait', () => {
+		expect(render(image)).not.toContain('data-portrait');
 	});
 
-	it('shows a panorama whole on a mat inside the widest frame', () => {
+	it('shows a panorama whole at its own shape', () => {
 		const html = render({ ...image, width: 6000, height: 2000 });
 
-		expect(html).toContain('aspect-ratio:2');
-		expect(html).toContain('data-matted="true"');
+		expect(html).toContain('aspect-ratio:3');
+		expect(html).not.toContain('data-portrait');
 	});
 
-	it('shows a portrait whole on a mat inside the tallest frame', () => {
+	it('fills the tallest frame with a portrait, held by its summit', () => {
 		const html = render({ ...image, width: 1867, height: 2800 });
 
-		expect(html).toMatch(/aspect-ratio:1\.33/);
-		expect(html).toContain('data-matted="true"');
+		expect(html).toContain('aspect-ratio:0.8');
+		expect(html).toContain('data-portrait=""');
 	});
 
 	it('renders no viewer until it is opened', () => {

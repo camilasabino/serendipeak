@@ -99,10 +99,12 @@ describe('AppFrame header', () => {
 			const html = render(props);
 			const [brand] = anchorsOf(html);
 
-			expect(brand).toMatchObject({ href: '/', text: '' });
+			expect(brand).toMatchObject({ href: '/', text: 'SerendiPeak' });
 			expect(brand && accessibleNameOf(brand)).toBe('SerendiPeak home');
 			expect(brand?.attributes).not.toContain('aria-hidden');
-			expect(html.match(/<img[^>]*>/g)?.every((img) => img.includes('alt=""'))).toBe(true);
+			for (const [img] of html.matchAll(/<img[^>]*>/g)) {
+				expect(img).toContain('alt=""');
+			}
 		}
 	});
 

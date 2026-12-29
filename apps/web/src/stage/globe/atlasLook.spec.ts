@@ -122,12 +122,12 @@ describe('mix', () => {
 
 describe('the look at full strength', () => {
 	it('is the B2 recipe', () => {
-		expect(ATLAS_LOOK.layer).toEqual({ saturation: 0.65, brightness: 0.85, contrast: 1.1 });
-		expect(ATLAS_LOOK.skyAtmosphere).toEqual({ saturationShift: -0.6, brightnessShift: -0.35 });
+		expect(ATLAS_LOOK.layer).toEqual({ saturation: 0.85, brightness: 0.9, contrast: 1.12 });
+		expect(ATLAS_LOOK.skyAtmosphere).toEqual({ saturationShift: -0.4, brightnessShift: -0.35 });
 		expect(ATLAS_LOOK.groundAtmosphere).toEqual({ saturationShift: -0.6, brightnessShift: -0.2 });
-		expect(ATLAS_LOOK.background.red).toBeCloseTo(0x11 / 255, 10);
-		expect(ATLAS_LOOK.background.green).toBeCloseTo(0x0f / 255, 10);
-		expect(ATLAS_LOOK.background.blue).toBeCloseTo(0x0e / 255, 10);
+		expect(ATLAS_LOOK.background.red).toBeCloseTo(0x18 / 255, 10);
+		expect(ATLAS_LOOK.background.green).toBeCloseTo(0x17 / 255, 10);
+		expect(ATLAS_LOOK.background.blue).toBeCloseTo(0x1b / 255, 10);
 	});
 
 	it('keeps the overview inside the full-strength range for the stage the atlas frames', () => {

@@ -108,7 +108,7 @@ const backToAtlas = (page: Page) => page.getByRole('link', { name: /Back to atla
 
 // The mountains listed, by name and in order; empty while the continents are showing, which list
 // none. Retries until the list is as expected.
-const matchNames = (page: Page) => list(page).locator('li > a > span:first-child');
+const matchNames = (page: Page) => list(page).locator('li > a > span:first-of-type');
 
 const expectNames = (page: Page, expected: string[]) =>
 	expect(matchNames(page)).toHaveText(expected);

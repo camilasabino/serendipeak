@@ -1,55 +1,95 @@
-.toolbar {
-	position: absolute;
-	z-index: 1;
-	top: 0.6rem;
-	right: 0.6rem;
-	display: flex;
-	flex-direction: column;
-	gap: 0.5rem;
-}
-
-/* With one button more, a column stops above the compass in the bottom corner, and on a stage too
-   short for every button the rest flow into a second column beside the first. */
-.wrapping {
-	flex-wrap: wrap-reverse;
-	align-content: flex-start;
-	max-height: calc(100% - 8.3rem);
-}
-
-@media (max-width: 56rem) {
-	.wrapping {
-		max-height: calc(100% - 7.2rem);
-	}
-}
-
-/* Four buttons stacked reach the compass once the stage is short, whatever the layout around it,
-   and the stage's height follows the window's. A row across the top keeps them clear of it. */
-@media (max-height: 32rem) {
-	.toolbar {
-		flex-direction: row;
-	}
-
-	.wrapping {
-		flex-wrap: nowrap;
-		max-height: none;
-	}
-}
-
-/* Navigation sits on the opposite edge: a short phone stage has no room for more buttons above the
-   compass. It spans the stage height so the help panel can size to the stage, and lets pointer
-   events through everywhere but its own controls so the globe stays draggable beneath it. */
+/* One column of instruments on the left, on one plate: how to move, a hairline, then what to do. The
+   column is as wide as one button, and the compass and the mode switch are as tall as one. */
 .navigation {
 	position: absolute;
 	z-index: 2;
-	top: 0.6rem;
+	top: var(--stage-top);
 	bottom: 0.6rem;
 	left: 0.6rem;
 	display: flex;
 	flex-direction: column;
-	gap: 0.5rem;
+	/* It spans the stage's height so the help panel can size to the stage; between its own controls the
+	   globe stays draggable. */
 	pointer-events: none;
 }
 
 .navigation > * {
+	background: var(--sp-chip);
 	pointer-events: auto;
+}
+
+.navigation > :first-child {
+	border-radius: var(--sp-radius-xl) var(--sp-radius-xl) 0 0;
+}
+
+/* Under the three navigation buttons, as if the plate went on. */
+.toolbar {
+	--navigation-height: calc(3 * var(--sp-measure-control));
+
+	position: absolute;
+	z-index: 1;
+	top: calc(var(--stage-top) + var(--navigation-height));
+	left: 0.6rem;
+	display: flex;
+	flex-direction: column;
+	border-radius: 0 0 var(--sp-radius-xl) var(--sp-radius-xl);
+	background: var(--sp-chip);
+}
+
+.toolbar::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	right: 0.75rem;
+	left: 0.75rem;
+	border-top: 1px solid color-mix(in srgb, var(--sp-snow) 24%, transparent);
+}
+
+/* With one button more the column stops above the scale, and on a stage too short for every button
+   the rest flow into a second column beside the first. */
+.wrapping {
+	align-content: flex-start;
+	flex-wrap: wrap;
+	max-height: calc(100% - var(--stage-top) - 12rem);
+}
+
+/* A phone keeps only the zoom above it, and two buttons in it. */
+.toolbar[data-compact] {
+	--navigation-height: calc(2 * var(--sp-measure-control));
+
+	z-index: 3;
+	max-height: none;
+}
+
+@media (min-width: 56rem) {
+	.navigation,
+	.toolbar {
+		left: 1rem;
+	}
+}
+
+/* A short stage puts the tools in a row across the top, a plate of its own beside the column. */
+@media (max-height: 32rem) {
+	.navigation {
+		top: 0.6rem;
+	}
+
+	.navigation > :last-child {
+		border-radius: 0 0 var(--sp-radius-xl) var(--sp-radius-xl);
+	}
+
+	.navigation > :only-child {
+		border-radius: var(--sp-radius-xl);
+	}
+
+	.toolbar {
+		top: 0.6rem;
+		left: 3.75rem;
+		flex-direction: row;
+		border-radius: var(--sp-radius-xl);
+	}
+
+	.toolbar::before {
+		display: none;
+	}
 }

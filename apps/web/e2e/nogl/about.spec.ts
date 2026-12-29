@@ -162,15 +162,12 @@ test.describe('@nogl About page responsiveness', () => {
 			await watch(page);
 			await page.setViewportSize({ width, height: 740 });
 			await page.goto('/about');
-			await expect(
-				page.getByRole('banner').locator('a img[src$="serendipeak-wordmark.svg"]')
-			).toBeVisible();
+			await expect(page.getByRole('banner').locator('a [data-brand="wordmark"]')).toBeVisible();
 
 			const [wordmarkRight, searchLeft] = await page.evaluate(() => {
 				const header = document.querySelector('header')!;
 				return [
-					header.querySelector('a img[src$="serendipeak-wordmark.svg"]')!.getBoundingClientRect()
-						.right,
+					header.querySelector('a [data-brand="wordmark"]')!.getBoundingClientRect().right,
 					header.querySelector('nav button')!.getBoundingClientRect().left
 				];
 			});
@@ -188,8 +185,8 @@ test.describe('@nogl About page responsiveness', () => {
 
 			const brand = page.getByRole('banner').getByRole('link', { name: 'SerendiPeak home' });
 			await expect(brand).toHaveAttribute('href', '/');
-			await expect(brand.locator('img[src$="serendipeak-symbol.svg"]')).toBeVisible();
-			await expect(brand.locator('img[src$="serendipeak-wordmark.svg"]')).toBeHidden();
+			await expect(brand.locator('[data-brand="symbol"]')).toBeVisible();
+			await expect(brand.locator('[data-brand="wordmark"]')).toBeHidden();
 		});
 	}
 });

@@ -1,0 +1,103 @@
+/* The day's mountain signs the terrain. The name is the first thing to give way: it goes while the
+   reader moves the view or opens a panel over the stage, and its room is kept, so nothing shifts on
+   its return. */
+.title {
+	position: absolute;
+	z-index: 1;
+	left: 1.75rem;
+	bottom: 6.5rem;
+	max-width: calc(100% - var(--stage-cover, 0px) - 7rem);
+	color: var(--sp-text);
+	text-shadow:
+		0 1px 14px color-mix(in srgb, var(--sp-surface-base) 55%, transparent),
+		0 0 3px color-mix(in srgb, var(--sp-surface-base) 45%, transparent);
+	pointer-events: none;
+	transition: opacity var(--sp-duration-back) ease-out;
+}
+
+.title[data-away],
+:global([data-stage]:has([data-navigation-help]:not([hidden]), [data-inspection-panel])) .title {
+	opacity: 0;
+	transition-duration: var(--sp-duration-away);
+}
+
+.name,
+.meta {
+	margin: 0;
+}
+
+.name {
+	font: var(--sp-weight-display) semi-expanded clamp(3rem, 6.6vw, 6rem) / 0.92
+		var(--sp-face-display);
+	letter-spacing: var(--sp-tracking-display-xl);
+}
+
+.name[data-long] {
+	font-size: clamp(2.25rem, 4.4vw, 4rem);
+	line-height: 0.98;
+	letter-spacing: var(--sp-tracking-display);
+}
+
+.meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--sp-space-half) var(--sp-space-3h);
+	margin-top: var(--sp-space-3);
+	font-size: var(--sp-size-lead);
+	font-weight: var(--sp-weight-medium);
+}
+
+.meta b {
+	color: var(--sp-text-figure);
+	font-size: var(--sp-size-heading);
+	font-weight: var(--sp-weight-figure);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.01em;
+}
+
+:global([data-stage]:fullscreen) .title {
+	bottom: 7.25rem;
+}
+
+/* Where the sheet is part of the page the name opens it instead, right under the stage. */
+@media (max-width: 55.99rem) {
+	.title {
+		display: none;
+	}
+}
+
+@media (min-width: 56rem) and (min-height: 32.01rem) and (max-height: 47rem) {
+	.title {
+		left: 4.75rem;
+		max-width: calc(100% - var(--stage-cover, 0px) - 6.25rem);
+	}
+}
+
+@media (max-height: 24rem) {
+	.title {
+		left: 4.25rem;
+		max-width: calc(100% - var(--stage-cover, 0px) - 5.25rem);
+	}
+}
+
+/* Away from its own corner the title leaves the terrain's dusk behind, so it brings a soft one. */
+.title[data-moved]::before {
+	content: '';
+	position: absolute;
+	z-index: -1;
+	inset: -3rem -4rem;
+	background: radial-gradient(
+		closest-side,
+		color-mix(in srgb, var(--sp-basalt) 74%, transparent),
+		color-mix(in srgb, var(--sp-basalt) 58%, transparent) 55%,
+		color-mix(in srgb, var(--sp-basalt) 22%, transparent) 80%,
+		transparent
+	);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.title {
+		transition: none;
+	}
+}

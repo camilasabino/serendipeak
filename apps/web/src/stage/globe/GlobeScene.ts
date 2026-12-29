@@ -111,7 +111,10 @@ export interface GlobeScene extends Destroyable, Ground {
 	subscribeFlight(listener: (flying: boolean) => void): () => void;
 	/** Direct input on the globe, a press or a wheel. A new subscription replaces the previous one. */
 	subscribeInteraction(listener: () => void): () => void;
-	/** Resolves when the view is ready, superseded by a later call, or the scene is destroyed. */
+	/**
+	 * Resolves when the view is worth showing: every tile it asked for has loaded, or its ground is
+	 * drawn and only refinement is still due. Also when superseded by a later call, or destroyed.
+	 */
 	whenViewReady(): Promise<void>;
 	updateStage(size: StageSize): void;
 	/**

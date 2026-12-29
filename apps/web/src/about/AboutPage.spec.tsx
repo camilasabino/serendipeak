@@ -5,7 +5,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { anchorsOf, countOf, hasEmptyElement, textsOf } from '../mountain-page/test-support/markup';
 import { PAGE_COPY } from '../mountain-page/pageCopy';
 import { AboutPage } from './AboutPage';
-import { ABOUT_COPY, BEHIND_AUTHOR, SKY_BOX_SOURCE, SKY_BOX_SOURCE_URL } from './aboutCopy';
+import { RELIEF_SOURCE_URL } from '../relief/reliefCopy';
+import {
+	ABOUT_COPY,
+	BEHIND_AUTHOR,
+	RELIEF_SOURCE,
+	SKY_BOX_SOURCE,
+	SKY_BOX_SOURCE_URL
+} from './aboutCopy';
 
 const {
 	title: ABOUT_TITLE,
@@ -18,6 +25,7 @@ const {
 	behind: BEHIND_PARAGRAPHS,
 	photos: BEHIND_PHOTOS,
 	creditsLabel: CREDITS_LABEL,
+	reliefCredit: RELIEF_CREDIT,
 	skyBoxCredit: SKY_BOX_CREDIT
 } = ABOUT_COPY.en;
 const SITE_TAGLINE = PAGE_COPY.en.tagline;
@@ -60,7 +68,7 @@ describe('About page structure', () => {
 	});
 
 	it('hides the decorative motif from assistive technology', () => {
-		expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
+		expect(html).toMatch(/<div[^>]*aria-hidden="true"[^>]*><img[^>]*alt=""/);
 	});
 });
 
@@ -111,11 +119,12 @@ describe('About page content', () => {
 		expect(copy).not.toMatch(/route|track|planning/i);
 	});
 
-	it('links outside the site only to the author and the sky box source, safely', () => {
+	it('links outside the site only to the author and the credited sources, safely', () => {
 		const external = anchorsOf(html).filter(({ href }) => /^https?:/.test(href));
 
 		expect(external.map(({ href, text }) => ({ href, text }))).toEqual([
 			{ href: 'https://camilasabino.dev/', text: BEHIND_AUTHOR },
+			{ href: RELIEF_SOURCE_URL, text: RELIEF_SOURCE },
 			{ href: SKY_BOX_SOURCE_URL, text: SKY_BOX_SOURCE }
 		]);
 		for (const { attributes } of external) {
@@ -139,7 +148,12 @@ describe('About page personal section', () => {
 
 		expect(images).toHaveLength(3);
 		expect(new Set(photos.map(({ width, height }) => `${width}x${height}`)).size).toBe(1);
-		expect(html.slice(0, html.indexOf('about-behind'))).not.toContain('<img');
+		// Only the introduction's ornament comes before them.
+		expect(
+			[...html.slice(0, html.indexOf('about-behind')).matchAll(/<img\s[^>]*>/g)].map(
+				([tag]) => /alt="([^"]*)"/.exec(tag)?.[1]
+			)
+		).toEqual(['']);
 		for (const [index, tag] of images.entries()) {
 			const photo = photos[index]!;
 
@@ -167,8 +181,9 @@ describe('About page personal section', () => {
 describe('About page credits', () => {
 	const credits = html.slice(html.indexOf('<footer'));
 
-	it('credits NASA for the sky box star map and says it was adapted to WebP', () => {
-		expect(textsOf(credits, 'p')).toEqual([CREDITS_LABEL, SKY_BOX_CREDIT]);
+	it('credits the terrain model the drawings were made from, and NASA for the adapted star map', () => {
+		expect(textsOf(credits, 'p')).toEqual([CREDITS_LABEL, RELIEF_CREDIT, SKY_BOX_CREDIT]);
+		expect(RELIEF_CREDIT).toContain('Mapterhorn');
 		expect(SKY_BOX_CREDIT).toContain('NASA');
 		expect(SKY_BOX_CREDIT).toContain('WebP');
 	});

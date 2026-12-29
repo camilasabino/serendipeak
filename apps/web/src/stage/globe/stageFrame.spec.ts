@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStructuralAspectChange, stageAspect } from './stageFrame';
+import { centreShare, isStructuralAspectChange, stageAspect } from './stageFrame';
 
 describe('stage aspect', () => {
 	it('uses width divided by height', () => {
@@ -32,5 +32,22 @@ describe('structural aspect change', () => {
 	it('reframes once a real stage replaces an unknown one', () => {
 		expect(isStructuralAspectChange(0, narrowDesktop)).toBe(true);
 		expect(isStructuralAspectChange(narrowDesktop, 0)).toBe(false);
+	});
+});
+
+describe('centre of a tilted view', () => {
+	it('is the middle of what the sheet leaves free until the view looks well down', () => {
+		expect(centreShare(Math.sin((-20 * Math.PI) / 180))).toBe(1);
+		expect(centreShare(Math.sin((-59 * Math.PI) / 180))).toBe(1);
+	});
+
+	it('eases back to the middle of the canvas before the view looks straight down', () => {
+		const shares = [-60, -65, -70, -75, -80, -85].map((pitch) =>
+			centreShare(Math.sin((pitch * Math.PI) / 180))
+		);
+
+		expect(shares).toEqual([...shares].sort((a, b) => b - a));
+		expect(centreShare(-1)).toBe(0);
+		expect(centreShare(Math.sin((-89 * Math.PI) / 180))).toBe(0);
 	});
 });

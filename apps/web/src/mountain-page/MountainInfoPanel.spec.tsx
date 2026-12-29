@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Mountain } from '../api/contract';
@@ -55,19 +54,6 @@ describe('MountainInfoPanel', () => {
 		it('says nothing on an English page', () => {
 			expect(render({ description })).not.toContain('not yet available');
 		});
-	});
-
-	it('separates the phone name from the elevation row without widening the wrap gap', () => {
-		const css = readFileSync(new URL('./MountainInfoPanel.module.css', import.meta.url), 'utf8');
-		const phone = css.slice(css.indexOf('@media (max-width: 55.99rem)'));
-		const name = phone.match(/\.name \{[^}]*\}/)?.[0] ?? '';
-
-		expect(phone).toContain('row-gap: 0.35rem');
-		expect(name).toContain('flex: 0 0 100%');
-		expect(name).toContain('margin-bottom: 0.25rem');
-		expect(css.slice(0, css.indexOf('@media (max-width: 55.99rem)'))).not.toMatch(
-			/\.name \{[^}]*margin-bottom/
-		);
 	});
 
 	it('is a region named by its h1', () => {
@@ -288,8 +274,8 @@ describe('MountainInfoPanel', () => {
 		});
 
 		it('renders each paragraph of the description as a paragraph, in order', () => {
-			const html = renderParts({ description });
-			const body = html.slice(html.indexOf('</dl>'));
+			const html = renderParts({ summary, description });
+			const body = html.slice(html.indexOf(summary), html.indexOf('<dl'));
 
 			expect(textsOf(body, 'p')).toEqual([
 				'The first paragraph, with a \u201cquote\u201d.',
@@ -305,11 +291,15 @@ describe('MountainInfoPanel', () => {
 			expect(textsOf(html, 'p')).toContain('A <script>alert(1)</script> & <b>bold</b> claim.');
 		});
 
-		it('reads the plate, the summary, the facts, the description and the action in that order', () => {
+		it('reads the plate, the summary, the description, the facts and the action in that order', () => {
 			const html = renderParts({ summary, description });
-			const order = ['<figure>', summary, '<dl', 'The first paragraph', '<button'].map((fragment) =>
-				html.indexOf(fragment)
-			);
+			const order = [
+				'<figure>',
+				summary,
+				'The first paragraph',
+				'<dl',
+				'<button type="button">act'
+			].map((fragment) => html.indexOf(fragment));
 
 			expect(order.every((position) => position > -1)).toBe(true);
 			expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -368,7 +358,7 @@ describe('MountainInfoPanel', () => {
 			expect(textsOf(html, 'p')).toHaveLength(2);
 			expect(html.indexOf('</dl>')).toBeGreaterThan(-1);
 			expect(html.slice(html.indexOf('</dl>'), html.indexOf('<button'))).toMatch(
-				/^<\/dl><div class="[^"]*">$/
+				/^<\/dl><\/div><div class="[^"]*">$/
 			);
 		});
 

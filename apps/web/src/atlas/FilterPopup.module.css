@@ -9,11 +9,11 @@
 	padding: 0;
 	overflow: hidden;
 	border: 1px solid var(--sp-divider-strong);
-	border-radius: 8px;
 	background: var(--sp-surface-raised);
-	box-shadow: 0 0.75rem 1.75rem rgb(0 0 0 / 50%);
+	box-shadow: var(--sp-shadow-popover);
 	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
+	border-radius: var(--sp-radius-l);
 }
 
 /* Text for assistive technology only. */

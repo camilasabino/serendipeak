@@ -77,7 +77,7 @@ export function createMountainCamera({
 		if (!isStructuralAspectChange(framedAspect, nextAspect)) {
 			return true;
 		}
-		const pose = poseForStage(activePose, size.width, size.height);
+		const pose = poseForStage(activePose, size.width, size.height, size.controlsBottom);
 		const previousPose = activePose;
 		const previousAspect = framedAspect;
 		const moved = hasMovedFrom(activeTarget, cesiumCameraOffset(previousPose));
@@ -122,7 +122,7 @@ export function createMountainCamera({
 			}
 
 			const size = measure();
-			const framed = poseForStage(pose, size.width, size.height);
+			const framed = poseForStage(pose, size.width, size.height, size.controlsBottom);
 			const offset = cesiumCameraOffset(framed);
 			const outcome = await new Promise<CameraOutcome>((resolve) => {
 				director.travel(target, offset, placement === 'initial' ? 'reveal' : 'explore', resolve);
@@ -151,7 +151,7 @@ export function createMountainCamera({
 			if (!(stageAspect(size) > 0)) {
 				return 'unavailable';
 			}
-			const pose = poseForStage(activePose, size.width, size.height);
+			const pose = poseForStage(activePose, size.width, size.height, size.controlsBottom);
 			const offset = cesiumCameraOffset(pose);
 			if (!director.busy() && isAtPose(activeTarget, offset)) {
 				return 'unchanged';

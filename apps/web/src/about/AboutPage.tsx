@@ -4,13 +4,14 @@ import { ATLAS_PATH } from '../atlas/atlasQuery';
 import { useCopy } from '../i18n/catalog';
 import { ExternalLink } from '../links/ExternalLink';
 import { PORTFOLIO_URL } from '../links/portfolioUrl';
-import { ContourMotif } from '../shell/ContourMotif';
-import { ABOUT_CONTOURS } from '../shell/contourPatterns';
+import { ReliefMotif } from '../relief/ReliefMotif';
+import { RELIEF_SOURCE_URL } from '../relief/reliefCopy';
 import styles from './AboutPage.module.css';
 import {
 	ABOUT_COPY,
 	ABOUT_PATH,
 	BEHIND_AUTHOR,
+	RELIEF_SOURCE,
 	SKY_BOX_SOURCE,
 	SKY_BOX_SOURCE_URL
 } from './aboutCopy';
@@ -38,8 +39,9 @@ function BehindParagraph({ text }: { text: string }) {
 	);
 }
 
-function SkyBoxCredit({ text }: { text: string }) {
-	const [before, after] = text.split(SKY_BOX_SOURCE);
+/** A credit's sentence with the source it names as the link. */
+function Credit({ text, source, href }: { text: string; source: string; href: string }) {
+	const [before, after] = text.split(source);
 
 	if (after === undefined) {
 		return <p>{text}</p>;
@@ -48,8 +50,8 @@ function SkyBoxCredit({ text }: { text: string }) {
 	return (
 		<p>
 			{before}
-			<ExternalLink className={styles.creditLink} href={SKY_BOX_SOURCE_URL}>
-				{SKY_BOX_SOURCE}
+			<ExternalLink className={styles.creditLink} href={href}>
+				{source}
 			</ExternalLink>
 			{after}
 		</p>
@@ -79,7 +81,7 @@ export function AboutPage({ siteOrigin, alternates = [] }: AboutPageProps) {
 				{alternateLinks(alternates)}
 			</Head>
 			<main className={styles.page}>
-				<ContourMotif pattern={ABOUT_CONTOURS} className={styles.motif} />
+				<ReliefMotif className={styles.motif} />
 				<div className={styles.column}>
 					<div className={styles.intro}>
 						<p className={styles.eyebrow}>{copy.eyebrow}</p>
@@ -157,7 +159,8 @@ export function AboutPage({ siteOrigin, alternates = [] }: AboutPageProps) {
 
 					<footer className={styles.credits}>
 						<p className={styles.creditsLabel}>{copy.creditsLabel}</p>
-						<SkyBoxCredit text={copy.skyBoxCredit} />
+						<Credit text={copy.reliefCredit} source={RELIEF_SOURCE} href={RELIEF_SOURCE_URL} />
+						<Credit text={copy.skyBoxCredit} source={SKY_BOX_SOURCE} href={SKY_BOX_SOURCE_URL} />
 					</footer>
 				</div>
 			</main>

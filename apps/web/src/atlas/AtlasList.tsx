@@ -5,12 +5,15 @@ import { useCopy } from '../i18n/catalog';
 import { useLocale } from '../i18n/LocaleContext';
 import { mountainHref } from '../explore/navigate';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
-import { describeEntry } from '../mountain-index/describeEntry';
+import { formatElevation } from '../formatElevation';
+import { placeOf } from '../mountain-index/describeEntry';
+import { ProfileLine } from '../relief/ProfileLine';
 import { ATLAS_COPY, flatHeading } from './atlasCopy';
 import { DEFAULT_ATLAS_SORT } from './atlasSort';
 import { AtlasContext, LIST_HEADING_ID, type TrailStep } from './AtlasContext';
 import styles from './AtlasList.module.css';
 import { ContinentMountainsView, ContinentRangesView } from './ContinentRanges';
+import { ContinentSilhouette } from './ContinentSilhouette';
 import type { ContinentGroup } from './groupByContinent';
 import { useMarkerHighlight, type MarkerHighlight } from './MarkerHighlightContext';
 import { useOpenContinents } from './OpenContinentsContext';
@@ -175,6 +178,7 @@ export function AtlasList({
 							className={`${styles.continent} ${styles.continentButton}`}
 							onClick={() => ranges.browseContinent({ code, ranges: false })}
 						>
+							<ContinentSilhouette code={code} />
 							<span className={styles.continentName}>{name}</span>
 							<span className={styles.count}>{copy.mountainCount(mountains.length)}</span>
 							<svg className={styles.arrow} viewBox="0 0 24 24" aria-hidden="true">
@@ -235,6 +239,7 @@ function Continent({
 			}}
 		>
 			<summary className={styles.continent}>
+				<ContinentSilhouette code={code} />
 				<span id={headingId} className={styles.continentName}>
 					{name}
 				</span>
@@ -275,10 +280,15 @@ function MountainRow({
 			prefetch={false}
 			{...rowHighlight(highlight, mountain.slug)}
 		>
+			<ProfileLine slug={mountain.slug} />
 			<span className={styles.name}>{mountain.name}</span>
 			<span className={styles.detail}>
 				{subrange && `${subrange} · `}
-				{describeEntry(mountain, unitSystem, locale)}
+				{placeOf(mountain, locale)}
+				{' · '}
+				<span className={styles.elevation}>
+					{formatElevation(mountain.elevationMeters, unitSystem, locale)}
+				</span>
 			</span>
 		</Link>
 	);

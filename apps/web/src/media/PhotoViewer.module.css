@@ -1,6 +1,5 @@
 .viewer {
-	/* The sheet's copper ring: the viewer covers any page, so it cannot borrow a page-local focus colour. */
-	--sp-focus: var(--sp-focus-ring);
+	/* The sheet's ochre ring: the viewer covers any page, so it cannot borrow a page-local focus colour. */
 	--available-height: calc(100dvh - 7.75rem);
 	position: fixed;
 	inset: 0;
@@ -25,9 +24,9 @@
 	display: none;
 }
 
-/* ::backdrop does not reliably inherit custom properties, so the basalt is spelled out. */
+/* ::backdrop does not reliably inherit custom properties, so the base surface is spelled out. */
 .viewer::backdrop {
-	background: rgb(17 15 14);
+	background: rgb(24 23 27);
 }
 
 .sheet {
@@ -49,7 +48,7 @@
 	max-width: 100%;
 	max-height: var(--available-height);
 	object-fit: contain;
-	background: var(--sp-photo-mat);
+	background: var(--sp-basalt-3);
 }
 
 .close {
@@ -61,23 +60,20 @@
 	width: 2.75rem;
 	height: 2.75rem;
 	padding: 0;
-	border: 1px solid var(--sp-chip-rule);
-	border-radius: 4px;
-	background: var(--sp-chip);
+	border: 1px solid transparent;
+	border-radius: var(--sp-radius-full);
+	background: var(--sp-surface-raised);
 	color: var(--sp-text);
 	cursor: pointer;
-	transition:
-		color var(--sp-duration-short) var(--sp-ease-out),
-		border-color var(--sp-duration-short) var(--sp-ease-out);
+	transition: background-color var(--sp-duration-short) var(--sp-ease-out);
 }
 
 .close:hover {
-	border-color: var(--sp-divider-control);
-	color: var(--sp-state-accent);
+	background: var(--sp-surface-raised-hover);
 }
 
 .close:active {
-	background: var(--sp-surface-raised);
+	background: var(--sp-surface-sheet);
 }
 
 .label {
@@ -98,8 +94,8 @@
 	margin: 0.875rem 0 0;
 	overflow-wrap: anywhere;
 	font-family: var(--sp-face-ui);
-	font-size: 0.8125rem;
-	font-weight: 400;
+	font-size: var(--sp-size-caption);
+	font-weight: var(--sp-weight-regular);
 	line-height: 1.45;
 	color: var(--sp-text-muted);
 }

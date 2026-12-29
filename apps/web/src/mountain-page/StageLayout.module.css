@@ -5,7 +5,10 @@
 	min-width: 0;
 }
 
+/* The controls of both views start --stage-top below the stage's edge. */
 .stage {
+	--stage-top: 0.6rem;
+
 	grid-area: stage;
 	height: clamp(16rem, 52dvh, 34rem);
 }
@@ -15,31 +18,50 @@
 	height: clamp(18rem, 62dvh, 40rem);
 }
 
-/* On a phone a mountain page reads name, stage, then the rest of its sheet. The sheet is
+/* On a phone a mountain page reads stage, name, then the rest of its sheet. The sheet is
    display: contents (MountainView.module.css), so its parts are rows of this grid beside the
-   stage: the masthead takes row 1, the stage row 2, and the others follow in document order. */
+   stage: the stage takes row 1, the masthead row 2, and the others follow in document order.
+
+   Those two rows and the header fill the first screen. The ::before spans both and is as tall as the
+   screen below the header; the masthead takes what its text needs, however many lines the name runs
+   to, and the stage, the only flexible row, the rest. The canvas owns every one-finger gesture, so
+   the masthead is also where the page can be scrolled from. svh, not dvh, is the screen with the
+   browser's toolbars out: the name is never under them, and the stage does not resize as they go. */
 @media (max-width: 55.99rem) {
+	.atlas {
+		--stage-switch: 9.35rem;
+	}
+
 	.mountain {
+		--stage-least: 20rem;
+
 		grid-template-areas: none;
+		grid-template-rows: minmax(var(--stage-least), 1fr) auto;
 		padding-bottom: var(--sp-space-6);
 		background: var(--sp-surface-sheet);
 	}
 
+	.mountain::before {
+		content: '';
+		grid-area: 1 / 1 / 3;
+		min-height: calc(100svh - var(--sp-measure-header));
+		pointer-events: none;
+	}
+
 	.mountain .stage {
-		grid-area: auto;
-		grid-row: 2;
-		height: clamp(14rem, 38dvh, 22rem);
+		grid-area: 1 / 1;
+		height: auto;
 	}
 }
 
-/* A portrait phone gives the globe the screen left once the header, the masthead and a strip of the
-   sheet are accounted for. 17rem covers the header (3.5rem), a masthead of one or two place lines
-   and about 5.5rem of the sheet, so the share row stays in view as the cue to scroll: the canvas
-   owns every one-finger gesture, so that strip and the masthead are where the page can be scrolled
-   from. svh, not dvh, keeps the stage from growing when the browser toolbars retract. */
-@media (max-width: 55.99rem) and (orientation: portrait) {
-	.mountain .stage {
-		height: clamp(18rem, calc(100svh - 17rem), 46rem);
+/* The least the controls need where the tools run in a row. */
+@media (max-width: 55.99rem) and (max-height: 32rem) {
+	.mountain {
+		--stage-least: 12rem;
+	}
+
+	.atlas .stage {
+		height: max(15rem, calc(100svh - 6rem));
 	}
 }
 
@@ -51,12 +73,56 @@
 		min-height: 0;
 	}
 
+	/* Under the header and the sheet; the controls keep below the header. */
 	.stage,
 	.atlas .stage {
-		grid-area: auto;
-		grid-column: 1;
-		grid-row: 1;
+		--stage-top: 4.5rem;
+
+		grid-area: 1 / 1 / -1;
 		height: auto;
 		min-height: 0;
+	}
+
+	/* The globe is a disc with nothing around it to cover, so it is drawn whole beside the panel. */
+	.atlas {
+		--stage-inset: var(--stage-cover, 0px);
+	}
+
+	.atlas .stage {
+		--stage-cover: 0px;
+
+		margin-right: var(--stage-inset);
+	}
+
+	/* Behind the panel the ground is the stage's own: black space beside the globe, the page's own
+	   beside a loader, a map or a notice. It turns at the pace of whatever fades over the globe, so no
+	   edge shows between them; by opacity, which keeps that pace while a renderer is starting. */
+	.atlas::before {
+		content: '';
+		position: relative;
+		grid-area: 1 / 1 / -1;
+		background: rgb(0 0 0);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity var(--sp-duration-short) linear;
+	}
+
+	.atlas:has(:global(.cesium-widget)):not(
+			:has([data-stage-loader], [role='alert'], [data-topo-layer='open'])
+		)::before {
+		opacity: 1;
+		transition-duration: var(--sp-duration-back);
+	}
+
+	/* The map goes from its ground before the ground does (TopoLayer.module.css). */
+	.atlas:has([data-topo-layer='leaving'])::before {
+		transition-duration: calc(var(--sp-duration-back) - var(--sp-duration-away));
+		transition-delay: var(--sp-duration-away);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.atlas.atlas::before {
+		transition: none;
 	}
 }

@@ -8,23 +8,20 @@
 	min-height: 2.75rem;
 	padding: 0;
 	border: 0;
-	border-radius: 4px;
+	border-radius: var(--sp-radius-full);
 	background: transparent;
 	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
-	font-size: 0.8125rem;
-	font-stretch: var(--sp-stretch-nav);
-	font-weight: 500;
-	letter-spacing: 0.07em;
+	font-size: var(--sp-size-body);
+	font-weight: var(--sp-weight-medium);
 	line-height: 1;
-	text-transform: uppercase;
 	white-space: nowrap;
 	cursor: pointer;
 	transition: color var(--sp-duration-short) var(--sp-ease-out);
 }
 
 .button:hover {
-	color: var(--sp-state-accent);
+	color: var(--sp-ochre);
 }
 
 .button:active {
@@ -43,8 +40,8 @@
 	height: 1.125rem;
 	fill: none;
 	stroke: currentColor;
-	stroke-width: 1.75;
 	stroke-linecap: round;
+	stroke-width: 2;
 }
 
 .hidden {
@@ -57,10 +54,6 @@
 }
 
 /* Compact: the magnifier stands alone and the button keeps its full accessible name. */
-.button {
-	padding: 0;
-}
-
 .label {
 	position: absolute;
 	width: 1px;
@@ -89,7 +82,6 @@
 	@container site-header (min-width: 30rem) {
 		.button {
 			padding-inline: 0.6rem;
-			letter-spacing: 0.12em;
 		}
 	}
 }

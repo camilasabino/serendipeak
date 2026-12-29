@@ -1,0 +1,73 @@
+.layer {
+	position: absolute;
+	z-index: 1;
+	inset: 0;
+	pointer-events: auto;
+	background: var(--sp-surface-base);
+	transition: opacity var(--sp-duration-away) linear;
+}
+
+/* The ground comes in over the 3D view first, and the map, however soon it is ready, over the ground. */
+.layer > * {
+	animation: follow var(--sp-duration-away) step-end;
+}
+
+@starting-style {
+	.layer {
+		opacity: 0;
+	}
+}
+
+/* One after the other, within the time the loader's own cover takes. */
+.layer[data-topo-layer='leaving'] {
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity calc(var(--sp-duration-back) - var(--sp-duration-away)) linear
+		var(--sp-duration-away);
+}
+
+.layer[data-topo-layer='leaving'] > * {
+	opacity: 0;
+	transition: opacity var(--sp-duration-away) linear;
+}
+
+@media (min-width: 56rem) {
+	/* A map has nothing to show under the header or the floating sheet, so it stops short of both, and
+	   what lies over it measures the stage from its own box. */
+	.layer {
+		--layer-right: var(--stage-cover, 0px);
+
+		inset: var(--stage-map-top) var(--layer-right) 0 0;
+	}
+	.layer > :global(*) {
+		--stage-cover: 0px;
+		--stage-top: 0.5rem;
+	}
+	:global([data-stage]:fullscreen) .layer {
+		--layer-right: 0px;
+	}
+
+	/* The ground does reach the stage's edges: it goes with the map and never uncovers a strip of
+	   globe first. */
+	.layer::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: calc(-1 * var(--stage-map-top)) calc(-1 * var(--layer-right)) 0 0;
+		background: var(--sp-surface-base);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.layer.layer,
+	.layer.layer > * {
+		transition: none;
+		animation: none;
+	}
+}
+
+@keyframes follow {
+	from {
+		opacity: 0;
+	}
+}

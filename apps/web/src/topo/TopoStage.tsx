@@ -11,10 +11,9 @@ import type { StageMode } from './stageMode';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/locales';
 import { useLocale } from '../i18n/LocaleContext';
 import { StageModeSwitch } from './StageModeSwitch';
-import { TopoBoundary } from './TopoBoundary';
-import { TopoMapCover } from './TopoMapCover';
+import { TopoLayer } from './TopoLayer';
 import type { TopoSummit } from './TopoMapScene';
-import styles from './TopoStage.module.css';
+import type { MapLoading } from './useMapLoading';
 
 export function topoSummitOf(
 	mountain: Mountain,
@@ -37,6 +36,7 @@ interface TopoStageProps {
 	onModeChange: (mode: StageMode) => void;
 	markerToggle: MarkerToggle;
 	fullscreen: StageFullscreen;
+	loading: MapLoading;
 }
 
 /**
@@ -51,7 +51,8 @@ export function TopoStage({
 	mode,
 	onModeChange,
 	markerToggle,
-	fullscreen
+	fullscreen,
+	loading
 }: TopoStageProps) {
 	const system = useUnitSystem();
 	const locale = useLocale();
@@ -61,24 +62,16 @@ export function TopoStage({
 	return (
 		<>
 			<StageModeSwitch mode={mode} onChange={onModeChange} />
-			{mode === 'topo' && (
-				<div className={styles.layer}>
-					<TopoBoundary onExit={exit}>
-						<TopoMapCover>
-							{(onLoadingChange) => (
-								<LazyTopoMap
-									summit={summit}
-									nearby={nearby}
-									markerToggle={markerToggle}
-									fullscreen={fullscreen}
-									onExit={exit}
-									onLoadingChange={onLoadingChange}
-								/>
-							)}
-						</TopoMapCover>
-					</TopoBoundary>
-				</div>
-			)}
+			<TopoLayer open={mode === 'topo'} loading={loading} onExit={exit}>
+				<LazyTopoMap
+					summit={summit}
+					nearby={nearby}
+					markerToggle={markerToggle}
+					fullscreen={fullscreen}
+					onExit={exit}
+					onLoadingChange={loading.report}
+				/>
+			</TopoLayer>
 		</>
 	);
 }

@@ -1,4 +1,5 @@
 import type { MountainImage } from '../api/contract';
+import { isDrawn, mapDrawingUrls } from '../relief/reliefs';
 import { watchImage, type ImageDimensions, type ImageLike } from './imageReadiness';
 import { pageRendition, type PageRendition } from './renditions';
 
@@ -90,6 +91,13 @@ export class ImagePreloader {
 			this.entries.get(oldest)?.cancel?.();
 			this.entries.delete(oldest);
 		}
+	}
+}
+
+/** The drawing behind the next mountain's name, which is also what its map's loader shows first. */
+export function prefetchDrawing(preloader: ImagePreloader, slug: string) {
+	if (isDrawn(slug)) {
+		mapDrawingUrls(slug).forEach((src) => preloader.preload({ src }));
 	}
 }
 

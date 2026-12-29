@@ -1,5 +1,5 @@
 import { resetStub, serveMountain, useScenario } from '../ssr/support';
-import { expect, test } from './support/stage';
+import { expect, test, unfoldControls } from './support/stage';
 import {
 	boxes,
 	CREDITED_STYLE,
@@ -53,73 +53,93 @@ async function frameBox(locator: Locator, name: string) {
 	return box;
 }
 
-async function pairBoxes(first: Locator, second: Locator) {
-	return [
-		await frameBox(first, 'first control'),
-		await frameBox(second, 'second control')
-	] as const;
-}
-
-function expectOneColumn(buttons: Box[]) {
-	const reference = firstBox(buttons, 'toolbar button');
-	for (const button of buttons) {
-		expect(button.left).toBeCloseTo(reference.left, 0);
-		expect(button.right - button.left).toBeCloseTo(reference.right - reference.left, 0);
-	}
-}
+const moreControls = (page: Page) => region(page).getByRole('button', { name: 'More controls' });
 
 test.describe('@webgl @lifecycle topographic toolbar layout', () => {
-	for (const width of [320, 360, 390]) {
-		test(`stacks every control in one column on a tall phone stage at ${width}px`, async ({
+	for (const [width, height] of [
+		[390, 844],
+		[393, 663],
+		[320, 568],
+		[320, 454],
+		[844, 390]
+	] as const) {
+		test(`folds the secondary controls and holds every one inside the stage at ${width}×${height}`, async ({
 			page,
 			probe
 		}) => {
-			await page.setViewportSize({ width, height: 800 });
-			await openTopo(page, probe, MONT_BLANC);
+			await page.setViewportSize({ width, height });
+			await openTopo(page, probe, MONT_BLANC, { style: CREDITED_STYLE });
+			expect(await toolbar(page)).toHaveLength(2);
 
-			const buttons = await toolbar(page);
-			expectOneColumn(buttons);
-
-			const [first, second] = await pairBoxes(measure(page), inspect(page));
-			expect(second.y - (first.y + first.height)).toBeCloseTo(8, 0);
-			expect(second.x).toBeCloseTo(first.x, 0);
+			await unfoldControls(page);
 
 			const frame = await frameBox(region(page), 'stage');
-			for (const button of buttons) {
+			const buttons = await toolbar(page);
+			expect(buttons.length).toBeGreaterThanOrEqual(6);
+			const zoom = await boxes(
+				region(page).getByRole('group', { name: 'Map zoom' }).getByRole('button'),
+				'zoom'
+			);
+			const corners = await boxes(region(page).locator('.maplibregl-ctrl'), 'corner');
+			const modes = await boxes(page.getByRole('group', { name: 'Stage view' }), 'modes');
+			for (const [index, button] of buttons.entries()) {
+				expect(button.right - button.left).toBeGreaterThanOrEqual(43.5);
+				expect(button.bottom - button.top).toBeGreaterThanOrEqual(43.5);
+				expect(button.right).toBeLessThanOrEqual(frame.x + frame.width);
 				expect(button.bottom).toBeLessThanOrEqual(frame.y + frame.height);
+				for (const other of [...buttons.slice(index + 1), ...zoom, ...corners, ...modes]) {
+					expect(overlap(button, other)).toBe(false);
+				}
 			}
 		});
 	}
 
-	test('flows into a second column on a short narrow stage, keeping the tools together', async ({
-		page,
-		probe
-	}) => {
-		await page.setViewportSize({ width: 320, height: 560 });
-		await openTopo(page, probe, MONT_BLANC, { style: CREDITED_STYLE });
+	test('keeps every control in one column on a tablet', async ({ page, probe }) => {
+		await page.setViewportSize({ width: 768, height: 1024 });
+		await openTopo(page, probe, MONT_BLANC);
 
+		await expect(moreControls(page)).toHaveCount(0);
 		const buttons = await toolbar(page);
-		const columns = new Set(buttons.map((button) => Math.round(button.left)));
-		expect(columns.size).toBeGreaterThan(1);
-
-		const [first, second] = await pairBoxes(measure(page), inspect(page));
-		expect(second.x).toBeCloseTo(first.x, 0);
-
-		const credit = await visibleBox(region(page).locator('.maplibregl-ctrl-attrib'), 'credit');
+		const reference = firstBox(buttons, 'toolbar button');
+		expect(buttons.length).toBeGreaterThanOrEqual(5);
 		for (const button of buttons) {
-			expect(overlap(button, credit)).toBe(false);
+			expect(button.left).toBeCloseTo(reference.left, 0);
 		}
 	});
 
-	test('runs as a row on a short wide stage', async ({ page, probe }) => {
-		await page.setViewportSize({ width: 844, height: 390 });
+	test('folds again with Escape, a press on the map or a tool, and never loses focus', async ({
+		page,
+		probe
+	}) => {
+		await page.setViewportSize({ width: 390, height: 844 });
 		await openTopo(page, probe, MONT_BLANC);
+		const more = moreControls(page);
+		const help = page.getByRole('dialog', { name: 'How to navigate' });
 
-		const buttons = await toolbar(page);
-		const reference = firstBox(buttons, 'toolbar button');
-		for (const button of buttons) {
-			expect(button.top).toBeCloseTo(reference.top, 0);
-		}
+		await more.focus();
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Tab');
+		await expect(region(page).getByRole('button', { name: 'How to navigate' })).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(help).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(help).toBeHidden();
+		await expect(measure(page)).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(measure(page)).toBeHidden();
+		await expect(more).toBeFocused();
+
+		await unfoldControls(page);
+		const frame = await frameBox(region(page), 'stage');
+		await page.mouse.click(frame.x + frame.width * 0.7, frame.y + frame.height * 0.7);
+		await expect(measure(page)).toBeHidden();
+
+		await unfoldControls(page);
+		await measure(page).click();
+		await expect(measurementCard(page)).toBeVisible();
+		await expect(measure(page)).toBeHidden();
+		await measurementCard(page).getByRole('button', { name: 'Done' }).click();
+		await expect(more).toBeFocused();
 	});
 
 	for (const [name, card, tool] of [
@@ -132,6 +152,7 @@ test.describe('@webgl @lifecycle topographic toolbar layout', () => {
 		}) => {
 			await page.setViewportSize({ width: 320, height: 800 });
 			await openTopo(page, probe, MONT_BLANC);
+			await unfoldControls(page);
 			await tool(page).click();
 
 			const panel = await visibleBox(card(page), 'card');
@@ -160,6 +181,7 @@ test.describe('@webgl @lifecycle fullscreen brand', () => {
 			await openTopo(page, probe, MONT_BLANC, { style: CREDITED_STYLE });
 			await expect(brand(page)).toBeHidden();
 
+			await unfoldControls(page);
 			await region(page).getByRole('button', { name: 'Enter fullscreen' }).click();
 			await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
 			await expect(brand(page)).toBeVisible();
@@ -172,6 +194,7 @@ test.describe('@webgl @lifecycle fullscreen brand', () => {
 			}
 			await expect(brand(page)).toHaveCSS('pointer-events', 'none');
 
+			await unfoldControls(page);
 			await region(page).getByRole('button', { name: 'Exit fullscreen' }).click();
 			await expect(brand(page)).toBeHidden();
 		});

@@ -339,9 +339,9 @@ describe('scaleSpecForStage', () => {
 		expect(scaleSpecForStage(390).maxWidthPx).toBeLessThan(scaleSpecForStage(1037).maxWidthPx);
 	});
 
-	it('lifts the scale above credits that wrap on very narrow stages', () => {
-		expect(scaleSpecForStage(320).bottomPx).toBeGreaterThan(scaleSpecForStage(390).bottomPx);
-		expect(scaleSpecForStage(390).bottomPx).toBe(scaleSpecForStage(1037).bottomPx);
+	it('lifts the scale above credits that wrap on phones', () => {
+		expect(scaleSpecForStage(390).bottomPx).toBeGreaterThan(scaleSpecForStage(480).bottomPx);
+		expect(scaleSpecForStage(480).bottomPx).toBe(scaleSpecForStage(1037).bottomPx);
 	});
 
 	it('falls back to the wide spec before the stage is measured', () => {

@@ -1,29 +1,44 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { BrandSymbol, BrandWordmark, SYMBOL_PATH, WORDMARK_PATH } from './BrandLogo';
+import { BrandSymbol, BrandWordmark } from './BrandLogo';
+import { PASS_MARK } from './passMark';
 
-describe('BrandLogo', () => {
+const publicFile = (name: string) =>
+	readFileSync(path.resolve(__dirname, '../../public', name), 'utf8');
+
+describe('BrandSymbol', () => {
 	it('stays decorative, so the surrounding link or status names it', () => {
-		for (const html of [
-			renderToStaticMarkup(<BrandWordmark />),
-			renderToStaticMarkup(<BrandSymbol />)
-		]) {
-			expect(html).toContain('alt=""');
-			expect(html).not.toMatch(/aria-label|role=|<title/);
-		}
+		const html = renderToStaticMarkup(<BrandSymbol className="host" />);
+
+		expect(html).toContain('aria-hidden="true"');
+		expect(html).toMatch(/class="[^"]*host"/);
+		expect(html).not.toMatch(/role=|<title/);
 	});
 
-	it('points at the approved static artwork', () => {
-		expect(renderToStaticMarkup(<BrandWordmark />)).toContain(`src="${WORDMARK_PATH}"`);
-		expect(renderToStaticMarkup(<BrandSymbol />)).toContain(`src="${SYMBOL_PATH}"`);
+	it('draws the master, massif by massif, without touching a point of it', () => {
+		const outlines = [...publicFile('brand/pass.svg').matchAll(/ d="([^"]+)"/g)].map(([, d]) => d);
+
+		expect(outlines).toEqual([PASS_MARK.left, PASS_MARK.right]);
+		expect(publicFile('brand/pass.svg')).toContain(
+			`viewBox="0 0 ${PASS_MARK.width} ${PASS_MARK.height}"`
+		);
 	});
 
-	it("declares the artwork's intrinsic size so the page reserves its space", () => {
-		expect(renderToStaticMarkup(<BrandWordmark />)).toMatch(/width="1562"[^>]*height="275"/);
-		expect(renderToStaticMarkup(<BrandSymbol />)).toMatch(/width="880"[^>]*height="753"/);
-	});
+	it('uses the same outlines in the favicon, on a basalt tile', () => {
+		const favicon = publicFile('brand/pass-favicon.svg');
 
-	it('passes the host class through', () => {
-		expect(renderToStaticMarkup(<BrandSymbol className="host" />)).toContain('class="host"');
+		expect(favicon).toContain(PASS_MARK.left);
+		expect(favicon).toContain(PASS_MARK.right);
+		expect(favicon).toMatch(/<rect[^>]*fill="#18171b"/);
+	});
+});
+
+describe('BrandWordmark', () => {
+	it('reads as one word', () => {
+		const html = renderToStaticMarkup(<BrandWordmark />);
+
+		expect(html.replace(/<[^>]+>/g, '')).toBe('SerendiPeak');
 	});
 });

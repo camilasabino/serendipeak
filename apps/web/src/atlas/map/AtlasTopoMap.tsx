@@ -1,14 +1,16 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useCopy } from '../../i18n/catalog';
 import { useLocale } from '../../i18n/LocaleContext';
 import { RESET_GLYPH, ZOOM_IN_GLYPH, ZOOM_OUT_GLYPH } from '../../stage/controls/controlGlyphs';
 import { FullscreenControl } from '../../stage/controls/FullscreenControl';
 import { MarkerVisibilityControl } from '../../stage/controls/MarkerVisibilityControl';
+import { MoreControls } from '../../stage/controls/MoreControls';
 import { NavigationHelp } from '../../stage/controls/NavigationHelp';
 import buttonStyles from '../../stage/controls/StageButton.module.css';
 import type { MarkerToggle } from '../../stage/controls/StageControls';
 import controlStyles from '../../stage/controls/StageControls.module.css';
 import { Tooltip, TooltipSuppressionProvider } from '../../stage/controls/Tooltip';
+import { useCompactControls } from '../../stage/controls/useCompactControls';
 import type { AtlasMarker } from '../../stage/globe/atlasMarkers';
 import type { NavigationHelpContext } from '../../stage/navigationGuide';
 import type { StageFullscreen } from '../../stage/useStageFullscreen';
@@ -18,6 +20,7 @@ import { TOPO_COPY } from '../../topo/topoCopy';
 import { TopoFailure } from '../../topo/TopoFailure';
 import styles from '../../topo/TopoMap.module.css';
 import type { TopoMapStatus } from '../../topo/TopoMapSession';
+import { useReportMapLoading } from '../../topo/useMapLoading';
 import { useUnitSystem } from '../../units/UnitPreferenceContext';
 import { MarkerChooser } from '../MarkerChooser';
 import type { MarkerActivationState } from '../useMarkerActivation';
@@ -77,6 +80,7 @@ export function AtlasTopoMap({
 	const [status, setStatus] = useState<TopoMapStatus>('loading');
 	const [attempt, setAttempt] = useState(0);
 	const [helpOpen, setHelpOpen] = useState(false);
+	const compact = useCompactControls();
 	const [oneFinger, setOneFinger] = useState(false);
 	const { choice, activate, dismiss } = activation;
 	// Read when a session starts and when the scene reports, so neither rebuilds the map.
@@ -97,9 +101,7 @@ export function AtlasTopoMap({
 		[markersHidden, offersOneFinger, oneFinger, fullscreen.supported, fullscreen.active]
 	);
 
-	useLayoutEffect(() => {
-		onLoadingChange(status === 'loading');
-	}, [status, onLoadingChange]);
+	useReportMapLoading(status === 'loading', onLoadingChange);
 
 	useEffect(() => {
 		latest.current = { markers, framing, unitSystem, locale, activate, dismiss };
@@ -173,6 +175,7 @@ export function AtlasTopoMap({
 		setStatus('loading');
 		setAttempt((count) => count + 1);
 	};
+	const help = <NavigationHelp context={helpContext} onOpenChange={setHelpOpen} />;
 
 	return (
 		<div className={styles.map} role="region" aria-label={copy.regionLabel}>
@@ -202,9 +205,14 @@ export function AtlasTopoMap({
 									{ZOOM_OUT_GLYPH}
 								</MapButton>
 							</div>
-							<NavigationHelp context={helpContext} onOpenChange={setHelpOpen} />
+							{!compact && help}
 						</div>
-						<div className={`${controlStyles.toolbar} ${styles.toolbar}`} data-stage-obstacle="">
+						<div
+							className={`${controlStyles.toolbar} ${styles.toolbar}`}
+							data-stage-obstacle=""
+							data-view-controls=""
+							data-compact={compact ? '' : undefined}
+						>
 							<MapButton
 								label={copy.resetLabel}
 								side="start"
@@ -212,19 +220,22 @@ export function AtlasTopoMap({
 							>
 								{RESET_GLYPH}
 							</MapButton>
-							<MarkerVisibilityControl
-								shown={markerToggle.shown}
-								onToggle={markerToggle.onToggle}
-							/>
-							{offersOneFinger && (
-								<OneFingerControl
-									active={oneFinger}
-									onToggle={() => setOneFinger((active) => !active)}
+							<MoreControls folded={compact}>
+								{compact && help}
+								<MarkerVisibilityControl
+									shown={markerToggle.shown}
+									onToggle={markerToggle.onToggle}
 								/>
-							)}
-							{fullscreen.supported && (
-								<FullscreenControl active={fullscreen.active} onToggle={fullscreen.toggle} />
-							)}
+								{offersOneFinger && (
+									<OneFingerControl
+										active={oneFinger}
+										onToggle={() => setOneFinger((active) => !active)}
+									/>
+								)}
+								{fullscreen.supported && (
+									<FullscreenControl active={fullscreen.active} onToggle={fullscreen.toggle} />
+								)}
+							</MoreControls>
 						</div>
 					</TooltipSuppressionProvider>
 					{choice && <MarkerChooser choice={choice} onClose={dismiss} />}

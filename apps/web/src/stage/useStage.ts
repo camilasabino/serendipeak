@@ -57,6 +57,8 @@ export interface UseStageOptions {
 
 export interface UseStageResult {
 	viewportRef: RefObject<HTMLDivElement | null>;
+	/** For an element over the part of the viewport left clear by what floats on it. */
+	clearAreaRef: RefObject<HTMLDivElement | null>;
 	snapshot: SceneSnapshot;
 	resetView: () => ResetResult;
 	zoomView: (direction: ZoomDirection) => ZoomResult;
@@ -86,6 +88,7 @@ export function useStage({
 	ground
 }: UseStageOptions): UseStageResult {
 	const viewportRef = useRef<HTMLDivElement>(null);
+	const clearAreaRef = useRef<HTMLDivElement>(null);
 	const bindingRef = useRef<StageBinding | undefined>(undefined);
 	const targetRef = useRef(target);
 	const atlasRef = useRef(atlas);
@@ -185,6 +188,7 @@ export function useStage({
 
 		const binding = new StageBinding({
 			viewport,
+			clearArea: clearAreaRef.current ?? undefined,
 			store,
 			ionToken,
 			createScene: sceneFactory({ viewport }),
@@ -232,6 +236,7 @@ export function useStage({
 
 	return {
 		viewportRef,
+		clearAreaRef,
 		snapshot,
 		resetView,
 		zoomView,

@@ -10,12 +10,18 @@ import type { SightedSummit } from '../stage/globe/summitSighting';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import type { NearbyMountain } from './findNearbyMountains';
 import { IndicatorLayout, type IndicatorSurface } from './IndicatorLayout';
+import { OPEN_PANELS, boxWithin, headerBox, isPanelChange, stageCover } from '../stage/stageBoxes';
+import { viewMotion } from '../stage/ViewMotion';
 import { NEARBY_COPY } from './nearbyCopy';
 import styles from './NearbyIndicators.module.css';
 import type { SightingFeed } from './SightingFeed';
 
 /** Stage elements a mark must keep clear of carry this attribute. */
-const OBSTACLE_SELECTOR = '[data-stage-obstacle]';
+const OBSTACLE_SELECTOR = `[data-stage-obstacle], ${OPEN_PANELS}`;
+/** The part of the stage no sheet covers: the controls move with it, keeping their own size. */
+const CLEAR_AREA = '[data-stage-clear]';
+const TITLE = '[data-stage-title]';
+const TITLE_AWAY = `${TITLE}[data-away]`;
 
 // The whole stage, which also holds controls laid over the scene, such as the mode switch, and is
 // also what fills the screen in fullscreen.
@@ -89,8 +95,10 @@ export function NearbyIndicators({ mountains, sightings, reserved }: NearbyIndic
 		// A mark held in place by keyboard focus moves on once focus leaves it.
 		const onFocusOut = () => layout.relayout();
 		layer.addEventListener('focusout', onFocusOut);
+		const stopWatching = watchObstacles(layer, () => layout.relayout());
 
 		return () => {
+			stopWatching();
 			layer.removeEventListener('focusout', onFocusOut);
 			observer.disconnect();
 			unsubscribe();
@@ -126,7 +134,7 @@ export function NearbyIndicators({ mountains, sightings, reserved }: NearbyIndic
 							</span>
 						</span>
 						<span className={styles.summit}>
-							<span className={styles.disc} />
+							<span className={styles.disc} data-part="disc" />
 							<span className={styles.label} data-part="label">
 								<span className={styles.name}>{mountain.name}</span>
 								<span className={styles.elevation}>{elevation}</span>
@@ -137,6 +145,55 @@ export function NearbyIndicators({ mountains, sightings, reserved }: NearbyIndic
 			})}
 		</div>
 	);
+}
+
+/**
+ * With reduced motion the camera arrives in one step, and its only reading may come before the
+ * controls are on the page or have all their buttons, so the marks are laid out again as obstacles
+ * come, go or change size, and as the sheet opens or closes, which moves them.
+ */
+function watchObstacles(layer: HTMLElement, onChange: () => void): () => void {
+	const scope = obstacleScope(layer);
+	const sizes = new ResizeObserver(onChange);
+	const watched = new Set<Element>();
+	const sync = () => {
+		const now = new Set(scope.querySelectorAll(`${OBSTACLE_SELECTOR}, ${CLEAR_AREA}`));
+		for (const gone of [...watched].filter((element) => !now.has(element))) {
+			sizes.unobserve(gone);
+			watched.delete(gone);
+			onChange();
+		}
+		// A size is reported once as soon as it is watched, which lays the marks out for a new control.
+		for (const element of now) {
+			if (!watched.has(element)) {
+				watched.add(element);
+				sizes.observe(element);
+			}
+		}
+	};
+	// A panel that opens or closes in place keeps its size, and so does the title that steps aside.
+	const changesInPlace = ({ type, target }: MutationRecord) =>
+		type === 'attributes' &&
+		target instanceof Element &&
+		(isPanelChange(target) || target.matches(TITLE));
+	const arrivals = new MutationObserver((changes) => {
+		sync();
+		if (changes.some(changesInPlace)) {
+			onChange();
+		}
+	});
+	arrivals.observe(scope, {
+		childList: true,
+		subtree: true,
+		attributes: true,
+		attributeFilter: ['class', 'hidden', 'data-away']
+	});
+	sync();
+
+	return () => {
+		arrivals.disconnect();
+		sizes.disconnect();
+	};
 }
 
 interface Parts {
@@ -180,24 +237,35 @@ function domSurface(
 		obstacles() {
 			const origin = layer.getBoundingClientRect();
 			const boxes: ScreenBox[] = [...(reserved?.() ?? [])];
+			const header = headerBox(layer);
+			if (header) {
+				boxes.push(header);
+			}
 			for (const element of obstacleScope(layer).querySelectorAll(OBSTACLE_SELECTOR)) {
+				if (element.matches(TITLE_AWAY)) {
+					continue;
+				}
 				// The other view's controls stay laid out beneath this one, hidden by visibility.
 				if (element.checkVisibility?.({ visibilityProperty: true }) === false) {
 					continue;
 				}
 				const rect = element.getBoundingClientRect();
 				if (rect.width > 0 && rect.height > 0) {
-					boxes.push({
-						left: rect.left - origin.left,
-						top: rect.top - origin.top,
-						right: rect.right - origin.left,
-						bottom: rect.bottom - origin.top
-					});
+					boxes.push(boxWithin(origin, rect));
 				}
 			}
 			return boxes;
 		},
+		titleRoom() {
+			if (viewMotion.titleHome) {
+				return [viewMotion.titleHome];
+			}
+			const title = obstacleScope(layer).querySelector(TITLE_AWAY);
+
+			return title ? [boxWithin(layer.getBoundingClientRect(), title.getBoundingClientRect())] : [];
+		},
 		rootFontPixels,
+		coverRight: () => stageCover(layer),
 		focused() {
 			const active = layer.ownerDocument.activeElement;
 

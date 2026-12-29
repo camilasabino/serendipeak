@@ -223,7 +223,7 @@ test.describe('@nogl Photograph reveal', () => {
 		await watch(page);
 		await open(page, BARE_PEAK.slug);
 
-		await expect(page.locator('figure')).toHaveCount(0);
+		await expect(frame(page)).toHaveCount(0);
 		await expect(openButton(page)).toHaveCount(0);
 		await expect(page.getByText('About this photo')).toHaveCount(0);
 	});
@@ -284,7 +284,7 @@ test.describe('@nogl Photograph failure', () => {
 
 			await open(page, ACONCAGUA.slug);
 
-			await expect(page.locator('figure')).toHaveCount(0);
+			await expect(frame(page)).toHaveCount(0);
 			await expect(page.getByText('About this photo')).toHaveCount(0);
 			await expect(page.getByRole('link', { name: ACONCAGUA_PHOTO.author })).toHaveCount(0);
 			await expect(page.getByRole('heading', { level: 1 })).toHaveText(ACONCAGUA.name);
@@ -297,7 +297,7 @@ test.describe('@nogl Photograph failure', () => {
 		const watched = await watch(page);
 		watched.mode(A, 'abort');
 		await open(page, ACONCAGUA.slug);
-		await expect(page.locator('figure')).toHaveCount(0);
+		await expect(frame(page)).toHaveCount(0);
 
 		await navigate(page, OLYMPUS.name, OLYMPUS.slug);
 		await expect(frame(page)).toHaveAttribute('data-state', 'ready');
@@ -595,8 +595,8 @@ test.describe('@nogl Photograph focus visibility', () => {
 		});
 		expect(ring.style).toBe('solid');
 		expect(ring.width).toBe('3px');
-		expect(ring.color).toBe('rgb(243, 238, 232)');
-		expect(ring.shadow).toContain('rgb(17, 15, 14)');
+		expect(ring.color).toBe('rgb(241, 233, 226)');
+		expect(ring.shadow).toContain('rgb(24, 23, 27)');
 		expect(ring.shadow).toContain('inset');
 	});
 });
@@ -614,7 +614,7 @@ test.describe('@nogl Photograph motion preference', () => {
 		});
 
 	for (const [preference, expected] of [
-		['no-preference', '0.18s'],
+		['no-preference', '0.16s'],
 		['reduce', '0s']
 	] as const) {
 		test(`reveals the photograph with ${preference === 'reduce' ? 'no fade' : 'its fade'} and reaches the same final state`, async ({

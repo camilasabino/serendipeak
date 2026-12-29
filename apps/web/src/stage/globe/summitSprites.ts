@@ -1,17 +1,17 @@
 import { atlasDotLayers } from './atlasMarkers';
 import {
 	SUMMIT_MARKER_STYLE,
-	layoutPresentedPill,
 	layoutSummitPill,
+	layoutSummitSign,
 	pillGeometry,
-	presentedPillGeometry,
 	type AtlasDotState,
 	type AtlasSpriteSource,
 	type PillLayout,
-	type PillText,
+	type SignLayout,
 	type SummitSprite,
 	type SummitSpriteSource
 } from './marker';
+import { SUMMIT_MARK_SIZE, paintSummitMark } from './summitMark';
 
 export interface SpriteCanvas {
 	width: number;
@@ -24,12 +24,14 @@ export interface SpriteHost {
 	createCanvas(): SpriteCanvas;
 	/** Resolves once the faces that draw `text` are usable, whether or not they could be loaded. */
 	loadFaces(faces: readonly string[], text: string): Promise<void>;
+	createPath(data: string): Path2D;
 }
 
 const MAX_CACHED_SPRITES = 16;
 
 const browserHost: SpriteHost = {
 	createCanvas: () => document.createElement('canvas'),
+	createPath: (data) => new Path2D(data),
 	async loadFaces(faces, text) {
 		try {
 			await Promise.all(faces.map((face) => document.fonts.load(face, text)));
@@ -39,36 +41,21 @@ const browserHost: SpriteHost = {
 	}
 };
 
-const { colors, summit, pill } = SUMMIT_MARKER_STYLE;
+const { colors, sign, namePlate, pill, family } = SUMMIT_MARKER_STYLE;
+const FIRST_FAMILY = family.split(',')[0]!.trim();
 
-function nameFont(): string {
-	return `${pill.name.weight} ${pill.name.sizePixels}px ${pill.name.family}`;
+interface TextStyle {
+	weight: number;
+	size: number;
 }
 
-function elevationFont(): string {
-	return `${pill.elevation.weight} ${pill.elevation.sizePixels}px ${pill.elevation.family}`;
+/** Waiting for one face, not the whole stack, tells when the text will be drawn as designed. */
+function faceOf({ weight, size }: TextStyle): string {
+	return `${weight} ${size}px ${FIRST_FAMILY}`;
 }
 
-function firstFamily(family: string): string {
-	return family.split(',')[0]!.trim();
-}
-
-function textStyle(context: CanvasRenderingContext2D, part: PillText): void {
-	const isName = part === 'name';
-	context.font = isName ? nameFont() : elevationFont();
-	context.fontStretch = isName ? 'normal' : pill.elevation.stretch;
-	context.letterSpacing = isName ? `${pill.name.letterSpacingEm * pill.name.sizePixels}px` : '0px';
-	context.textBaseline = 'middle';
-	context.textAlign = 'left';
-}
-
-function presentedTextStyle(context: CanvasRenderingContext2D, part: PillText): void {
-	const { name, elevation } = summit.pill;
-	const text = part === 'name' ? name : elevation;
-	context.font = `${text.weight} ${text.sizePixels}px ${pill.elevation.family}`;
-	context.fontStretch = 'normal';
-	context.letterSpacing = '0px';
-	context.textBaseline = 'alphabetic';
+function setText(context: CanvasRenderingContext2D, { weight, size }: TextStyle): void {
+	context.font = `${weight} ${size}px ${family}`;
 	context.textAlign = 'left';
 }
 
@@ -78,51 +65,54 @@ function withAlpha(hex: string, alpha: number): string {
 	return `rgb(${value >> 16} ${(value >> 8) & 255} ${value & 255} / ${alpha})`;
 }
 
-function roundedRectangle(
+interface Shadow {
+	blur: number;
+	offsetY: number;
+	alpha: number;
+}
+
+function paintPlate(
 	context: CanvasRenderingContext2D,
 	x: number,
 	y: number,
 	width: number,
 	height: number,
-	cornerRadius?: number,
-	continuePath = false
+	shadow: Shadow
 ): void {
-	const radius = cornerRadius ?? Math.min(width, height) / 2;
-
-	if (!continuePath) {
-		context.beginPath();
-	}
-	context.moveTo(x + radius, y);
-	context.arcTo(x + width, y, x + width, y + height, radius);
-	context.arcTo(x + width, y + height, x, y + height, radius);
-	context.arcTo(x, y + height, x, y, radius);
-	context.arcTo(x, y, x + width, y, radius);
-	context.closePath();
+	context.save();
+	context.shadowColor = `rgb(0 0 0 / ${shadow.alpha})`;
+	context.shadowBlur = shadow.blur;
+	context.shadowOffsetY = shadow.offsetY;
+	context.beginPath();
+	context.roundRect(x, y, width, height, height / 2);
+	context.fillStyle = colors.basalt;
+	context.fill();
+	context.restore();
 }
 
 /**
- * The summit's disc and pill as images for billboards. Each is drawn once per size and pixel density
+ * The globe's marks, signs and name plates as images for billboards. Each is drawn once per size and pixel density
  * and handed over as a data URL, which Cesium uses as the image's identity: showing the same
  * mountain again reuses the texture it already holds instead of adding another to the atlas, which
  * never gives textures back. The cache is small, since only the mountain on stage is ever drawn.
  */
 export class SummitSprites implements SummitSpriteSource, AtlasSpriteSource {
-	private readonly discs = new Map<string, SummitSprite>();
+	private readonly marks = new Map<string, SummitSprite>();
 	private readonly dots = new Map<string, SummitSprite>();
-	private readonly pills = new Map<string, Promise<SummitSprite>>();
+	private readonly texts = new Map<string, Promise<SummitSprite>>();
 
 	constructor(private readonly host: SpriteHost = browserHost) {}
 
-	disc(ratio: number): SummitSprite {
+	mark(ratio: number): SummitSprite {
 		const key = `${ratio}`;
-		const cached = this.discs.get(key);
+		const cached = this.marks.get(key);
 		if (cached) {
 			return cached;
 		}
 
-		const sprite = this.drawDisc(ratio);
-		this.discs.set(key, sprite);
-		evictOldest(this.discs);
+		const sprite = this.drawMark(ratio);
+		this.marks.set(key, sprite);
+		evictOldest(this.marks);
 
 		return sprite;
 	}
@@ -149,75 +139,71 @@ export class SummitSprites implements SummitSpriteSource, AtlasSpriteSource {
 		maxContentWidth: number,
 		scale = 1
 	): Promise<SummitSprite> {
-		const key = `${ratio}\u0000${scale}\u0000${maxContentWidth}\u0000${elevation}\u0000${name}`;
-		const cached = this.pills.get(key);
-		if (cached) {
-			this.pills.delete(key);
-			this.pills.set(key, cached);
-			return cached;
-		}
-
-		const drawn = this.drawPill(name, elevation, ratio, maxContentWidth, scale);
-		this.pills.set(key, drawn);
-		evictOldest(this.pills);
-		drawn.catch(() => this.pills.delete(key));
-
-		return drawn;
+		return this.once(
+			`pill\u0000${ratio}\u0000${scale}\u0000${maxContentWidth}\u0000${elevation}\u0000${name}`,
+			() => this.drawPill(name, elevation, ratio, maxContentWidth, scale)
+		);
 	}
 
-	/** The presented summit's pill, drawn as the topographic map draws it. */
-	summitPill(
+	/** The presented summit's sign, drawn as the topographic map draws it. */
+	sign(
 		name: string,
 		elevation: string,
 		ratio: number,
 		maxContentWidth: number
 	): Promise<SummitSprite> {
-		const key = `summit\u0000${ratio}\u0000${maxContentWidth}\u0000${elevation}\u0000${name}`;
-		const cached = this.pills.get(key);
+		return this.once(
+			`sign\u0000${ratio}\u0000${maxContentWidth}\u0000${elevation}\u0000${name}`,
+			() => this.drawSign(name, elevation, ratio, maxContentWidth)
+		);
+	}
+
+	/** Not cached: the atlas keeps the one plate of each mountain it has named. */
+	async namePlate(name: string, ratio: number): Promise<SummitSprite> {
+		const { height, paddingX, shadow } = namePlate;
+		await this.host.loadFaces([faceOf(namePlate)], name);
+
+		const probe = this.surface(1, 1, 1).context;
+		setText(probe, namePlate);
+		const width = Math.ceil(probe.measureText(name).width + 2 * paddingX);
+		const room = shadow.blur + shadow.offsetY;
+		const { canvas, context } = this.surface(width + 2 * room, height + 2 * room, ratio);
+		paintPlate(context, room, room, width, height, shadow);
+		setText(context, namePlate);
+		context.textBaseline = 'middle';
+		context.fillStyle = colors.snow;
+		context.fillText(name, room + paddingX, room + height / 2 + 0.5);
+
+		return {
+			image: canvas.toDataURL('image/png'),
+			width: width + 2 * room,
+			height: height + 2 * room,
+			bottomInset: room
+		};
+	}
+
+	private once(key: string, draw: () => Promise<SummitSprite>): Promise<SummitSprite> {
+		const cached = this.texts.get(key);
 		if (cached) {
-			this.pills.delete(key);
-			this.pills.set(key, cached);
+			this.texts.delete(key);
+			this.texts.set(key, cached);
 			return cached;
 		}
 
-		const drawn = this.drawSummitPill(name, elevation, ratio, maxContentWidth);
-		this.pills.set(key, drawn);
-		evictOldest(this.pills);
-		drawn.catch(() => this.pills.delete(key));
+		const drawn = draw();
+		this.texts.set(key, drawn);
+		evictOldest(this.texts);
+		drawn.catch(() => this.texts.delete(key));
 
 		return drawn;
 	}
 
-	private drawDisc(ratio: number): SummitSprite {
-		const { radius, ringWidth, haloWidth, shadow } = summit.disc;
-		const outline = radius + ringWidth + haloWidth;
-		const room = shadow.blur + shadow.offsetY;
-		const size = Math.ceil((outline + room) * 2 + 2);
+	private drawMark(ratio: number): SummitSprite {
+		const size = SUMMIT_MARK_SIZE;
 		const { canvas, context } = this.surface(size, size, ratio);
-		const center = size / 2;
-		const circle = (circleRadius: number, fill: string) => {
-			context.beginPath();
-			context.arc(center, center, circleRadius, 0, Math.PI * 2);
-			context.fillStyle = fill;
-			context.fill();
-		};
+		paintSummitMark(context, this.host.createPath);
 
-		context.save();
-		context.shadowColor = `rgb(0 0 0 / ${shadow.alpha})`;
-		context.shadowBlur = shadow.blur;
-		context.shadowOffsetY = shadow.offsetY;
-		circle(outline, colors.basalt);
-		context.restore();
-
-		circle(radius + ringWidth, colors.snow);
-		circle(radius, colors.copper);
-
-		return {
-			image: canvas.toDataURL('image/png'),
-			width: size,
-			height: size,
-			bottomInset: 0
-		};
+		return { image: canvas.toDataURL('image/png'), width: size, height: size, bottomInset: 0 };
 	}
 
 	private drawDot(state: AtlasDotState, ratio: number): SummitSprite {
@@ -243,18 +229,12 @@ export class SummitSprites implements SummitSpriteSource, AtlasSpriteSource {
 		maxContentWidth: number,
 		scale: number
 	): Promise<SummitSprite> {
-		await this.host.loadFaces(
-			[
-				`${pill.name.weight} ${pill.name.sizePixels}px ${firstFamily(pill.name.family)}`,
-				`${pill.elevation.weight} ${pill.elevation.sizePixels}px ${firstFamily(pill.elevation.family)}`
-			],
-			`${name} ${elevation}`
-		);
+		await this.host.loadFaces([faceOf(pill.name), faceOf(pill.elevation)], `${name} ${elevation}`);
 
 		const probe = this.surface(1, 1, 1).context;
 		const layout = layoutSummitPill(
 			(text, part) => {
-				textStyle(probe, part);
+				setText(probe, pill[part]);
 				return probe.measureText(text).width;
 			},
 			name,
@@ -273,26 +253,18 @@ export class SummitSprites implements SummitSpriteSource, AtlasSpriteSource {
 		};
 	}
 
-	private async drawSummitPill(
+	private async drawSign(
 		name: string,
 		elevation: string,
 		ratio: number,
 		maxContentWidth: number
 	): Promise<SummitSprite> {
-		const { name: nameStyle, elevation: elevationStyle } = summit.pill;
-		const family = firstFamily(pill.elevation.family);
-		await this.host.loadFaces(
-			[
-				`${nameStyle.weight} ${nameStyle.sizePixels}px ${family}`,
-				`${elevationStyle.weight} ${elevationStyle.sizePixels}px ${family}`
-			],
-			`${name} ${elevation}`
-		);
+		await this.host.loadFaces([faceOf(sign.name), faceOf(sign.elevation)], `${name} ${elevation}`);
 
 		const probe = this.surface(1, 1, 1).context;
-		const layout = layoutPresentedPill(
-			(text, part) => {
-				presentedTextStyle(probe, part);
+		const layout = layoutSummitSign(
+			(text, part, size) => {
+				setText(probe, { weight: sign[part].weight, size });
 				return probe.measureText(text).width;
 			},
 			name,
@@ -300,13 +272,13 @@ export class SummitSprites implements SummitSpriteSource, AtlasSpriteSource {
 			maxContentWidth
 		);
 		const { canvas, context } = this.surface(layout.imageWidth, layout.imageHeight, ratio);
-		paintPresentedPill(context, layout, elevation);
+		paintSign(context, layout, elevation);
 
 		return {
 			image: canvas.toDataURL('image/png'),
 			width: layout.imageWidth,
 			height: layout.imageHeight,
-			bottomInset: layout.padding.bottom
+			bottomInset: layout.padding
 		};
 	}
 
@@ -332,89 +304,61 @@ function paintPill(
 	scale: number
 ): void {
 	const { padding, pillWidth } = layout;
-	const { ringAlpha, shadow } = pill;
 	const { height } = pillGeometry(scale);
 	const middle = padding.top + height / 2;
 
-	context.save();
-	context.shadowColor = `rgb(0 0 0 / ${shadow.alpha})`;
-	context.shadowBlur = shadow.blur;
-	context.shadowOffsetY = shadow.offsetY;
-	roundedRectangle(context, padding.left, padding.top, pillWidth, height);
-	context.fillStyle = colors.basalt;
-	context.fill();
-	context.restore();
+	paintPlate(context, padding.left, padding.top, pillWidth, height, pill.shadow);
+	context.textBaseline = 'middle';
 
-	// The reference's inset ring: a 1 px line drawn just inside the edge.
-	roundedRectangle(context, padding.left + 0.5, padding.top + 0.5, pillWidth - 1, height - 1);
-	context.lineWidth = 1;
-	context.strokeStyle = withAlpha(colors.snow, ringAlpha);
-	context.stroke();
-
-	textStyle(context, 'name');
+	setText(context, pill.name);
 	context.fillStyle = colors.snow;
 	context.fillText(layout.name, layout.nameX, middle);
 
-	textStyle(context, 'elevation');
-	context.fillStyle = colors.copper;
+	setText(context, pill.elevation);
+	context.fillStyle = colors.figure;
 	context.fillText(elevation, layout.elevationX, middle);
 }
 
-function paintPresentedPill(
-	context: CanvasRenderingContext2D,
-	layout: PillLayout,
-	elevation: string
-): void {
-	const { padding, pillWidth } = layout;
-	const { radius, backgroundAlpha, ringAlpha, shadow, borderWidth } = summit.pill;
-	const { height, lineHeight, insetTop } = presentedPillGeometry();
-	const outline = (inset: number) => {
-		roundedRectangle(
-			context,
-			padding.left + inset,
-			padding.top + inset,
-			pillWidth - 2 * inset,
-			height - 2 * inset,
-			Math.max(radius - inset, 0)
-		);
-	};
+function paintSign(context: CanvasRenderingContext2D, layout: SignLayout, elevation: string): void {
+	const { padding, plateWidth } = layout;
+	const { height, leader, edge, shadow } = sign;
+	const radius = height / 2;
 
-	// A CSS box-shadow is not drawn under its box, which here is translucent: clip the box out.
+	const middle = Math.round(layout.imageWidth / 2);
+	const strokeLeader = (color: string, width: number) => {
+		context.beginPath();
+		// It starts under the plate, which is painted over it.
+		context.moveTo(middle, padding + height - 2);
+		context.lineTo(middle, padding + height + leader);
+		context.strokeStyle = color;
+		context.lineWidth = width;
+		context.stroke();
+	};
+	strokeLeader(withAlpha(colors.basalt, 0.7), 5);
+	strokeLeader(colors.mark, 2);
+
+	paintPlate(context, padding, padding, plateWidth, height, shadow);
+
+	// The edge follows the plate's foot and tapers up its ends: the plate less itself, a little higher.
 	context.save();
 	context.beginPath();
-	context.rect(0, 0, layout.imageWidth, layout.imageHeight);
-	roundedRectangle(context, padding.left, padding.top, pillWidth, height, radius, true);
-	context.clip('evenodd');
-	context.shadowColor = `rgb(0 0 0 / ${shadow.alpha})`;
-	context.shadowBlur = shadow.blur;
-	context.shadowOffsetY = shadow.offsetY;
-	outline(0);
-	context.fillStyle = colors.basalt;
-	context.fill();
+	context.roundRect(padding, padding, plateWidth, height, radius);
+	context.clip();
+	context.beginPath();
+	context.rect(padding, padding - edge, plateWidth, height + edge);
+	context.roundRect(padding, padding - edge, plateWidth, height, radius);
+	context.fillStyle = colors.mark;
+	context.fill('evenodd');
 	context.restore();
 
-	outline(0);
-	context.fillStyle = withAlpha(colors.basalt, backgroundAlpha);
-	context.fill();
-
-	outline(borderWidth / 2);
-	context.lineWidth = borderWidth;
-	context.strokeStyle = withAlpha(colors.snow, ringAlpha);
-	context.stroke();
-
-	// Both runs share one baseline, as the map's baseline-aligned row does.
-	presentedTextStyle(context, 'name');
-	const metrics = context.measureText('M');
-	const ascent = metrics.fontBoundingBoxAscent ?? summit.pill.name.sizePixels * 0.8;
-	const descent = metrics.fontBoundingBoxDescent ?? summit.pill.name.sizePixels * 0.2;
-	const baseline = padding.top + insetTop + lineHeight / 2 + (ascent - descent) / 2;
-
+	context.textBaseline = 'alphabetic';
+	setText(context, { weight: sign.name.weight, size: layout.nameSize });
 	context.fillStyle = colors.snow;
-	context.fillText(layout.name, layout.nameX, baseline);
+	context.fillText(layout.name, layout.nameX, layout.baseline);
 
-	presentedTextStyle(context, 'elevation');
-	context.fillStyle = colors.copper;
-	context.fillText(elevation, layout.elevationX, baseline);
+	setText(context, { weight: sign.elevation.weight, size: layout.elevationSize });
+	context.fillStyle = colors.figure;
+	context.fillText(elevation, layout.elevationX, layout.baseline);
 }
 
 function evictOldest<K>(cache: Map<K, unknown>): void {

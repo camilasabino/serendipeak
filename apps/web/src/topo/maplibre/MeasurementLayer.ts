@@ -36,7 +36,7 @@ const EMPTY: GeoJsonData = { type: 'FeatureCollection', features: [] };
  * A measurement's places and line, drawn as one runtime GeoJSON source with six layers above the
  * style's own, which the published style never learns of. Pale on dark, ringed in dark, so the line
  * reads over snow, rock and forest alike, and a disc that is dark with a pale ring cannot be taken
- * for the copper summit. The places between the first and the last are the same discs, smaller, so
+ * for the summit's mark. The places between the first and the last are the same discs, smaller, so
  * the ends of a long path stay the ones the eye finds. The source is rewritten when a place is
  * added, undone or cleared, not as the pointer moves: the provisional line to the next place is
  * `MeasurementPreviewLayer`'s, in a source of its own. Where the reader picks is `MapPicker`'s

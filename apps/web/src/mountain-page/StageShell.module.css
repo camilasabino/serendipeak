@@ -1,11 +1,20 @@
 .stage {
+	/* Where a map starts: under the header on a wide screen, which covers nothing it has to show. */
+	--stage-map-top: 0px;
+
 	position: relative;
 	min-width: 0;
 	background: var(--sp-surface-base);
 }
 
+@media (min-width: 56rem) {
+	.stage {
+		--stage-map-top: 4rem;
+	}
+}
+
 .stage:focus-visible {
-	outline: 2px solid var(--sp-focus);
+	outline: 2px solid var(--sp-snow);
 	outline-offset: -4px;
 }
 
@@ -20,10 +29,12 @@
 
 .terrain[data-hidden] {
 	visibility: hidden;
+	/* Seen until the map layer has faded in over it. */
+	transition: visibility 0s var(--sp-duration-short);
 }
 
 /* First in the document, so the mode switch is reached before the stage it changes; drawn above
-   it. Pointers pass through except on what it holds, so the globe stays draggable beneath. */
+   it: the map, the loader of either view over it, and the switch over both. Pointers pass through except on what it holds, so the globe stays draggable beneath. */
 .overlay {
 	position: absolute;
 	z-index: 1;
@@ -56,7 +67,7 @@
 	align-items: center;
 	gap: 0.4rem;
 	padding: 0.3rem 0.6rem;
-	border-radius: 6px;
+	border-radius: var(--sp-radius-s);
 	background: var(--sp-chip);
 	pointer-events: none;
 	user-select: none;
@@ -76,6 +87,12 @@
 
 .brandSymbol {
 	height: 0.9rem;
+}
+
+.stage:fullscreen {
+	--stage-cover: 0px;
+	--stage-top: 0.75rem;
+	--stage-map-top: 0px;
 }
 
 @media (max-width: 28rem) {
@@ -98,5 +115,11 @@
 @media (max-width: 22rem), (max-height: 20rem) {
 	.brandWordmark {
 		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.terrain[data-hidden] {
+		transition: none;
 	}
 }

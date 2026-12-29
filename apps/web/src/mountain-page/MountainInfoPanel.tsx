@@ -1,8 +1,18 @@
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+	Fragment,
+	useEffect,
+	useId,
+	useRef,
+	useState,
+	type CSSProperties,
+	type ReactNode
+} from 'react';
 import type { Mountain } from '../api/contract';
 import { useCopy } from '../i18n/catalog';
 import { useLocale } from '../i18n/LocaleContext';
 import { ExternalLink } from '../links/ExternalLink';
+import { Engraving } from '../relief/Engraving';
+import { Profile } from '../relief/Profile';
 import { formatElevationValue } from '../formatElevation';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
 import { elevationUnit } from '../units/unitSystem';
@@ -18,19 +28,22 @@ import { googleMapsUrl } from './googleMaps';
 import { MOUNTAIN_HEADING_ID } from './focusMountainHeading';
 import { editorialLanguage, untranslatedText } from './contentLanguage';
 import { INFO_COPY } from './infoCopy';
+import { hasLongWord, nameEms } from './nameWidth';
 import styles from './MountainInfoPanel.module.css';
+import { useStackedSheet } from './useStackedSheet';
 
 interface MountainInfoPanelProps {
 	mountain: Mountain;
 	/** The photograph, placed between the place line and the lede. */
 	plate?: ReactNode;
-	/** The page's primary action, placed after the facts so it closes the reading. */
-	action?: ReactNode;
-	/** Supplementary reading after the action, so it never competes with it. */
+	/** Supplementary reading, on the way to the page's action. */
 	related?: ReactNode;
+	/** The page's primary action, the way onwards, so it closes the document. */
+	action?: ReactNode;
 }
 
-export function MountainInfoPanel({ mountain, plate, action, related }: MountainInfoPanelProps) {
+/** First the mountain's story, then its geography, which the profile opens and measures. */
+export function MountainInfoPanel({ mountain, plate, related, action }: MountainInfoPanelProps) {
 	const { continent, coordinates, countries, region, summary, description } = mountain;
 	const countryNames = distinctCountryNames(continent, countries);
 	const locale = useLocale();
@@ -43,10 +56,29 @@ export function MountainInfoPanel({ mountain, plate, action, related }: Mountain
 		return language === locale ? undefined : language;
 	};
 
+	const stacked = useStackedSheet();
+	const supplementary = related && (
+		<div key="related" className={styles.related}>
+			{related}
+		</div>
+	);
+	const onwards = action && (
+		<div key="action" className={styles.action}>
+			{action}
+		</div>
+	);
+
 	return (
 		<>
 			<div className={styles.masthead}>
-				<h1 id={MOUNTAIN_HEADING_ID} tabIndex={-1} className={styles.name}>
+				<Engraving slug={mountain.slug} />
+				<h1
+					id={MOUNTAIN_HEADING_ID}
+					tabIndex={-1}
+					className={styles.name}
+					data-long-word={hasLongWord(mountain.name) || undefined}
+					style={{ '--name-ems': nameEms(mountain.name) } as CSSProperties}
+				>
 					{mountain.name}
 				</h1>
 				<ElevationFigure meters={mountain.elevationMeters} />
@@ -62,28 +94,31 @@ export function MountainInfoPanel({ mountain, plate, action, related }: Mountain
 						{summary}
 					</p>
 				)}
-				<Facts>
-					{region && <Fact term={copy.region}>{formatRegionPath(region)}</Fact>}
-					{countryNames.length > 0 && (
-						<Fact term={copy.countries(countryNames.length)}>
-							{formatCountries(countryNames, locale)}
-						</Fact>
-					)}
-					<Fact term={copy.continent}>{continent.name}</Fact>
-					<Fact term={copy.coordinates}>
-						<ExternalLink
-							href={googleMapsUrl(coordinates.latitude, coordinates.longitude)}
-							aria-label={copy.onGoogleMaps(formattedCoordinates)}
-						>
-							{formattedCoordinates}
-						</ExternalLink>
-					</Fact>
-				</Facts>
 				{description && (
 					<Description key={mountain.slug} text={description} lang={langOf('description')} />
 				)}
-				{action && <div className={styles.action}>{action}</div>}
-				{related}
+				<div className={styles.geography}>
+					<Profile key={mountain.slug} slug={mountain.slug} />
+					<Facts>
+						{region && <Fact term={copy.region}>{formatRegionPath(region)}</Fact>}
+						{countryNames.length > 0 && (
+							<Fact term={copy.countries(countryNames.length)}>
+								{formatCountries(countryNames, locale)}
+							</Fact>
+						)}
+						<Fact term={copy.continent}>{continent.name}</Fact>
+						<Fact term={copy.coordinates}>
+							<ExternalLink
+								href={googleMapsUrl(coordinates.latitude, coordinates.longitude)}
+								aria-label={copy.onGoogleMaps(formattedCoordinates)}
+							>
+								{formattedCoordinates}
+							</ExternalLink>
+						</Fact>
+					</Facts>
+				</div>
+				{/* The stylesheet places these two on screen; a keyboard has to meet them in that order. */}
+				{stacked ? [onwards, supplementary] : [supplementary, onwards]}
 			</section>
 		</>
 	);
@@ -141,12 +176,6 @@ function ElevationFigure({ meters }: { meters: number }) {
 
 	return (
 		<p className={styles.figure}>
-			<svg className={styles.glyph} viewBox="0 0 14 13" aria-hidden="true">
-				<path
-					d="M6.20 2.39Q7.00 1.00 7.80 2.39L11.92 9.51Q12.72 10.90 11.12 10.90L2.88 10.90Q1.28 10.90 2.08 9.51Z"
-					fill="currentColor"
-				/>
-			</svg>
 			<span className={styles.hidden}>{`${INFO_COPY[locale].elevation} `}</span>
 			<span className={styles.num}>{formatElevationValue(meters, system, locale)}</span>{' '}
 			<span className={styles.unit}>{elevationUnit(system)}</span>

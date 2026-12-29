@@ -1,9 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { ATLAS_MARKER_STYLE } from './atlasMarkers';
 import {
-	MARKER_LABEL_PLATE,
 	SUMMIT_MARKER_STYLE,
 	fitText,
 	layoutSummitPill,
@@ -11,10 +9,9 @@ import {
 	renderRatio,
 	summitMarkerFootprint,
 	summitPillMaxContentWidth,
-	layoutPresentedPill,
-	presentedDiscRadius,
-	presentedPillGeometry,
-	presentedPillMaxContentWidth
+	layoutSummitSign,
+	signBoxes,
+	signMaxContentWidth
 } from './marker';
 
 describe('planSummitMarker', () => {
@@ -42,20 +39,13 @@ describe('summit marker style', () => {
 		new RegExp(`${name}:\\s*([^;]+);`).exec(tokens)?.[1]?.trim().replace(/\s+/g, ' ');
 
 	it('mirrors the colours and faces of the design tokens it cannot read', () => {
-		const { colors, pill } = SUMMIT_MARKER_STYLE;
+		const { colors, family } = SUMMIT_MARKER_STYLE;
 
 		expect(colors.basalt).toBe(token('--sp-basalt'));
 		expect(colors.snow).toBe(token('--sp-snow'));
-		expect(colors.copper).toBe(token('--sp-copper'));
-		expect(pill.name.family).toBe(token('--sp-face-display'));
-		expect(pill.elevation.family).toBe(token('--sp-face-ui'));
-		expect(token('--sp-geo-plate-ring')).toContain(`snow) ${pill.ringAlpha * 100}%`);
-	});
-
-	it('draws the atlas plate, text and outline in the same tokens', () => {
-		expect(MARKER_LABEL_PLATE.color).toBe(token('--sp-basalt'));
-		expect(ATLAS_MARKER_STYLE.labelColor).toBe(token('--sp-snow'));
-		expect(ATLAS_MARKER_STYLE.outlineColor).toBe(token('--sp-basalt'));
+		expect(colors.figure).toBe(token('--sp-ochre-light'));
+		expect(colors.mark).toBe(token('--sp-map-mark'));
+		expect(family).toBe(token('--sp-face-ui'));
 	});
 });
 
@@ -66,36 +56,38 @@ describe('presented summit style', () => {
 	);
 	const rule = (selector: string) =>
 		new RegExp(`\\.${selector}\\s*{([^}]*)}`).exec(css)?.[1]?.replace(/\s+/g, ' ') ?? '';
-	const rem = (value: number) => `${value / 16}rem`;
 	const tokens = readFileSync(path.join(__dirname, '../../shell/tokens.css'), 'utf8');
-	const token = (name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(tokens)?.[1] ?? '';
+	const pixels = (name: string) =>
+		Number(new RegExp(`${name}:\\s*([\\d.]+)rem;`).exec(tokens)?.[1]) * 16;
+	const weight = (name: string) => Number(new RegExp(`${name}:\\s*(\\d+);`).exec(tokens)?.[1]);
 
-	it('keeps the topographic map marker as its source of truth', () => {
-		const { disc, pill } = SUMMIT_MARKER_STYLE.summit;
+	it('draws the sign of the topographic map marker', () => {
+		const { sign, labelOffsetPixels } = SUMMIT_MARKER_STYLE;
+		const markerHalfHeight = (Number(/height: ([\d.]+)rem/.exec(rule('summit'))?.[1]) * 16) / 2;
+		const plateFoot = Number(/bottom: calc\(100% \+ (\d+)px\)/.exec(rule('pill'))?.[1]);
 
-		expect(rule('summit')).toContain(`width: ${rem(2 * (disc.radius + disc.ringWidth))}`);
-		expect(rule('summit')).toContain(`border: ${disc.ringWidth}px solid var(--sp-snow)`);
-		expect(rule('summit')).toContain(`0 0 0 ${disc.haloWidth}px var(--sp-basalt)`);
-		expect(rule('summit')).toContain(
-			`0 ${disc.shadow.offsetY}px 6px -1px rgb(0 0 0 / ${disc.shadow.alpha * 100}%)`
-		);
-		expect(rule('pill')).toContain(`bottom: calc(100% + ${rem(6)})`);
-		expect(rule('pill')).toContain(`gap: ${rem(pill.gap)}`);
-		expect(rule('pill')).toContain(`padding: ${rem(pill.paddingY)} ${rem(pill.paddingX)}`);
-		expect(rule('pill')).toContain(`border: ${pill.borderWidth}px solid var(--sp-chip-rule)`);
-		expect(rule('pill')).toContain(`border-radius: ${pill.radius}px`);
-		expect(rule('pill')).toContain(`basalt) ${pill.backgroundAlpha * 100}%`);
-		expect(rule('pill')).toContain(`line-height: ${pill.lineHeightEm}`);
-		expect(rule('name')).toContain(`font-size: ${rem(pill.name.sizePixels)}`);
-		expect(rule('name')).toContain(`font-weight: ${pill.name.weight}`);
-		expect(rule('elevation')).toContain(`font-size: ${rem(pill.elevation.sizePixels)}`);
-		expect(token('--sp-chip-rule')).toContain(`snow) ${Math.round(pill.ringAlpha * 100)}%`);
-		expect(SUMMIT_MARKER_STYLE.labelOffsetPixels).toBe(disc.radius + 6);
+		expect(markerHalfHeight + plateFoot).toBe(labelOffsetPixels + sign.leader);
+		expect(rule('pill::after')).toContain(`height: ${sign.leader}px`);
+		expect(rule('pill')).toContain('padding: var(--sp-space-1h) var(--sp-space-3h)');
+		expect(sign.paddingX).toBe(pixels('--sp-space-3h'));
+		expect(rule('pill')).toContain(`inset 0 -${sign.edge}px var(--sp-map-mark)`);
+		expect(rule('name')).toContain('font-size: var(--sp-size-ui)');
+		expect(rule('name')).toContain('font-weight: var(--sp-weight-heading)');
+		expect(sign.name).toEqual({
+			size: pixels('--sp-size-ui'),
+			weight: weight('--sp-weight-heading')
+		});
+		expect(rule('elevation')).toContain('font-size: var(--sp-size-small)');
+		expect(rule('elevation')).toContain('font-weight: var(--sp-weight-figure)');
+		expect(sign.elevation).toEqual({
+			size: pixels('--sp-size-small'),
+			weight: weight('--sp-weight-figure')
+		});
 	});
 });
 
 describe('atlas pill size', () => {
-	it('is as tall as a nearby chip and sets its type at the chip scale', () => {
+	it('is as tall as a nearby chip and sets its type at chip sizes', () => {
 		const nearby = readFileSync(
 			path.join(__dirname, '../../nearby/NearbyIndicators.module.css'),
 			'utf8'
@@ -104,8 +96,7 @@ describe('atlas pill size', () => {
 		const { height, name, elevation } = SUMMIT_MARKER_STYLE.pill;
 
 		expect(height).toBe(chipRem * 16);
-		expect(name.sizePixels).toBe(13);
-		expect(elevation.sizePixels).toBe(11);
+		expect([name.size, elevation.size]).toEqual([14, 13]);
 	});
 });
 
@@ -145,51 +136,52 @@ describe('layoutSummitPill', () => {
 	});
 });
 
-describe('presented summit pill', () => {
-	it('is as tall as a nearby chip, whose 2 rem minimum height it must not fall short of', () => {
-		const nearby = readFileSync(
-			path.join(__dirname, '../../nearby/NearbyIndicators.module.css'),
-			'utf8'
+describe('layoutSummitSign', () => {
+	const measure = (text: string, _part: 'name' | 'elevation', size: number) =>
+		text.length * size * 0.6;
+	const { sign } = SUMMIT_MARKER_STYLE;
+
+	it('sets the name and the elevation at full size on a plate over its leader', () => {
+		const layout = layoutSummitSign(measure, 'Toubkal', '4,167 m');
+
+		expect(layout).toMatchObject({
+			name: 'Toubkal',
+			nameSize: sign.name.size,
+			elevationSize: sign.elevation.size
+		});
+		expect(layout.imageWidth).toBe(layout.plateWidth + 2 * layout.padding);
+		expect(layout.imageHeight).toBe(sign.height + sign.leader + 2 * layout.padding);
+		expect(layout.nameX).toBe(layout.padding + sign.paddingX);
+		expect(layout.elevationX - layout.nameX).toBeCloseTo(
+			measure('Toubkal', 'name', sign.name.size) + sign.gap,
+			6
 		);
-		const chipHeight = Number(/\.chip\s*{[^}]*min-height:\s*([\d.]+)rem/.exec(nearby)?.[1]) * 16;
-
-		expect(chipHeight).toBe(32);
-		expect(presentedPillGeometry().height).toBeGreaterThanOrEqual(chipHeight - 0.1);
-		expect(presentedPillGeometry().height).toBeLessThanOrEqual(chipHeight + 0.1);
 	});
 
-	const measure = (text: string, part: 'name' | 'elevation') =>
-		text.length * (part === 'name' ? 10 : 7);
+	it('steps a long name down in size before cutting it', () => {
+		const layout = layoutSummitSign(measure, 'Piton de la Fournaise', '2,632 m', 240);
 
-	it('is the topographic marker: a text line inside its padding and border, name then elevation', () => {
-		const { gap } = SUMMIT_MARKER_STYLE.summit.pill;
-		const { height, paddingLeft, paddingRight } = presentedPillGeometry();
-		const layout = layoutPresentedPill(measure, 'Toubkal', '4,167 m');
-
-		expect(height).toBeCloseTo(13 * 1.15 + 2 * (7.5 + 1), 6);
-		expect(layout.pillWidth).toBe(Math.ceil(paddingLeft + 70 + gap + 49 + paddingRight));
-		expect(layout.nameX).toBe(layout.padding.left + paddingLeft);
-		expect(layout.elevationX - layout.nameX).toBeCloseTo(70 + gap, 6);
-		expect(layout.imageHeight).toBe(height + layout.padding.top + layout.padding.bottom);
+		expect(layout.name).toBe('Piton de la Fournaise');
+		expect(layout.nameSize).toBeLessThan(sign.name.size);
+		expect(layout.nameSize).toBeGreaterThanOrEqual(sign.name.size * sign.smallestScale);
 	});
 
-	it('shortens a name to the width it is given, keeping the elevation whole', () => {
-		const { paddingLeft, paddingRight } = presentedPillGeometry();
-		const layout = layoutPresentedPill(measure, 'Piton de la Fournaise', '2,632 m', 170);
+	it('cuts a name that does not fit at its smallest, keeping the elevation whole and readable', () => {
+		const layout = layoutSummitSign(measure, 'Piton de la Fournaise', '2,632 m', 170);
 
 		expect(layout.name.endsWith('…')).toBe(true);
-		expect(layout.pillWidth).toBeLessThanOrEqual(Math.ceil(170 + paddingLeft + paddingRight));
+		expect(layout.nameSize).toBeCloseTo(sign.name.size * sign.smallestScale, 6);
+		expect(layout.elevationSize).toBeGreaterThanOrEqual(sign.smallestElevation);
+		expect(layout.plateWidth).toBeLessThanOrEqual(170 + 2 * sign.paddingX);
 	});
 
-	it('keeps the pill between the control columns on phone-wide stages', () => {
-		const { paddingLeft, paddingRight } = presentedPillGeometry();
-
+	it('keeps the sign between the control columns on phone-wide stages', () => {
 		for (const stage of [320, 375, 390]) {
-			const width = presentedPillMaxContentWidth(stage) + paddingLeft + paddingRight;
-
-			expect(width).toBeLessThanOrEqual(stage - 2 * 3.75 * 16);
+			expect(signMaxContentWidth(stage) + 2 * sign.paddingX).toBeLessThanOrEqual(
+				stage - 2 * 3.75 * 16
+			);
 		}
-		expect(presentedPillMaxContentWidth(960)).toBe(SUMMIT_MARKER_STYLE.summit.pill.maxContentWidth);
+		expect(signMaxContentWidth(960)).toBe(sign.maxContentWidth);
 	});
 });
 
@@ -248,22 +240,41 @@ describe('renderRatio', () => {
 });
 
 describe('summitMarkerFootprint', () => {
-	it('covers the disc and the widest pill the stage allows, centred above the summit', () => {
-		const { height, paddingLeft, paddingRight } = presentedPillGeometry();
-		const pillWidth = presentedPillMaxContentWidth(960, 16) + paddingLeft + paddingRight;
+	const { labelOffsetPixels, sign } = SUMMIT_MARKER_STYLE;
 
-		const box = summitMarkerFootprint({ x: 480, y: 300 }, 960, 16);
+	it('covers the widest plate the stage allows, and the leader and mark under it', () => {
+		const [plate, stem] = summitMarkerFootprint({ x: 480, y: 300 }, 960, 16);
+		const foot = 300 - labelOffsetPixels - sign.leader;
 
-		expect(box.right - box.left).toBeCloseTo(pillWidth, 6);
-		expect((box.left + box.right) / 2).toBeCloseTo(480, 6);
-		expect(box.top).toBeCloseTo(300 - SUMMIT_MARKER_STYLE.labelOffsetPixels - height, 6);
-		expect(box.bottom).toBeCloseTo(300 + presentedDiscRadius(), 6);
+		expect(plate!.right - plate!.left).toBe(signMaxContentWidth(960) + 2 * sign.paddingX);
+		expect((plate!.left + plate!.right) / 2).toBe(480);
+		expect([plate!.top, plate!.bottom]).toEqual([foot - sign.height, foot]);
+		expect(stem!.top).toBe(foot);
+		expect(stem!.bottom).toBeGreaterThan(300);
 	});
 
-	it('narrows with the stage, as the pill does', () => {
-		const wide = summitMarkerFootprint({ x: 160, y: 200 }, 960, 16);
-		const narrow = summitMarkerFootprint({ x: 160, y: 200 }, 320, 16);
+	it('leaves the ground beside the leader free', () => {
+		const [plate, stem] = summitMarkerFootprint({ x: 480, y: 300 }, 960, 16);
 
-		expect(narrow.right - narrow.left).toBeLessThan(wide.right - wide.left);
+		expect(stem!.right - stem!.left).toBeLessThan((plate!.right - plate!.left) / 4);
+	});
+
+	it('narrows with the stage, as the sign does', () => {
+		const width = (stage: number) => {
+			const [plate] = summitMarkerFootprint({ x: 160, y: 200 }, stage, 16);
+			return plate!.right - plate!.left;
+		};
+
+		expect(width(320)).toBeLessThan(width(960));
+	});
+});
+
+describe('signBoxes', () => {
+	it('tells the mark, which never gives way, from the plate and the leader over it', () => {
+		const { plate, stem, mark } = signBoxes({ x: 100, y: 200 }, 80);
+
+		expect([plate.left, plate.right]).toEqual([60, 140]);
+		expect(mark.top).toBeGreaterThan(stem.top);
+		expect(mark.bottom).toBe(stem.bottom);
 	});
 });

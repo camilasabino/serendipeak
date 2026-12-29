@@ -84,16 +84,16 @@ async function scaleIn(page: Page, unit: RegExp): Promise<ScaleBar> {
 // whichever system words it.
 const metersPerPixel = (bar: ScaleBar) => bar.groundMeters / bar.widthPx;
 
-async function summitPillWidth(page: Page): Promise<number> {
+async function summitSignWidth(page: Page): Promise<number> {
 	let width = 0;
 	await expect
 		.poll(
 			async () => {
-				const pill = (await readSummit(page))?.pill;
-				width = pill ? pill.right - pill.left : 0;
+				const plate = (await readSummit(page))?.plate;
+				width = plate ? plate.right - plate.left : 0;
 				return width;
 			},
-			{ message: 'the summit pill is drawn' }
+			{ message: 'the summit sign is drawn' }
 		)
 		.toBeGreaterThan(40);
 
@@ -154,14 +154,14 @@ test.describe('@webgl unit system on the stage', () => {
 	test.describe('at rest', () => {
 		test.use({ reducedMotion: 'reduce' });
 
-		test('words the summit pill and the scale bar in the chosen unit, in place', async ({
+		test('words the summit sign and the scale bar in the chosen unit, in place', async ({
 			page,
 			probe
 		}) => {
 			await page.goto(`/mountains/${ACONCAGUA.slug}`);
 			await expectReadyStage(page);
 			await expectCanonicalPose(page, ACONCAGUA.camera);
-			const metricWidth = await summitPillWidth(page);
+			const metricWidth = await summitSignWidth(page);
 			const metricBar = await scaleIn(page, /^[\d,]+ k?m$/);
 			const pose = await cameraReading(page);
 			expect(await probe.contextsCreated()).toBe(1);
@@ -169,7 +169,7 @@ test.describe('@webgl unit system on the stage', () => {
 			await imperial(page).click();
 
 			// "22,838 ft" is a little wider than "6,961 m" at the same type size.
-			await expect.poll(() => summitPillWidth(page)).toBeGreaterThan(metricWidth + 2);
+			await expect.poll(() => summitSignWidth(page)).toBeGreaterThan(metricWidth + 2);
 			const imperialBar = await scaleIn(page, /^[\d,]+ (ft|mi)$/);
 			expect(Math.abs(metersPerPixel(imperialBar) / metersPerPixel(metricBar) - 1)).toBeLessThan(
 				0.03
@@ -180,7 +180,7 @@ test.describe('@webgl unit system on the stage', () => {
 
 			await metric(page).click();
 
-			await expect.poll(() => summitPillWidth(page)).toBe(metricWidth);
+			await expect.poll(() => summitSignWidth(page)).toBe(metricWidth);
 			await scaleIn(page, /^[\d,]+ k?m$/);
 			expect(await cameraReading(page)).toEqual(pose);
 		});
@@ -188,7 +188,7 @@ test.describe('@webgl unit system on the stage', () => {
 		test('ends on the last unit after a burst of toggles', async ({ page }) => {
 			await page.goto(`/mountains/${ACONCAGUA.slug}`);
 			await expectReadyStage(page);
-			const metricWidth = await summitPillWidth(page);
+			const metricWidth = await summitSignWidth(page);
 			await scaleIn(page, /^[\d,]+ k?m$/);
 
 			for (const system of [imperial, metric, imperial, metric, imperial]) {
@@ -196,13 +196,13 @@ test.describe('@webgl unit system on the stage', () => {
 			}
 
 			await scaleIn(page, /^[\d,]+ (ft|mi)$/);
-			await expect.poll(() => summitPillWidth(page)).toBeGreaterThan(metricWidth + 2);
+			await expect.poll(() => summitSignWidth(page)).toBeGreaterThan(metricWidth + 2);
 			await framesPass(page, 12);
 			await scaleIn(page, /^[\d,]+ (ft|mi)$/);
 
 			await metric(page).click();
 			await scaleIn(page, /^[\d,]+ k?m$/);
-			await expect.poll(() => summitPillWidth(page)).toBe(metricWidth);
+			await expect.poll(() => summitSignWidth(page)).toBe(metricWidth);
 		});
 
 		test('keeps the bar true to the ground, in feet and in miles, at every zoom level', async ({
@@ -317,7 +317,7 @@ test.describe('@webgl unit system on the stage', () => {
 			await expectReadyStage(page);
 			await expect(imperial(page)).toHaveAttribute('aria-pressed', 'true');
 			await scaleIn(page, /^[\d,]+ (ft|mi)$/);
-			const imperialWidth = await summitPillWidth(page);
+			const imperialWidth = await summitSignWidth(page);
 
 			await page.goBack();
 			await expectReadyStage(page);
@@ -329,20 +329,20 @@ test.describe('@webgl unit system on the stage', () => {
 			await page.goForward();
 			await expectReadyStage(page);
 			await scaleIn(page, /^[\d,]+ (ft|mi)$/);
-			expect(await summitPillWidth(page)).toBe(imperialWidth);
+			expect(await summitSignWidth(page)).toBe(imperialWidth);
 
 			await page.reload();
 			await expectReadyStage(page);
 			await expect(imperial(page)).toHaveAttribute('aria-pressed', 'true');
 			await scaleIn(page, /^[\d,]+ (ft|mi)$/);
-			expect(await summitPillWidth(page)).toBe(imperialWidth);
+			expect(await summitSignWidth(page)).toBe(imperialWidth);
 		});
 	});
 
 	test.describe('on the phone layout', () => {
 		test.use({ reducedMotion: 'reduce' });
 
-		test('keeps the shorter bar within its width in both units and keeps the pill drawn', async ({
+		test('keeps the shorter bar within its width in both units and keeps the sign drawn', async ({
 			page
 		}) => {
 			await page.setViewportSize({ width: 390, height: 844 });
@@ -366,8 +366,8 @@ test.describe('@webgl unit system on the stage', () => {
 			expect(Math.abs(metersPerPixel(imperialBar) / metersPerPixel(metricBar) - 1)).toBeLessThan(
 				0.03
 			);
-			await expect.poll(async () => (await readSummit(page))?.pill !== undefined).toBe(true);
-			expect((await readSummit(page))?.disc).toBeDefined();
+			await expect.poll(async () => (await readSummit(page))?.plate !== undefined).toBe(true);
+			expect((await readSummit(page))?.mark).toBeDefined();
 		});
 	});
 

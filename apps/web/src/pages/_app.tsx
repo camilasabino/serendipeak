@@ -1,8 +1,3 @@
-import '@fontsource-variable/archivo/wdth.css';
-import '@fontsource/instrument-sans/400.css';
-import '@fontsource/instrument-sans/500.css';
-import '@fontsource/marcellus/400.css';
-import '@fontsource/spectral/400.css';
 import type { AppProps } from 'next/app';
 import Router from 'next/router';
 import { useEffect, useState } from 'react';
@@ -19,6 +14,7 @@ import { MountainIndexStore } from '../mountain-index/MountainIndexStore';
 import { AppFrame } from '../mountain-page/AppFrame';
 import { browserPreferenceStorage } from '../preferenceStorage';
 import '../shell/fontFallbacks.css';
+import '../shell/fonts.css';
 import '../shell/tokens.css';
 import { TransitionCoordinator } from '../stage/TransitionCoordinator';
 import { TransitionCoordinatorProvider } from '../stage/TransitionCoordinatorContext';

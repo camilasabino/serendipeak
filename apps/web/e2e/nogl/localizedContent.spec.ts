@@ -106,6 +106,30 @@ test.describe('@nogl Spanish catalog content', () => {
 		);
 	});
 
+	test('keeps the notice clear of the sharing buttons on the page of the day', async ({
+		page,
+		request
+	}) => {
+		await useScenario(request, 'ok');
+		await watch(page);
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.goto('/es');
+
+		const notice = page.getByText(/aún no está disponible en español\.$/);
+		await expect(notice).toBeVisible();
+		const words = await notice.evaluate((element) => {
+			const range = document.createRange();
+			range.selectNodeContents(element);
+			return range.getBoundingClientRect().toJSON() as DOMRect;
+		});
+		const share = await page
+			.getByRole('button', { name: /enlace/i })
+			.first()
+			.boundingBox();
+
+		expect(words.right).toBeLessThan(share!.x);
+	});
+
 	test('does not count a text the mountain never had as untranslated', async ({ page }) => {
 		await watch(page);
 

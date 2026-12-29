@@ -1,9 +1,10 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { MAP_LABELS } from '../../mapLabels';
 
 // Read from the stylesheet's tokens so the overlays and the page's chrome share one palette; the
 // fallbacks are the same values, for a document that has not loaded it.
-const INK_TOKEN = ['--sp-basalt', '#110f0e'] as const;
-const PAPER_TOKEN = ['--sp-snow', '#f3eee8'] as const;
+const INK_TOKEN = ['--sp-basalt', MAP_LABELS.ink] as const;
+const PAPER_TOKEN = ['--sp-snow', MAP_LABELS.paper] as const;
 
 export interface OverlayColors {
 	ink: string;

@@ -14,6 +14,7 @@ import type { Locale } from '../../i18n/locales';
 import { contains } from '../../nearby/screenBoxes';
 import type { AtlasMarker, ScreenBox } from '../../stage/globe/atlasMarkers';
 import type { PointerPrecision } from '../../stage/globe/markerHits';
+import { watchPanels } from '../../stage/stageBoxes';
 import type { UnitSystem } from '../../units/unitSystem';
 import { scaleMaxWidthPx } from '../topoScale';
 import type { TopoZoomDirection } from '../TopoMapScene';
@@ -87,6 +88,7 @@ class MapLibreAtlasScene implements AtlasMapScene {
 	private readonly labels: BaseMapLabels;
 	private readonly stack: CornerStack;
 	private readonly view: ViewWatch;
+	private readonly releasePanels: () => void;
 	private destroyed = false;
 
 	constructor(
@@ -119,6 +121,7 @@ class MapLibreAtlasScene implements AtlasMapScene {
 			...stageControlBoxes(container)
 		]);
 		this.listen();
+		this.releasePanels = watchPanels(container, () => this.markers.update());
 		this.view = watchView(this.map, events, () => this.destroyed);
 		this.gestures.follow(this.map);
 	}
@@ -193,6 +196,7 @@ class MapLibreAtlasScene implements AtlasMapScene {
 			return;
 		}
 		this.destroyed = true;
+		this.releasePanels();
 		this.view.dispose();
 		this.gestures.dispose();
 		this.markers.dispose();

@@ -10,15 +10,13 @@
 	min-width: min(12rem, calc(100cqw - 1rem));
 	max-width: min(20rem, calc(100cqw - 1rem));
 	padding: 0.25rem 0 0.35rem;
-	border-radius: 16px;
-	background: var(--sp-surface-base);
-	box-shadow:
-		0 12px 28px -10px rgb(0 0 0 / 90%),
-		inset 0 0 0 1px var(--sp-chip-rule);
+	background: var(--sp-surface-sheet);
+	box-shadow: var(--sp-shadow-popover);
 	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
-	font-size: var(--sp-text-ui);
+	font-size: var(--sp-size-small);
 	line-height: 1.35;
+	border-radius: var(--sp-radius-l);
 }
 
 /* Only the dialog's own programmatic focus: its controls keep their focus rings. */
@@ -38,13 +36,8 @@
 
 .title {
 	margin: 0;
-	color: var(--sp-text-accent);
-	font-size: 0.6875rem;
-	font-weight: 700;
-	font-stretch: var(--sp-stretch-caps);
-	letter-spacing: 0.13em;
-	line-height: 1;
-	text-transform: uppercase;
+	color: var(--sp-text);
+	font: var(--sp-weight-heading) var(--sp-size-ui) / 1.2 var(--sp-face-ui);
 }
 
 .close {
@@ -56,7 +49,7 @@
 	height: 2.75rem;
 	padding: 0;
 	border: 0;
-	border-radius: 50%;
+	border-radius: var(--sp-radius-full);
 	background: transparent;
 	color: var(--sp-text-muted);
 	cursor: pointer;
@@ -68,8 +61,8 @@
 }
 
 .close:focus-visible {
-	outline: 2px solid var(--sp-focus-ring);
-	outline-offset: -2px;
+	outline: 2px solid currentColor;
+	outline-offset: -5px;
 }
 
 .close svg {
@@ -92,6 +85,7 @@
 }
 
 .option {
+	position: relative;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -100,23 +94,27 @@
 	min-height: 2.75rem;
 	margin: 0 0.35rem;
 	padding: 0.4rem 0.65rem;
-	border-radius: 10px;
 	color: var(--sp-text);
-	font-family: var(--sp-face-display);
-	font-size: 1rem;
-	line-height: 1.2;
+	font: var(--sp-weight-strong) var(--sp-size-body) / 1.2 var(--sp-face-ui);
 	text-decoration: none;
+	border-radius: var(--sp-radius-s);
 }
 
-/* A hairline between entries, drawn inside the rows so a hovered or focused one covers it. */
-.options li + li .option {
-	box-shadow: inset 0 1px 0 var(--sp-divider);
+/* A straight hairline between entries, which a hovered or focused row hides. */
+.options li + li .option::before {
+	content: '';
+	position: absolute;
+	inset: 0 var(--sp-space-2h) auto;
+	border-top: 1px solid var(--sp-divider);
+}
+
+.options .option:is(:hover, :focus-visible)::before {
+	opacity: 0;
 }
 
 .option:hover,
 .option:focus-visible {
 	background: var(--sp-state-hover);
-	box-shadow: none;
 }
 
 /* The full name stays, wrapping where it must; the elevation beside it never does. */
@@ -128,21 +126,16 @@
 .elevation {
 	flex: none;
 	margin-left: auto;
-	color: var(--sp-text-muted);
+	color: var(--sp-text-figure);
 	font-family: var(--sp-face-ui);
-	font-size: 0.8125rem;
-	font-stretch: var(--sp-stretch-figure);
+	font-size: var(--sp-size-small);
 	font-variant-numeric: tabular-nums;
-	font-weight: 600;
+	font-weight: var(--sp-weight-figure);
 	text-align: right;
 	white-space: nowrap;
 }
 
-.option:hover .elevation {
-	color: var(--sp-text);
-}
-
 .option:focus-visible {
-	outline: 2px solid var(--sp-focus-ring);
-	outline-offset: -2px;
+	outline: 2px solid currentColor;
+	outline-offset: -5px;
 }

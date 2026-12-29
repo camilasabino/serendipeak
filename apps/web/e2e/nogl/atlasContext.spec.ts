@@ -41,7 +41,7 @@ const chip = (page: Page, name: string) => list(page).getByRole('button', { name
 const matchNames = (page: Page) =>
 	list(page)
 		.getByRole('list', { name: /^(All|Filtered) mountains/ })
-		.locator('li > a > span:first-child');
+		.locator('li > a > span:first-of-type');
 
 async function openAtlas(page: Page) {
 	await page.goto('/atlas');
@@ -395,7 +395,7 @@ test.describe('@nogl Atlas context: sorted and filtered results', () => {
 		await expect(
 			list(page)
 				.getByRole('list', { name: 'South America mountains' })
-				.locator('li > a > span:first-child')
+				.locator('li > a > span:first-of-type')
 				.first()
 		).toHaveText('Aconcagua');
 		await expect(trailLabels(page)).toHaveAccessibleName('Back to All mountains · Highest first');

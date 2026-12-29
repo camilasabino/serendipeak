@@ -6,7 +6,7 @@ import type { MarkerActivation } from './globe/markerActivation';
 import type { SceneTarget } from './globe/camera';
 import type { CameraReading } from './globe/cameraReading';
 import type { ResetResult } from './globe/mountainCamera';
-import type { StageSize } from './globe/stageFrame';
+import { sameStageSize, type StageSize } from './globe/stageFrame';
 import type { SightedSummit, SummitSightings } from './globe/summitSighting';
 import type { GroundTool } from './GroundInspection';
 import type { ZoomDirection, ZoomResult } from './globe/zoomStep';
@@ -24,6 +24,8 @@ export type SceneFactory = (elements: StageElements) => CreateScene;
 
 export interface StageBindingOptions {
 	viewport: HTMLElement;
+	/** Laid out over the part of the viewport that neither the floating sheet nor the top controls cover. */
+	clearArea?: HTMLElement;
 	store: SceneStore;
 	ionToken: string | undefined;
 	createScene: CreateScene;
@@ -80,6 +82,9 @@ export class StageBinding {
 
 		this.observer = new ResizeObserver(() => this.publishSize());
 		this.observer.observe(options.viewport);
+		if (options.clearArea) {
+			this.observer.observe(options.clearArea);
+		}
 	}
 
 	setTarget(target: SceneTarget | undefined): void {
@@ -246,15 +251,24 @@ export class StageBinding {
 			return;
 		}
 
-		const { clientWidth: width, clientHeight: height } = this.options.viewport;
-		if (this.published?.width === width && this.published.height === height) {
+		const { viewport, clearArea, onStageResize } = this.options;
+		const { clientWidth: width, clientHeight: height } = viewport;
+		const size: StageSize = {
+			width,
+			height,
+			...(clearArea && {
+				coverRight: width - clearArea.offsetLeft - clearArea.offsetWidth,
+				controlsBottom: clearArea.offsetTop
+			})
+		};
+		const previous = this.published;
+		if (previous && sameStageSize(previous, size)) {
 			return;
 		}
-		const resized = this.published !== undefined;
-		this.published = { width, height };
-		this.session.updateStage(this.published);
-		if (resized) {
-			this.options.onStageResize?.();
+		this.published = size;
+		this.session.updateStage(size);
+		if (previous && (previous.width !== width || previous.height !== height)) {
+			onStageResize?.();
 		}
 	}
 }

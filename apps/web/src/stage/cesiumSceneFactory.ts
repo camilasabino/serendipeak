@@ -1,8 +1,9 @@
 import { CesiumGlobeScene } from './globe/cesium/CesiumGlobeScene';
-import { resolveImageryMode } from './globe/imagery';
+import { resolveImageryMode, type StageSurface } from './globe/imagery';
 import type { SceneFactory } from './StageBinding';
 
 export interface CesiumStageConfig {
+	surface: StageSurface;
 	isDevelopment: boolean;
 	imageryMode: string | null;
 }
@@ -11,12 +12,18 @@ export interface CesiumStageConfig {
 const E2E_DIAGNOSTICS = process.env.NEXT_PUBLIC_E2E_DIAGNOSTICS === '1';
 
 export function cesiumSceneFactory({
+	surface,
 	isDevelopment,
 	imageryMode
 }: CesiumStageConfig): SceneFactory {
 	return ({ viewport }) =>
 		async (ionToken, signal) => {
-			const mode = resolveImageryMode(isDevelopment, imageryMode ?? undefined);
+			const mode = resolveImageryMode({
+				surface,
+				isDevelopment,
+				hostname: window.location.hostname,
+				configured: imageryMode ?? undefined
+			});
 			const diagnostics = E2E_DIAGNOSTICS ? await import('./e2eDiagnostics') : undefined;
 
 			return CesiumGlobeScene.create(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ATLAS_MARKER_STYLE } from './atlasMarkers';
 import { SUMMIT_MARKER_STYLE } from './marker';
+import { SUMMIT_MARK_SIZE } from './summitMark';
 import { SummitSprites, type SpriteCanvas, type SpriteHost } from './summitSprites';
 
 class FakeHost implements SpriteHost {
@@ -40,6 +41,10 @@ class FakeHost implements SpriteHost {
 		return canvas;
 	}
 
+	createPath(data: string): Path2D {
+		return { data } as unknown as Path2D;
+	}
+
 	async loadFaces(faces: readonly string[], text: string): Promise<void> {
 		this.events.push(`faces:${faces.length}:${text}`);
 		await this.fontsReady;
@@ -76,7 +81,7 @@ describe('SummitSprites', () => {
 
 		expect(again).toBe(first);
 		expect(host.canvases).toBe(canvases);
-		expect(sprites.disc(1)).toBe(sprites.disc(1));
+		expect(sprites.mark(1)).toBe(sprites.mark(1));
 		expect((await sprites.pill('Matterhorn', '4,478 m', 2, 300)).image).not.toBe(first.image);
 	});
 
@@ -126,26 +131,38 @@ describe('SummitSprites', () => {
 		expect(await sprites.pill('Toubkal', '4,167 m', 1, 300)).toBe(full);
 	});
 
-	it('draws the disc at once with room for its outline and shadow', () => {
-		const sprites = new SummitSprites(new FakeHost());
-		const disc = sprites.disc(1);
-		const { radius, ringWidth, haloWidth } = SUMMIT_MARKER_STYLE.summit.disc;
+	it('draws the summit mark at once, with the summit at its centre', () => {
+		const mark = new SummitSprites(new FakeHost()).mark(1);
 
-		expect(disc.width).toBe(disc.height);
-		expect(disc.width).toBeGreaterThanOrEqual(2 * (radius + ringWidth + haloWidth));
-		expect(disc.bottomInset).toBe(0);
+		expect([mark.width, mark.height, mark.bottomInset]).toEqual([
+			SUMMIT_MARK_SIZE,
+			SUMMIT_MARK_SIZE,
+			0
+		]);
 	});
 
-	it('draws the presented summit pill apart from the atlas pill, and once per request', async () => {
+	it('draws the presented summit sign apart from the atlas pill, and once per request', async () => {
 		const sprites = new SummitSprites(new FakeHost());
 
-		const summit = await sprites.summitPill('Toubkal', '4,167 m', 1, 300);
+		const sign = await sprites.sign('Toubkal', '4,167 m', 1, 300);
 		const atlas = await sprites.pill('Toubkal', '4,167 m', 1, 300);
 
-		expect(summit.height).toBeLessThan(atlas.height);
-		expect(summit.image).not.toBe(atlas.image);
-		expect(await sprites.summitPill('Toubkal', '4,167 m', 1, 300)).toBe(summit);
-		expect(summit.bottomInset).toBeGreaterThan(0);
+		expect(sign.height).toBeGreaterThan(atlas.height);
+		expect(sign.image).not.toBe(atlas.image);
+		expect(await sprites.sign('Toubkal', '4,167 m', 1, 300)).toBe(sign);
+		expect(sign.bottomInset).toBeGreaterThan(0);
+	});
+
+	it('draws a name plate once its face is ready, as wide as its name', async () => {
+		const host = new FakeHost();
+		const sprites = new SummitSprites(host);
+		const { height, paddingX } = SUMMIT_MARKER_STYLE.namePlate;
+
+		const plate = await sprites.namePlate('Mauna Kea', 2);
+
+		expect(host.events[0]).toBe('faces:1:Mauna Kea');
+		expect(plate.width - 2 * plate.bottomInset).toBe('Mauna Kea'.length * 8 + 2 * paddingX);
+		expect(plate.height - 2 * plate.bottomInset).toBe(height);
 	});
 
 	it('draws the atlas dot in two states, each once per density, the emphasized one with its glow', () => {
@@ -166,17 +183,15 @@ describe('SummitSprites', () => {
 		expect(rest.bottomInset).toBe(0);
 	});
 
-	it('fills the atlas dot with its own red, while the summit disc keeps copper', () => {
+	it('fills the atlas dot and the summit mark with the colour of map marks', () => {
 		const host = new FakeHost();
 		const sprites = new SummitSprites(host);
 
 		sprites.dot('rest', 1);
 		expect(host.fills).toContain(ATLAS_MARKER_STYLE.dot.fill);
-		expect(host.fills).not.toContain(SUMMIT_MARKER_STYLE.colors.copper);
 
 		host.fills.length = 0;
-		sprites.disc(1);
-		expect(host.fills).toContain(SUMMIT_MARKER_STYLE.colors.copper);
-		expect(host.fills).not.toContain(ATLAS_MARKER_STYLE.dot.fill);
+		sprites.mark(1);
+		expect(host.fills).toContain(SUMMIT_MARKER_STYLE.colors.mark);
 	});
 });

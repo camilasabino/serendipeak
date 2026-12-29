@@ -16,6 +16,7 @@ import { useMarkerActivation } from '../atlas/useMarkerActivation';
 import type { MarkerToggle } from '../stage/controls/StageControls';
 import type { AtlasMarker } from '../stage/globe/atlasMarkers';
 import type { StageController } from '../stage/MountainScene';
+import { StageMountainProvider } from '../shell/StageMountainContext';
 import { SceneStore } from '../stage/SceneStore';
 import { StageBoundary } from '../stage/StageBoundary';
 import { useTransitionCoordinator } from '../stage/TransitionCoordinatorContext';
@@ -24,7 +25,9 @@ import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import { NearbyIndicators, sightedSummitsOf } from '../nearby/NearbyIndicators';
 import { SightingFeed } from '../nearby/SightingFeed';
 import { useStageMode, type StageMode } from '../topo/stageMode';
+import { TOPO_COPY } from '../topo/topoCopy';
 import { TopoStage } from '../topo/TopoStage';
+import { useMapLoading } from '../topo/useMapLoading';
 import { useOnUnitSystemChange } from '../units/UnitPreferenceContext';
 import { DetailsToggle } from './DetailsToggle';
 import { LazyMountainScene } from './LazyMountainScene';
@@ -33,6 +36,8 @@ import { mountainOf, type StageModel } from './pageModel';
 import { toSceneTarget } from './sceneTarget';
 import styles from './StageLayout.module.css';
 import { StageShell } from './StageShell';
+import { StageTitle } from './StageTitle';
+import { useStackedSheet } from './useStackedSheet';
 
 const NO_MOUNTAINS: readonly MountainIndexEntry[] = [];
 const NO_NEARBY: readonly NearbyMountain[] = [];
@@ -96,10 +101,13 @@ export function StageLayout({
 	// Elevation bands are native to a unit, so the reader's own switch clears them wherever they are.
 	useOnUnitSystemChange(() => atlasView.clearElevationForUnits());
 	const onAtlas = model.kind === 'atlas';
+	const isDaily = model.kind === 'daily';
+	const stacked = useStackedSheet();
 	const presented = onAtlas ? undefined : mountainOf(model);
 	const target = presented && toSceneTarget(presented);
 	const [stageMode, setStageMode] = useStageMode();
 	const onTopo = stageMode === 'topo';
+	const mapLoading = useMapLoading();
 	// The coordinator outlives this layout, so leaving it must not leave the stage marked hidden.
 	useEffect(() => {
 		coordinator.setStageHidden(stageMode === 'topo');
@@ -158,82 +166,106 @@ export function StageLayout({
 		<OpenContinentsProvider value={openContinents}>
 			<AtlasViewProvider value={atlasView}>
 				<MarkerHighlightProvider value={markerHighlight}>
-					<main className={`${styles.layout} ${onAtlas ? styles.atlas : styles.mountain}`}>
+					<main
+						className={`${styles.layout} ${onAtlas ? styles.atlas : styles.mountain}`}
+						data-today={isDaily ? '' : undefined}
+						// Where the stage signs the mountain's name, the sheet beside it leaves it out.
+						data-signed-stage={isDaily && !onTopo ? '' : undefined}
+					>
 						{children}
-						<StageShell
-							ref={stageRef}
-							store={store}
-							label={
-								onAtlas
-									? ATLAS_COPY[locale].stageLabel
-									: revealLabel(model.kind === 'daily', locale)
-							}
-							className={styles.stage}
-							terrainHidden={onTopo}
-							// Fullscreen has no sheet beside it to open or close.
-							edge={
-								onDetailsToggle &&
-								!fullscreen.active && (
-									<DetailsToggle
-										context={onAtlas ? 'atlas' : 'mountain'}
-										collapsed={detailsCollapsed}
-										onToggle={onDetailsToggle}
-									/>
-								)
-							}
-							overlay={
-								presented ? (
-									<TopoStage
-										mountain={presented}
-										nearby={nearby}
-										mode={stageMode}
-										onModeChange={changeStageMode}
-										markerToggle={markerToggle}
-										fullscreen={fullscreen}
-									/>
-								) : (
-									atlasFraming && (
-										<AtlasTopoStage
-											mode={stageMode}
-											onModeChange={changeStageMode}
-											markers={drawnMarkers ?? NO_MARKERS}
-											framing={atlasFraming}
-											memory={atlasMapMemory}
-											emphasis={emphasis}
-											markerToggle={markerToggle}
-											fullscreen={fullscreen}
-											activation={activation}
+						<StageMountainProvider value={presented}>
+							<StageShell
+								ref={stageRef}
+								store={store}
+								label={
+									onTopo
+										? TOPO_COPY[locale].loading
+										: onAtlas
+											? ATLAS_COPY[locale].stageLabel
+											: revealLabel(isDaily, locale)
+								}
+								captioned={isDaily}
+								className={styles.stage}
+								title={
+									isDaily &&
+									!stacked &&
+									presented && (
+										<StageTitle
+											mountain={presented}
+											onTerrain={!onTopo}
+											sheetClosed={detailsCollapsed}
 										/>
 									)
-								)
-							}
-						>
-							<StageBoundary store={store}>
-								<LazyMountainScene
-									store={store}
-									target={target}
-									atlas={atlas}
-									markers={drawnMarkers}
-									summitMarkerVisible={!markersHidden}
-									markerToggle={markerToggle}
-									covered={onTopo}
-									fullscreen={fullscreen}
-									mountainOrbit
-									pointInfo={!onTopo}
-									nearbySummits={nearbySummits}
-									onSightings={sightings.publish}
-									observer={coordinator}
-									controllerRef={controller}
-									onMarkerActivate={onAtlas ? activate : undefined}
-									onStageResize={dismiss}
-								>
-									{choice && !onTopo && <MarkerChooser choice={choice} onClose={dismiss} />}
-									{pointedNearby.length > 0 && (
-										<NearbyIndicators mountains={pointedNearby} sightings={sightings} />
-									)}
-								</LazyMountainScene>
-							</StageBoundary>
-						</StageShell>
+								}
+								view={stageMode}
+								mapPending={mapLoading.pending}
+								// Fullscreen has no sheet beside it to open or close.
+								edge={
+									onDetailsToggle &&
+									!fullscreen.active && (
+										<DetailsToggle
+											context={onAtlas ? 'atlas' : 'mountain'}
+											collapsed={detailsCollapsed}
+											onToggle={onDetailsToggle}
+										/>
+									)
+								}
+								overlay={
+									presented ? (
+										<TopoStage
+											mountain={presented}
+											nearby={nearby}
+											mode={stageMode}
+											onModeChange={changeStageMode}
+											markerToggle={markerToggle}
+											fullscreen={fullscreen}
+											loading={mapLoading}
+										/>
+									) : (
+										atlasFraming && (
+											<AtlasTopoStage
+												mode={stageMode}
+												onModeChange={changeStageMode}
+												markers={drawnMarkers ?? NO_MARKERS}
+												framing={atlasFraming}
+												memory={atlasMapMemory}
+												emphasis={emphasis}
+												markerToggle={markerToggle}
+												fullscreen={fullscreen}
+												activation={activation}
+												loading={mapLoading}
+											/>
+										)
+									)
+								}
+							>
+								<StageBoundary store={store}>
+									<LazyMountainScene
+										store={store}
+										target={target}
+										atlas={atlas}
+										markers={drawnMarkers}
+										summitMarkerVisible={!markersHidden}
+										markerToggle={markerToggle}
+										covered={onTopo}
+										fullscreen={fullscreen}
+										mountainOrbit
+										pointInfo={!onTopo}
+										nearbySummits={nearbySummits}
+										onSightings={sightings.publish}
+										observer={coordinator}
+										controllerRef={controller}
+										onMarkerActivate={onAtlas ? activate : undefined}
+										onStageResize={dismiss}
+									>
+										{choice && !onTopo && <MarkerChooser choice={choice} onClose={dismiss} />}
+										{pointedNearby.length > 0 && (
+											<NearbyIndicators mountains={pointedNearby} sightings={sightings} />
+										)}
+									</LazyMountainScene>
+								</StageBoundary>
+							</StageShell>
+						</StageMountainProvider>
 					</main>
 				</MarkerHighlightProvider>
 			</AtlasViewProvider>

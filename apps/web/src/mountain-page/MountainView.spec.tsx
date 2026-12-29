@@ -353,13 +353,13 @@ describe('nearby mountains', () => {
 		["today's mountain", true, false],
 		['a draft preview', false, true]
 	])(
-		'lists them in the server-rendered sheet of %s, after the Explore action',
+		'lists them in the server-rendered sheet of %s, before the Explore action',
 		(_name, daily, preview) => {
 			const html = render(complete, daily, preview, nearby);
 
 			expect(textsOf(html, 'h2')).toEqual(['Nearby mountains']);
 			expect(anchorsOf(html).map(({ href }) => href)).toContain('/mountains/cerro-el-plata');
-			expect(html.indexOf('Nearby mountains')).toBeGreaterThan(html.indexOf('Explore another'));
+			expect(html.indexOf('Nearby mountains')).toBeLessThan(html.indexOf('Explore another'));
 		}
 	);
 

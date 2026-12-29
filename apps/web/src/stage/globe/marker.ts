@@ -1,5 +1,7 @@
+import { MAP_LABELS } from '../../mapLabels';
 import type { ScreenBox, ScreenPoint } from './atlasMarkers';
 import type { SceneTarget } from './camera';
+import { SUMMIT_MARK_REACH } from './summitMark';
 
 /** Canonical data only: the display words the elevation in the unit the reader has chosen. */
 export interface SummitMarker {
@@ -26,10 +28,10 @@ export interface SummitSprite {
 /** The atlas dot at rest, or emphasized by a pointer or by its row in the list. */
 export type AtlasDotState = 'rest' | 'emphasized';
 
-/** What the presented summit draws with: the disc and pill of the topographic map's marker. */
+/** What the presented summit draws with: the mark on the summit and the sign standing over it. */
 export interface SummitSpriteSource {
-	disc(ratio: number): SummitSprite;
-	summitPill(
+	mark(ratio: number): SummitSprite;
+	sign(
 		name: string,
 		elevation: string,
 		ratio: number,
@@ -37,9 +39,10 @@ export interface SummitSpriteSource {
 	): Promise<SummitSprite>;
 }
 
-/** What the atlas draws with: its dot in two states and its labelled pill. */
+/** What the atlas draws with: its dot in two states, a plate for a name at rest and a labelled pill. */
 export interface AtlasSpriteSource {
 	dot(state: AtlasDotState, ratio: number): SummitSprite;
+	namePlate(name: string, ratio: number): Promise<SummitSprite>;
 	pill(
 		name: string,
 		elevation: string,
@@ -49,86 +52,52 @@ export interface AtlasSpriteSource {
 	): Promise<SummitSprite>;
 }
 
-/** The dark plate under every atlas label, so names read over snow as well as over rock. */
-export const MARKER_LABEL_PLATE = {
-	// Basalt; Cesium cannot read the CSS variable, and marker.spec compares the two.
-	color: '#110f0e',
-	alpha: 0.78,
-	paddingPixels: { x: 7, y: 4 }
-} as const;
-
 /**
- * Cesium cannot read CSS variables, so the colours and font stacks below mirror the `--sp-*`
+ * Cesium cannot read CSS variables, so the colours and the font stack below mirror the `--sp-*`
  * tokens in shell/tokens.css; marker.spec.ts compares the two copies.
  */
 export const SUMMIT_MARKER_STYLE = {
 	maxDistanceMeters: 300_000,
-	/**
-	 * From the summit to the bottom edge of the summit pill: the map offsets its pill 6 px from the
-	 * disc's padding box, which is inside the ring, so 5 + 6.
-	 */
+	/** From the summit up to the foot of the sign's leader, clear of the mark. */
 	labelOffsetPixels: 11,
 	colors: {
-		basalt: '#110f0e',
-		snow: '#f3eee8',
-		copper: '#df9a66'
+		basalt: MAP_LABELS.ink,
+		snow: MAP_LABELS.paper,
+		figure: MAP_LABELS.figure,
+		mark: MAP_LABELS.mark
 	},
 	/**
-	 * The presented summit, as the topographic map draws it (topo/maplibre/SummitMarker.module.css,
-	 * at a 16 px root): a 14 px copper disc inside a 2 px snow ring and a 1 px basalt outline, under
-	 * a dark plate holding the name and the elevation on one baseline. The plate is as tall as the
-	 * nearby chips (2 rem, see nearby/NearbyIndicators.module.css) so neither reads as the lesser mark.
+	 * The presented summit's sign, as the topographic map draws it (topo/maplibre/SummitMarker.module.css):
+	 * a plate with the name and the elevation on one baseline, an edge in the mark's colour along its
+	 * foot and a leader down to the summit, so nothing hides the summit itself.
 	 */
-	summit: {
-		disc: {
-			radius: 5,
-			ringWidth: 2,
-			haloWidth: 1,
-			shadow: { blur: 6, offsetY: 2, alpha: 0.6 }
-		},
-		pill: {
-			paddingX: 11.2,
-			paddingY: 7.5,
-			gap: 6.4,
-			borderWidth: 1,
-			radius: 6,
-			lineHeightEm: 1.15,
-			backgroundAlpha: 0.88,
-			ringAlpha: 0.14,
-			shadow: { blur: 6, offsetY: 2, alpha: 0.5 },
-			maxContentWidth: 300,
-			minContentWidth: 140,
-			name: { weight: 600, sizePixels: 13 },
-			elevation: { weight: 400, sizePixels: 12 }
-		}
+	sign: {
+		...MAP_LABELS.sign,
+		gap: 7,
+		/** A long name steps down in size this far before it is cut, and the elevation to this size. */
+		smallestScale: 0.78,
+		smallestElevation: 13,
+		maxContentWidth: 300,
+		minContentWidth: 140,
+		shadow: { blur: 7, offsetY: 2, alpha: 0.5 }
 	},
-	/** The atlas's labelled pill, sized as a nearby chip (2 rem tall, 13 px name, 11 px elevation). */
+	/** A name at rest on the atlas. */
+	namePlate: { ...MAP_LABELS.plate, shadow: { blur: 5, offsetY: 1, alpha: 0.4 } },
+	/** The atlas's labelled pill, sized as a nearby chip (2 rem tall). */
 	pill: {
 		height: 32,
-		paddingLeft: 11.2,
-		paddingRight: 11.2,
+		paddingLeft: 12,
+		paddingRight: 12,
 		gap: 6.4,
 		/** Longest name plus elevation the pill will draw; longer names end in an ellipsis. */
 		maxContentWidth: 300,
 		/** Narrowest run a narrow stage may shrink it to, so a name still reads. */
 		minContentWidth: 140,
-		ringAlpha: 0.16,
 		shadow: { blur: 10, offsetY: 4, alpha: 0.5 },
-		name: {
-			family:
-				"'Marcellus', 'Marcellus Fallback Optima', 'Marcellus Fallback Georgia', 'Marcellus Fallback Noto', 'Optima', 'Candara', serif",
-			weight: 400,
-			sizePixels: 13,
-			letterSpacingEm: 0.015
-		},
-		elevation: {
-			family: "'Archivo Variable', 'Archivo Fallback', 'Helvetica Neue', Arial, sans-serif",
-			weight: 600,
-			sizePixels: 11,
-			// Canvas takes width keywords only; the approved 92 % has none, and 87.5 % is the nearest.
-			stretch: 'semi-condensed'
-		}
-	}
+		name: { weight: 650, size: 14 },
+		elevation: { weight: 600, size: 13 }
+	},
+	family: "'Archivo SP', 'Archivo Fallback', 'Helvetica Neue', Arial, sans-serif"
 } as const;
 
 /** The pill's box at `scale`; the type inside it keeps its size. */
@@ -172,17 +141,11 @@ export function summitPillMaxContentWidth(stageWidth: number, rootFontPixels = 1
 	);
 }
 
-/** The same bound for the presented summit's pill, which is narrower in its padding. */
-export function presentedPillMaxContentWidth(stageWidth: number, rootFontPixels = 16): number {
-	const { paddingX, maxContentWidth, minContentWidth } = SUMMIT_MARKER_STYLE.summit.pill;
+/** The same bound for the presented summit's sign, whose padding is wider. */
+export function signMaxContentWidth(stageWidth: number, rootFontPixels = 16): number {
+	const { paddingX, maxContentWidth, minContentWidth } = SUMMIT_MARKER_STYLE.sign;
 
-	return fitToControls(
-		stageWidth,
-		rootFontPixels,
-		2 * paddingX + 2 * SUMMIT_MARKER_STYLE.summit.pill.borderWidth,
-		maxContentWidth,
-		minContentWidth
-	);
+	return fitToControls(stageWidth, rootFontPixels, 2 * paddingX, maxContentWidth, minContentWidth);
 }
 
 function fitToControls(
@@ -201,49 +164,50 @@ function fitToControls(
 	return Math.floor(Math.min(maxContentWidth, Math.max(minContentWidth, clear)));
 }
 
-/** The presented summit's pill box: its text line, padding and border, in CSS pixels. */
-export function presentedPillGeometry() {
-	const { paddingX, paddingY, borderWidth, lineHeightEm, name } = SUMMIT_MARKER_STYLE.summit.pill;
+export interface SignBoxes {
+	plate: ScreenBox;
+	/** The leader under the plate and the mark at its foot. Beside it the ground is free. */
+	stem: ScreenBox;
+	/** The mark alone, which stays when the plate gives way. */
+	mark: ScreenBox;
+}
+
+/** Where a sign `plateWidth` pixels wide stands over its summit's place on screen. */
+export function signBoxes({ x, y }: ScreenPoint, plateWidth: number): SignBoxes {
+	const { labelOffsetPixels, sign } = SUMMIT_MARKER_STYLE;
+	const { side, below } = SUMMIT_MARK_REACH;
+	const foot = y - labelOffsetPixels - sign.leader;
+	const mark = { left: x - side, right: x + side, top: y - side, bottom: y + below };
 
 	return {
-		height: name.sizePixels * lineHeightEm + 2 * (paddingY + borderWidth),
-		lineHeight: name.sizePixels * lineHeightEm,
-		paddingLeft: paddingX + borderWidth,
-		paddingRight: paddingX + borderWidth,
-		insetTop: paddingY + borderWidth
+		plate: {
+			left: x - plateWidth / 2,
+			right: x + plateWidth / 2,
+			top: foot - sign.height,
+			bottom: foot
+		},
+		stem: { ...mark, top: foot },
+		mark
 	};
 }
 
-/** Radius of the presented summit's disc with its ring and outline. */
-export function presentedDiscRadius(): number {
-	const { radius, ringWidth, haloWidth } = SUMMIT_MARKER_STYLE.summit.disc;
-
-	return radius + ringWidth + haloWidth;
-}
-
 /**
- * Where the presented summit's disc and pill can be drawn around the summit's place on screen, in
- * CSS pixels. The pill is taken at the widest the stage lets it be, so the box holds it whatever
- * name it carries and whether or not the layout draws it.
+ * What the presented summit's mark and sign can cover, in CSS pixels. The plate is taken at the
+ * widest the stage lets it be, so the boxes hold it whatever name it carries and whether or not the
+ * layout draws it.
  */
 export function summitMarkerFootprint(
 	summit: ScreenPoint,
 	stageWidth: number,
 	rootFontPixels = 16
-): ScreenBox {
-	const { labelOffsetPixels } = SUMMIT_MARKER_STYLE;
-	const { height, paddingLeft, paddingRight } = presentedPillGeometry();
-	const pillWidth =
-		presentedPillMaxContentWidth(stageWidth, rootFontPixels) + paddingLeft + paddingRight;
-	const discRadius = presentedDiscRadius();
-	const halfWidth = Math.max(pillWidth / 2, discRadius);
+): ScreenBox[] {
+	const { paddingX } = SUMMIT_MARKER_STYLE.sign;
+	const { plate, stem } = signBoxes(
+		summit,
+		signMaxContentWidth(stageWidth, rootFontPixels) + 2 * paddingX
+	);
 
-	return {
-		left: summit.x - halfWidth,
-		right: summit.x + halfWidth,
-		top: summit.y - labelOffsetPixels - height,
-		bottom: summit.y + discRadius
-	};
+	return [plate, stem];
 }
 
 /** The pill as drawn, without the room its image keeps around it for the shadow. */
@@ -322,36 +286,63 @@ export function layoutSummitPill(
 	};
 }
 
-/** The presented summit's pill, laid out as the topographic map's flex row of name and elevation. */
-export function layoutPresentedPill(
-	measure: MeasurePillText,
+export type MeasureSignText = (text: string, part: PillText, sizePixels: number) => number;
+
+export interface SignLayout {
+	name: string;
+	nameSize: number;
+	elevationSize: number;
+	plateWidth: number;
+	imageWidth: number;
+	imageHeight: number;
+	/** Space kept around the plate for its shadow. */
+	padding: number;
+	nameX: number;
+	elevationX: number;
+	baseline: number;
+}
+
+export function layoutSummitSign(
+	measure: MeasureSignText,
 	name: string,
 	elevation: string,
-	maxContentWidth: number = SUMMIT_MARKER_STYLE.summit.pill.maxContentWidth
-): PillLayout {
-	const { gap, shadow } = SUMMIT_MARKER_STYLE.summit.pill;
-	const { height, paddingLeft, paddingRight } = presentedPillGeometry();
-	const elevationWidth = measure(elevation, 'elevation');
-	const shown = fitText(name, maxContentWidth - elevationWidth - gap, (text) =>
-		measure(text, 'name')
+	maxContentWidth: number = SUMMIT_MARKER_STYLE.sign.maxContentWidth
+): SignLayout {
+	const { sign } = SUMMIT_MARKER_STYLE;
+	const { gap, paddingX, height, leader, shadow } = sign;
+	const elevationAt = (scale: number) =>
+		Math.max(sign.smallestElevation, sign.elevation.size * scale);
+	const widthAt = (scale: number) =>
+		measure(name, 'name', sign.name.size * scale) +
+		gap +
+		measure(elevation, 'elevation', elevationAt(scale));
+	const scale = Math.max(sign.smallestScale, Math.min(1, maxContentWidth / widthAt(1)));
+	const elevationSize = elevationAt(scale);
+	const elevationWidth = measure(elevation, 'elevation', elevationSize);
+	const nameBudget = maxContentWidth - elevationWidth - gap;
+	// An elevation already at its smallest leaves the name less than its share.
+	const nameScale = Math.max(
+		sign.smallestScale,
+		Math.min(scale, nameBudget / measure(name, 'name', sign.name.size))
 	);
-	const nameWidth = measure(shown, 'name');
-	const pillWidth = Math.ceil(paddingLeft + nameWidth + gap + elevationWidth + paddingRight);
-	const padding = {
-		left: shadow.blur,
-		right: shadow.blur,
-		top: Math.max(shadow.blur - shadow.offsetY, 0),
-		bottom: shadow.blur + shadow.offsetY
-	};
+	const nameSize = sign.name.size * nameScale;
+	const shown = fitText(name, nameBudget, (text) => measure(text, 'name', nameSize));
+	const nameWidth = measure(shown, 'name', nameSize);
+	const plateWidth = Math.ceil(nameWidth + gap + elevationWidth + 2 * paddingX);
+	const padding = shadow.blur + shadow.offsetY;
 
 	return {
 		name: shown,
-		pillWidth,
-		imageWidth: pillWidth + padding.left + padding.right,
-		imageHeight: height + padding.top + padding.bottom,
+		nameSize,
+		elevationSize,
+		plateWidth,
+		imageWidth: plateWidth + 2 * padding,
+		imageHeight: height + leader + 2 * padding,
 		padding,
-		nameX: padding.left + paddingLeft,
-		elevationX: padding.left + paddingLeft + nameWidth + gap
+		nameX: padding + paddingX,
+		elevationX: padding + paddingX + nameWidth + gap,
+		// Optically centred over the edge along the plate's foot.
+		baseline: padding + height / 2 + nameSize * 0.34 - 1
 	};
 }
 

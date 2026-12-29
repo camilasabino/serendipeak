@@ -37,6 +37,8 @@ export interface TerrainCameraPose {
 	dropMeters: number | null;
 	framingX: number;
 	framingY: number;
+	/** The curated height in the frame, kept while the stage's controls hold the summit lower. */
+	curatedFramingY?: number;
 	source: 'terrain' | 'fallback' | 'curated';
 }
 
@@ -248,13 +250,38 @@ async function sampleFraming(query: TerrainCameraQuery): Promise<CachedFraming |
 	}
 }
 
+/** Some air under the controls, and the summit's sign on its leader. */
+const SIGN_ROOM_PIXELS = 12 + 72;
+
+/**
+ * A curated view may set the summit so high that its sign lands under the controls along the top
+ * edge, most of all in a phone's landscape window. The summit then stands as high as it can with its
+ * sign clear of them.
+ */
+export function clearFramingY(
+	framingY: number,
+	stageHeight: number,
+	controlsBottom: number | undefined
+): number {
+	if (controlsBottom === undefined || !(stageHeight > 0)) {
+		return framingY;
+	}
+
+	return Math.min(framingY, 1 - (2 * (controlsBottom + SIGN_ROOM_PIXELS)) / stageHeight);
+}
+
 export function poseForStage(
 	pose: TerrainCameraPose,
 	stageWidth: number,
-	stageHeight: number
+	stageHeight: number,
+	controlsBottom?: number
 ): TerrainCameraPose {
+	const curatedFramingY = pose.curatedFramingY ?? pose.framingY;
+	const framingY = clearFramingY(curatedFramingY, stageHeight, controlsBottom);
+
 	return {
 		...pose,
+		...(framingY !== pose.framingY && { framingY, curatedFramingY }),
 		rangeMeters: pose.baseRangeMeters * stageAspectScale(stageWidth, stageHeight)
 	};
 }

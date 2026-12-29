@@ -309,7 +309,7 @@ describe('atlas panel', () => {
 				.filter(({ href }) => href.startsWith('/mountains/'))
 				.map(({ href }) => href)
 		).toEqual(['/mountains/aconcagua', '/mountains/fitz-roy']);
-		expect(html).toContain('Argentina and Chile · 3,405 m');
+		expect(textsOf(html, 'a').at(-1)).toContain('Argentina and Chile · 3,405 m');
 	});
 
 	it('keeps the introduction for the first level, and shrinks the name to a label beyond it', () => {

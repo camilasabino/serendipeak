@@ -11,7 +11,8 @@ import {
 	framesPass,
 	globePosition,
 	liveViewers,
-	test
+	test,
+	unfoldControls
 } from './support/stage';
 import { MAPTERHORN_TILES } from './support/mapterhornTile';
 import { FLAT_STYLE, STYLE_URL, type Point } from './support/topoMap';
@@ -45,11 +46,14 @@ async function frameOf(page: Page) {
 	return (await canvas(page).boundingBox())!;
 }
 
-/** A page point at fractions of the canvas, kept to whole pixels. */
+/** A page point at fractions of the part of the canvas no floating sheet covers, in whole pixels. */
 async function at(page: Page, fx: number, fy: number): Promise<Point> {
 	const box = await frameOf(page);
+	const sheet = await page.locator('#stage-details').boundingBox();
+	const covered = sheet && sheet.y < box.y + box.height ? box.x + box.width - sheet.x : 0;
+	const free = covered < box.width ? box.width - covered : box.width;
 
-	return { x: Math.round(box.x + box.width * fx), y: Math.round(box.y + box.height * fy) };
+	return { x: Math.round(box.x + free * fx), y: Math.round(box.y + box.height * fy) };
 }
 
 /** Waits until the mark is drawn within 2 px of a page point: the pick and the anchor agree. */
@@ -226,7 +230,7 @@ test.describe('@webgl @lifecycle Point info on the 3D stage', () => {
 		await expect(menu(page)).toHaveCount(0);
 		await expect(stage(page).getByText('Coordinates copied')).toBeVisible();
 		const copied = await page.evaluate(() => navigator.clipboard.readText());
-		expect(copied).toMatch(/^-3\d\.\d{5}, -70\.\d{5}$/);
+		expect(copied).toMatch(/^-3\d\.\d{5}, -(69|70)\.\d{5}$/);
 		await expect(card(page)).toHaveCount(0);
 		expect(await mark(page)).toBeNull();
 		expect(tiles).toEqual([]);
@@ -288,7 +292,7 @@ test.describe('@webgl @lifecycle Point info on the 3D stage', () => {
 		});
 
 		await test.step('fullscreen keeps the place and dismisses the menu', async () => {
-			await rightClick(page, await at(page, 0.4, 0.7));
+			await rightClick(page, await at(page, 0.6, 0.75));
 			await expect(menu(page)).toBeVisible();
 			await stage(page).getByRole('button', { name: 'Enter fullscreen' }).click();
 			await expect(menu(page)).toHaveCount(0);
@@ -433,6 +437,7 @@ test.describe('@webgl @lifecycle Point info on the 3D stage by touch', () => {
 		test.setTimeout(150_000);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openMountain(page);
+		await unfoldControls(page);
 		await toggle(page).tap();
 		const cdp = await page.context().newCDPSession(page);
 		const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: Point[]) =>
@@ -497,6 +502,9 @@ test.describe('@webgl Point info layout', () => {
 		test(`keeps the controls apart at ${viewport.width}x${viewport.height}`, async ({ page }) => {
 			await page.setViewportSize(viewport);
 			await openMountain(page);
+			if (viewport !== DESKTOP) {
+				await unfoldControls(page);
+			}
 			await toggle(page).click();
 			await card(page).getByRole('button', { name: 'Use map center' }).click();
 			await expect(card(page)).toContainText('1,500 m');

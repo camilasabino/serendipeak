@@ -1,4 +1,4 @@
-/* The globe's atlas dot, drawn as vectors from its one definition: the red disc, snow ring and
+/* The globe's atlas dot, drawn as vectors from its one definition: the disc, snow ring and
    basalt halo, which no symbol of the base map wears. Marks let every pointer through, so the map
    hears each press and every drag pans it. */
 .mark {
@@ -35,15 +35,15 @@
 	height: 1.75rem;
 	padding: 0 0.4rem;
 	border: 2px solid;
-	border-radius: 999px;
+	border-radius: var(--sp-radius-full);
 	background: var(--sp-basalt);
 	box-shadow:
 		0 0 0 1px var(--sp-snow),
 		0 2px 6px -1px rgb(0 0 0 / 60%);
 	color: var(--sp-snow);
 	font-family: var(--sp-face-ui);
-	font-size: 0.8125rem;
-	font-weight: 600;
+	font-size: var(--sp-size-caption);
+	font-weight: var(--sp-weight-strong);
 	font-variant-numeric: tabular-nums;
 	line-height: 1;
 }
@@ -64,24 +64,26 @@
 .preview {
 	position: absolute;
 	display: flex;
-	align-items: baseline;
 	gap: 0.4rem;
-	padding: 0.35rem 0.55rem;
-	border: 1px solid var(--sp-chip-rule);
-	border-radius: 6px;
-	background: color-mix(in srgb, var(--sp-basalt) 88%, transparent);
-	box-shadow: 0 2px 8px -2px rgb(0 0 0 / 50%);
+	box-shadow: var(--sp-shadow-mark);
 	white-space: nowrap;
 	font-family: var(--sp-face-ui);
 	line-height: 1.15;
 	pointer-events: none;
+	box-sizing: border-box;
+	align-items: center;
+	height: 1.5rem;
+	padding: 0 var(--sp-space-2h);
+	border: 0;
+	border-radius: var(--sp-radius-full);
+	background: var(--sp-basalt);
 }
 
 .label {
-	bottom: 0.625rem;
 	left: 0;
 	visibility: hidden;
 	transform: translateX(-50%);
+	bottom: 9px;
 }
 
 .mark[data-labelled] .label {
@@ -92,6 +94,8 @@
 	z-index: 2;
 	top: 0;
 	left: 0;
+	height: 2rem;
+	padding: 0 var(--sp-space-3);
 }
 
 .preview[hidden] {
@@ -99,17 +103,26 @@
 }
 
 .name {
-	color: var(--sp-geo-label);
-	font-size: 0.8125rem;
-	font-weight: 600;
+	color: var(--sp-text);
+	font-size: var(--sp-size-caption);
+	font-weight: var(--sp-weight-heading);
 }
 
 .elevation {
-	color: var(--sp-geo-elevation);
-	font-size: 0.75rem;
+	color: var(--sp-text-figure);
 	font-variant-numeric: tabular-nums;
+	font-size: var(--sp-size-caption);
+	font-weight: var(--sp-weight-strong);
 }
 
 .pointing :global(.maplibregl-canvas) {
 	cursor: pointer;
+}
+
+.preview .name {
+	font-size: var(--sp-size-small);
+}
+
+.preview .elevation {
+	font-size: var(--sp-size-caption);
 }

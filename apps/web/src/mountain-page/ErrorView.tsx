@@ -2,8 +2,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useState } from 'react';
 import { useCopy } from '../i18n/catalog';
-import { ContourMotif } from '../shell/ContourMotif';
-import { ERROR_CONTOURS } from '../shell/contourPatterns';
+import { ReliefMotif } from '../relief/ReliefMotif';
 import styles from './ErrorView.module.css';
 import { PAGE_COPY, type ErrorContent } from './pageCopy';
 
@@ -53,7 +52,7 @@ export function ErrorView({ content }: { content: ErrorContent }) {
 					)}
 				</div>
 			</section>
-			<ContourMotif pattern={ERROR_CONTOURS} align="center" className={styles.motif} />
+			<ReliefMotif className={styles.motif} />
 		</main>
 	);
 }

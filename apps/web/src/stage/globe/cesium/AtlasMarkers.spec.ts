@@ -2,7 +2,7 @@ import * as cesium from 'cesium';
 import { describe, expect, it, vi } from 'vitest';
 import { ATLAS_MARKER_STYLE, type AtlasMarker, type ScreenBox } from '../atlasMarkers';
 import { LABEL_DECLUTTER } from '../labelDeclutter';
-import { CONTROL_GUTTER_REM, MARKER_LABEL_PLATE, SUMMIT_MARKER_STYLE } from '../marker';
+import { CONTROL_GUTTER_REM, SUMMIT_MARKER_STYLE, type SummitSprite } from '../marker';
 import { MARKER_HIT, resolveMarkerHit } from '../markerHits';
 import { ATLAS_LAYER_NAME, AtlasMarkers } from './AtlasMarkers';
 import type { CesiumModule } from './CesiumModule';
@@ -54,11 +54,24 @@ const CERRO_TORRE: AtlasMarker = {
 	elevationMeters: 3133
 };
 
-// Close to the system face at 13 px: decluttering only needs plates of a realistic size.
+// Close to the plate's face at 13 px: decluttering only needs plates of a realistic size.
 const CHARACTER_PIXELS = 7;
-const TEXT_HEIGHT_PIXELS = 13;
-function measureText(text: string) {
-	return { width: text.length * CHARACTER_PIXELS, height: TEXT_HEIGHT_PIXELS };
+const PLATE_HEIGHT = 24;
+const PLATE_INSET = 6;
+
+function plateSprite(name: string, ratio: number): SummitSprite {
+	return {
+		image: `plate:${name}@${ratio}`,
+		width: name.length * CHARACTER_PIXELS + 20 + 2 * PLATE_INSET,
+		height: PLATE_HEIGHT + 2 * PLATE_INSET,
+		bottomInset: PLATE_INSET
+	};
+}
+
+// Settles as soon as it is asked for, so what the labels make room for can be read straight after a
+// pass; a plate drawn later has its own tests.
+function atOnce(sprite: SummitSprite): Promise<SummitSprite> {
+	return { then: (land: (sprite: SummitSprite) => void) => land(sprite) } as never;
 }
 
 const PILL_WIDTH = 160;
@@ -87,6 +100,7 @@ function fakeSprites() {
 
 	return {
 		dot: vi.fn(dotSprite),
+		namePlate: vi.fn((name: string, ratio: number) => atOnce(plateSprite(name, ratio))),
 		pill,
 		holdPills: () => {
 			hold = true;
@@ -153,7 +167,7 @@ function pinhole(camera: FakeCamera, canvas: { clientWidth: number; clientHeight
 	};
 }
 
-function setup(canvasWidth = 800) {
+function setup(canvasWidth = 800, reserved?: () => readonly ScreenBox[]) {
 	const camera: FakeCamera = {
 		positionWC: new Cartesian3(),
 		directionWC: new Cartesian3(),
@@ -162,13 +176,15 @@ function setup(canvasWidth = 800) {
 	lookDown(camera, 20, 10, 11_000_000);
 	const canvas = { width: canvasWidth, clientWidth: 800, clientHeight: 600 };
 	let destroyed = false;
+	const requestRender = vi.fn();
 	const viewer = {
 		camera,
 		entities: new EntityCollection(),
 		dataSources: new DataSourceCollection(),
 		scene: {
 			canvas,
-			globe: { ellipsoid: Ellipsoid.WGS84, depthTestAgainstTerrain: false }
+			globe: { ellipsoid: Ellipsoid.WGS84, depthTestAgainstTerrain: false },
+			requestRender
 		},
 		isDestroyed: () => destroyed
 	};
@@ -185,9 +201,9 @@ function setup(canvasWidth = 800) {
 	const markers = new AtlasMarkers(cesium as unknown as CesiumModule, viewer as never, {
 		listen,
 		project,
-		measureText,
 		sprites,
-		refreshed
+		refreshed,
+		reserved
 	});
 
 	return {
@@ -199,6 +215,7 @@ function setup(canvasWidth = 800) {
 		listeners,
 		project,
 		refreshed,
+		requestRender,
 		sprites,
 		/** What the scene's view-change listener does after the camera moved or the canvas resized. */
 		viewChanged: () => [...listeners].forEach((listener) => listener()),
@@ -208,6 +225,8 @@ function setup(canvasWidth = 800) {
 		layer: () => viewer.dataSources.getByName(ATLAS_LAYER_NAME)[0],
 		entity: (slug: string) =>
 			viewer.dataSources.getByName(ATLAS_LAYER_NAME)[0]?.entities.getById(slug),
+		plate: (slug: string) =>
+			viewer.dataSources.getByName(ATLAS_LAYER_NAME)[0]?.entities.getById(`${slug} name`),
 		visible: () =>
 			markers
 				.read()!
@@ -228,7 +247,7 @@ describe('AtlasMarkers layer', () => {
 		expect(markers.read()).toMatchObject({ shown: false, layers: 0, entities: 0, markers: [] });
 	});
 
-	it('adds one entity per marker, keyed by slug, in its own data source', async () => {
+	it('adds a dot and a name plate per marker, keyed by slug, in its own data source', async () => {
 		const { markers, viewer, layer } = setup();
 
 		markers.set([OLYMPUS, ACONCAGUA, MONT_BLANC]);
@@ -239,12 +258,19 @@ describe('AtlasMarkers layer', () => {
 			layer()!
 				.entities.values.map((entity) => entity.id)
 				.sort()
-		).toEqual(['aconcagua', 'mont-blanc', 'mount-olympus']);
+		).toEqual([
+			'aconcagua',
+			'aconcagua name',
+			'mont-blanc',
+			'mont-blanc name',
+			'mount-olympus',
+			'mount-olympus name'
+		]);
 		expect(viewer.entities.values).toHaveLength(0);
 		expect(markers.read()).toMatchObject({ shown: true, layers: 1, entities: 3 });
 	});
 
-	it('places each marker at its catalog elevation, unclamped, with no depth override', async () => {
+	it('places each marker at its catalog elevation, unclamped, with no depth override on its dot', async () => {
 		const { markers, entity } = setup();
 
 		markers.set([MONT_BLANC]);
@@ -255,22 +281,86 @@ describe('AtlasMarkers layer', () => {
 			Cartesian3.fromDegrees(MONT_BLANC.longitude, MONT_BLANC.latitude, MONT_BLANC.elevationMeters)
 		);
 		expect(marker.billboard!.heightReference!.getValue(NOW)).toBe(cesium.HeightReference.NONE);
-		expect(marker.label!.heightReference!.getValue(NOW)).toBe(cesium.HeightReference.NONE);
 		expect(marker.billboard!.disableDepthTestDistance).toBeUndefined();
-		expect(marker.label!.disableDepthTestDistance).toBeUndefined();
 	});
 
-	it('labels a marker with its name only, within the label distance', async () => {
-		const { markers, entity } = setup();
+	it('names a marker on a plate at the same place, which terrain in front never cuts', async () => {
+		const { markers, camera, viewChanged, entity, plate, sprites } = setup();
+		markers.set([MONT_BLANC]);
+		await attached();
+		expect(sprites.namePlate).not.toHaveBeenCalled();
+
+		lookDown(camera, MONT_BLANC.latitude, MONT_BLANC.longitude, 300_000);
+		viewChanged();
+
+		const name = plate(MONT_BLANC.slug)!;
+		expect(name.label).toBeUndefined();
+		expect(name.position!.getValue(NOW)).toEqual(entity(MONT_BLANC.slug)!.position!.getValue(NOW));
+		expect(name.billboard!.image!.getValue(NOW)).toBe('plate:Mont Blanc@1');
+		expect(name.billboard!.heightReference!.getValue(NOW)).toBe(cesium.HeightReference.NONE);
+		expect(name.billboard!.disableDepthTestDistance!.getValue(NOW)).toBe(Number.POSITIVE_INFINITY);
+	});
+
+	it('draws each plate once, when its name first comes within the label distance', async () => {
+		const { markers, camera, viewChanged, sprites } = setup();
+		markers.set([MONT_BLANC, OLYMPUS]);
+		await attached();
+
+		for (const height of [300_000, 11_000_000, 200_000]) {
+			lookDown(camera, MONT_BLANC.latitude, MONT_BLANC.longitude, height);
+			viewChanged();
+		}
+
+		expect(sprites.namePlate.mock.calls).toEqual([['Mont Blanc', 1]]);
+	});
+
+	it('shows a plate that took a while to draw, unless its name changed meanwhile', async () => {
+		const { markers, camera, viewChanged, plate, sprites } = setup();
+		const waiting: ((sprite: SummitSprite) => void)[] = [];
+		sprites.namePlate.mockImplementation(() => new Promise((land) => waiting.push(land)));
+		lookDown(camera, MONT_BLANC.latitude, MONT_BLANC.longitude, 300_000);
+		markers.set([MONT_BLANC]);
+		await attached();
+		expect(markers.read()!.markers[0]).toMatchObject({ visible: true, labelShown: false });
+
+		markers.set([{ ...MONT_BLANC, name: 'Monte Bianco' }]);
+		waiting[0]!(plateSprite('Mont Blanc', 1));
+		await attached();
+		expect(plate(MONT_BLANC.slug)!.show).toBe(false);
+
+		waiting[1]!(plateSprite('Monte Bianco', 1));
+		await attached();
+		expect(plate(MONT_BLANC.slug)!.show).toBe(true);
+		expect(plate(MONT_BLANC.slug)!.billboard!.image!.getValue(NOW)).toBe('plate:Monte Bianco@1');
+		viewChanged();
+		expect(waiting).toHaveLength(2);
+	});
+
+	it('leaves the dot alone when its plate cannot be drawn', async () => {
+		const { markers, camera, visible, sprites } = setup();
+		sprites.namePlate.mockImplementation(() => Promise.reject(new Error('no canvas')));
+		lookDown(camera, MONT_BLANC.latitude, MONT_BLANC.longitude, 300_000);
 
 		markers.set([MONT_BLANC]);
 		await attached();
 
-		const label = entity(MONT_BLANC.slug)!.label!;
-		expect(label.text!.getValue(NOW)).toBe('Mont Blanc');
-		expect(label.distanceDisplayCondition!.getValue(NOW)).toEqual(
-			new cesium.DistanceDisplayCondition(0, ATLAS_MARKER_STYLE.labelMaxMeters)
-		);
+		expect(visible()).toEqual([MONT_BLANC.slug]);
+		expect(markers.read()!.markers[0]!.labelShown).toBe(false);
+	});
+
+	it('keeps names off the controls and panels over the stage', async () => {
+		let boxes: ScreenBox[] = [];
+		const { markers, camera, viewChanged } = setup(800, () => boxes);
+		lookDown(camera, MONT_BLANC.latitude, MONT_BLANC.longitude, 300_000);
+		markers.set([MONT_BLANC]);
+		await attached();
+		const [free] = markers.read()!.markers;
+		expect(free!.labelShown).toBe(true);
+
+		boxes = [free!.label!];
+		viewChanged();
+
+		expect(markers.read()!.markers[0]).toMatchObject({ visible: true, labelSuppressed: true });
 	});
 
 	it('draws every marker the same: one shared resting dot sprite, no point', async () => {
@@ -293,28 +383,6 @@ describe('AtlasMarkers layer', () => {
 			);
 		}
 		expect(new Set(sprites.dot.mock.calls.map(([state]) => state))).toEqual(new Set(['rest']));
-	});
-
-	it('sets each label on a dark plate with light text, and fades it in with distance', async () => {
-		const { markers, entity } = setup();
-
-		markers.set([MONT_BLANC]);
-		await attached();
-
-		const label = entity(MONT_BLANC.slug)!.label!;
-		const plate = label.backgroundColor!.getValue(NOW) as cesium.Color;
-		expect(label.showBackground!.getValue(NOW)).toBe(true);
-		expect(plate.alpha).toBeGreaterThanOrEqual(0.75);
-		expect(plate.alpha).toBeLessThanOrEqual(0.8);
-		expect(Math.max(plate.red, plate.green, plate.blue)).toBeLessThan(0.1);
-		expect((label.fillColor!.getValue(NOW) as cesium.Color).red).toBeGreaterThan(0.9);
-		expect(plate).toEqual(
-			cesium.Color.fromCssColorString(MARKER_LABEL_PLATE.color).withAlpha(MARKER_LABEL_PLATE.alpha)
-		);
-		expect(label.translucencyByDistance!.getValue(NOW)).toEqual(
-			new cesium.NearFarScalar(0, 1, ATLAS_MARKER_STYLE.labelMaxMeters, 1)
-		);
-		expect(ATLAS_MARKER_STYLE.labelFullMeters).toBeLessThan(ATLAS_MARKER_STYLE.labelMaxMeters);
 	});
 
 	it('shows an empty layer for an empty index', async () => {
@@ -459,20 +527,39 @@ describe('AtlasMarkers visibility', () => {
 });
 
 describe('AtlasMarkers label work', () => {
-	const labelShown = (entity: cesium.Entity | undefined) => entity!.label!.show!.getValue(NOW);
+	const labelShown = (plate: cesium.Entity | undefined) => plate!.show;
+
+	it('gives way to a surface opened while the view rests, and draws that change', async () => {
+		let covering: ScreenBox[] = [];
+		const { markers, camera, viewChanged, plate, requestRender } = setup(800, () => covering);
+		markers.set([MONT_BLANC]);
+		await attached();
+		lookDown(camera, MONT_BLANC.latitude, MONT_BLANC.longitude, 300_000);
+		viewChanged();
+		expect(labelShown(plate(MONT_BLANC.slug))).toBe(true);
+
+		covering = [{ left: 0, top: 0, right: 800, bottom: 600 }];
+		markers.relayout();
+		expect(labelShown(plate(MONT_BLANC.slug))).toBe(false);
+
+		covering = [];
+		markers.relayout();
+		expect(labelShown(plate(MONT_BLANC.slug))).toBe(true);
+		expect(requestRender).toHaveBeenCalledTimes(2);
+	});
 
 	describe('label opacity', () => {
 		// The pair Cesium evaluates on the GPU holds one value at every distance, so what it draws is
 		// what the pass chose, not Cesium's own curve.
-		const opacityOf = (entity: cesium.Entity) => {
-			const pair = entity.label!.translucencyByDistance!.getValue(NOW) as cesium.NearFarScalar;
+		const opacityOf = (plate: cesium.Entity) => {
+			const pair = plate.billboard!.translucencyByDistance!.getValue(NOW) as cesium.NearFarScalar;
 			expect(pair.nearValue).toBe(pair.farValue);
 
 			return pair.nearValue;
 		};
 
 		it('draws a label opaque up to its full distance and fades it evenly after', async () => {
-			const { markers, camera, viewChanged, entity } = setup();
+			const { markers, camera, viewChanged, plate } = setup();
 			markers.set([MONT_BLANC]);
 			await attached();
 			const { labelFullMeters, labelMaxMeters, labelMinAlpha } = ATLAS_MARKER_STYLE;
@@ -487,15 +574,15 @@ describe('AtlasMarkers label work', () => {
 			};
 
 			lookFrom(labelFullMeters - 1);
-			expect(opacityOf(entity(MONT_BLANC.slug)!)).toBe(1);
+			expect(opacityOf(plate(MONT_BLANC.slug)!)).toBe(1);
 			expect(markers.read()!.markers[0]!.labelOpacity).toBe(1);
 
 			const ramp = labelMaxMeters - labelFullMeters;
 			const drawn = [0.25, 0.5, 0.75].map((share) => {
 				lookFrom(labelFullMeters + share * ramp);
-				expect(labelShown(entity(MONT_BLANC.slug))).toBe(true);
+				expect(labelShown(plate(MONT_BLANC.slug))).toBe(true);
 
-				return opacityOf(entity(MONT_BLANC.slug)!);
+				return opacityOf(plate(MONT_BLANC.slug)!);
 			});
 
 			expect(drawn).toEqual([0.75, 0.5, 0.25]);
@@ -503,7 +590,7 @@ describe('AtlasMarkers label work', () => {
 		});
 
 		it('gives a label that returns its opacity before it shows again', async () => {
-			const { markers, camera, viewChanged, entity } = setup();
+			const { markers, camera, viewChanged, plate } = setup();
 			markers.set([MONT_BLANC]);
 			await attached();
 			const { labelFullMeters, labelMaxMeters } = ATLAS_MARKER_STYLE;
@@ -518,17 +605,17 @@ describe('AtlasMarkers label work', () => {
 			};
 
 			lookFrom((labelFullMeters + labelMaxMeters) / 2);
-			expect(opacityOf(entity(MONT_BLANC.slug)!)).toBe(0.5);
+			expect(opacityOf(plate(MONT_BLANC.slug)!)).toBe(0.5);
 			lookFrom(labelMaxMeters + 10_000);
-			expect(labelShown(entity(MONT_BLANC.slug))).toBe(false);
+			expect(labelShown(plate(MONT_BLANC.slug))).toBe(false);
 
 			lookFrom(300_000);
-			expect(labelShown(entity(MONT_BLANC.slug))).toBe(true);
-			expect(opacityOf(entity(MONT_BLANC.slug)!)).toBe(1);
+			expect(labelShown(plate(MONT_BLANC.slug))).toBe(true);
+			expect(opacityOf(plate(MONT_BLANC.slug)!)).toBe(1);
 		});
 
 		it('writes the opacity only when its step changes', async () => {
-			const { markers, camera, viewChanged, entity } = setup();
+			const { markers, camera, viewChanged, plate } = setup();
 			markers.set([MONT_BLANC]);
 			await attached();
 			const { labelFullMeters, labelMaxMeters } = ATLAS_MARKER_STYLE;
@@ -540,7 +627,7 @@ describe('AtlasMarkers label work', () => {
 				range + MONT_BLANC.elevationMeters
 			);
 			viewChanged();
-			const written = entity(MONT_BLANC.slug)!.label!.translucencyByDistance;
+			const written = plate(MONT_BLANC.slug)!.billboard!.translucencyByDistance;
 
 			lookDown(
 				camera,
@@ -550,37 +637,37 @@ describe('AtlasMarkers label work', () => {
 			);
 			viewChanged();
 
-			expect(entity(MONT_BLANC.slug)!.label!.translucencyByDistance).toBe(written);
+			expect(plate(MONT_BLANC.slug)!.billboard!.translucencyByDistance).toBe(written);
 		});
 	});
 
 	it('switches no label on from the overview, where none could be read', async () => {
-		const { markers, entity } = setup();
+		const { markers, plate } = setup();
 
 		markers.set([OLYMPUS, ACONCAGUA]);
 		await attached();
 
-		expect(labelShown(entity(OLYMPUS.slug))).toBe(false);
-		expect(labelShown(entity(ACONCAGUA.slug))).toBe(false);
+		expect(labelShown(plate(OLYMPUS.slug))).toBe(false);
+		expect(labelShown(plate(ACONCAGUA.slug))).toBe(false);
 	});
 
 	it('switches a label on within its distance and off again beyond it', async () => {
-		const { markers, camera, viewChanged, entity } = setup();
+		const { markers, camera, viewChanged, plate } = setup();
 		markers.set([MONT_BLANC, OLYMPUS]);
 		await attached();
 
 		lookDown(camera, MONT_BLANC.latitude, MONT_BLANC.longitude, 300_000);
 		viewChanged();
-		expect(labelShown(entity(MONT_BLANC.slug))).toBe(true);
-		expect(labelShown(entity(OLYMPUS.slug))).toBe(false);
+		expect(labelShown(plate(MONT_BLANC.slug))).toBe(true);
+		expect(labelShown(plate(OLYMPUS.slug))).toBe(false);
 
 		lookDown(camera, MONT_BLANC.latitude, MONT_BLANC.longitude, 2_000_000);
 		viewChanged();
-		expect(labelShown(entity(MONT_BLANC.slug))).toBe(false);
+		expect(labelShown(plate(MONT_BLANC.slug))).toBe(false);
 	});
 
 	it('names a marker across the whole fade ramp and not beyond it', async () => {
-		const { markers, camera, viewChanged, entity } = setup();
+		const { markers, camera, viewChanged, plate } = setup();
 		markers.set([MONT_BLANC]);
 		await attached();
 		const { labelFullMeters, labelMaxMeters } = ATLAS_MARKER_STYLE;
@@ -593,16 +680,16 @@ describe('AtlasMarkers label work', () => {
 				range + MONT_BLANC.elevationMeters
 			);
 			viewChanged();
-			expect(labelShown(entity(MONT_BLANC.slug))).toBe(true);
+			expect(labelShown(plate(MONT_BLANC.slug))).toBe(true);
 		}
 
 		lookDown(camera, MONT_BLANC.latitude, MONT_BLANC.longitude, labelMaxMeters + 10_000);
 		viewChanged();
-		expect(labelShown(entity(MONT_BLANC.slug))).toBe(false);
+		expect(labelShown(plate(MONT_BLANC.slug))).toBe(false);
 	});
 
 	it('leaves a label too faint to read out of the layout and out of reach, the marker still pressable', async () => {
-		const { markers, camera, viewChanged, entity } = setup();
+		const { markers, camera, viewChanged, plate } = setup();
 		markers.set([MONT_BLANC]);
 		await attached();
 		const { labelFullMeters, labelMaxMeters, labelMinAlpha } = ATLAS_MARKER_STYLE;
@@ -628,11 +715,11 @@ describe('AtlasMarkers label work', () => {
 		expect(reading.label).toBeUndefined();
 		expect(markers.targets.map((target) => target.slug)).toEqual([MONT_BLANC.slug]);
 		expect(markers.targets[0]!.label).toBeUndefined();
-		expect(labelShown(entity(MONT_BLANC.slug))).toBe(false);
+		expect(labelShown(plate(MONT_BLANC.slug))).toBe(false);
 	});
 
 	it('switches off the label of a marker that leaves the view, however close', async () => {
-		const { markers, camera, canvas, viewChanged, entity } = setup();
+		const { markers, camera, canvas, viewChanged, plate } = setup();
 		markers.set([MONT_BLANC]);
 		await attached();
 		lookDown(camera, MONT_BLANC.latitude, MONT_BLANC.longitude, 300_000);
@@ -641,13 +728,13 @@ describe('AtlasMarkers label work', () => {
 		canvas.clientWidth = 0;
 		viewChanged();
 
-		expect(labelShown(entity(MONT_BLANC.slug))).toBe(false);
+		expect(labelShown(plate(MONT_BLANC.slug))).toBe(false);
 	});
 });
 
 describe('AtlasMarkers index updates', () => {
 	it('keeps unchanged entities, edits changed ones and removes the ones that left', async () => {
-		const { markers, entity, layer } = setup();
+		const { markers, entity, plate, layer } = setup();
 		markers.set([OLYMPUS, ACONCAGUA, MONT_BLANC]);
 		await attached();
 		const kept = entity(OLYMPUS.slug);
@@ -661,11 +748,15 @@ describe('AtlasMarkers index updates', () => {
 		expect(
 			layer()!
 				.entities.values.map((value) => value.id)
+				.filter((id) => !id.endsWith(' name'))
 				.sort()
 		).toEqual(['mont-blanc', 'mount-olympus', 'mytikas']);
+		expect(plate(ACONCAGUA.slug)).toBeUndefined();
 		expect(entity(OLYMPUS.slug)).toBe(kept);
 		expect(entity(MONT_BLANC.slug)).toBe(edited);
-		expect(edited!.label!.text!.getValue(NOW)).toBe('Monte Bianco');
+		expect(plate(MONT_BLANC.slug)!.position!.getValue(NOW)).toEqual(
+			edited!.position!.getValue(NOW)
+		);
 		expect(edited!.position!.getValue(NOW)).toEqual(
 			Cartesian3.fromDegrees(MONT_BLANC.longitude, MONT_BLANC.latitude, 4805)
 		);
@@ -841,7 +932,7 @@ describe('AtlasMarkers close summits', () => {
 	});
 
 	it('names only the higher summit while their labels would overlap, and draws both points', async () => {
-		const { markers, camera, viewChanged, entity } = setup();
+		const { markers, camera, viewChanged, plate } = setup();
 		markers.set(PAIR);
 		await attached();
 
@@ -852,7 +943,7 @@ describe('AtlasMarkers close summits', () => {
 		expect([torre.visible, roy.visible]).toEqual([true, true]);
 		expect([roy.labelShown, torre.labelShown]).toEqual([true, false]);
 		expect(torre.labelSuppressed).toBe(true);
-		expect(entity('cerro-torre')!.label!.show!.getValue(NOW)).toBe(false);
+		expect(plate('cerro-torre')!.show).toBe(false);
 		expect(
 			Math.hypot(roy.window!.x - torre.window!.x, roy.window!.y - torre.window!.y)
 		).toBeGreaterThan(ATLAS_MARKER_STYLE.pointPixelSize);
@@ -1121,16 +1212,16 @@ describe('AtlasMarkers label declutter', () => {
 		}
 	});
 
-	it('switches a suppressed label off on the entity, so it builds no glyphs', async () => {
-		const { markers, camera, viewChanged, entity } = setup();
+	it('hides the plate of a suppressed label', async () => {
+		const { markers, camera, viewChanged, plate } = setup();
 		markers.set(PAIR);
 		await attached();
 
 		lookDown(camera, MIDPOINT.latitude, MIDPOINT.longitude, 150_000);
 		viewChanged();
 
-		expect(entity('fitz-roy')!.label!.show!.getValue(NOW)).toBe(true);
-		expect(entity('cerro-torre')!.label!.show!.getValue(NOW)).toBe(false);
+		expect(plate('fitz-roy')!.show).toBe(true);
+		expect(plate('cerro-torre')!.show).toBe(false);
 	});
 
 	it('restores a suppressed label once its neighbour leaves the view', async () => {
@@ -1228,7 +1319,7 @@ describe('AtlasMarkers emphasis', () => {
 			cesium.HeightReference.NONE
 		);
 		expect(markers.read()).toMatchObject({ entities: 1 });
-		expect(layer()!.entities.values.filter((e) => e.id !== 'atlas-preview')).toHaveLength(1);
+		expect(layer()!.entities.values.filter((e) => e.id !== 'atlas-preview')).toHaveLength(2);
 	});
 
 	it('drops the emphasis when the layer is hidden', async () => {
@@ -1407,7 +1498,7 @@ describe('AtlasMarkers preview', () => {
 		expect(markers.read()!.preview).toBeUndefined();
 		expect(previewEntity(entity).show).toBe(false);
 		expect(layer()!.entities.values.filter((e) => e.id === 'atlas-preview')).toHaveLength(1);
-		expect(layer()!.entities.values).toHaveLength(3);
+		expect(layer()!.entities.values).toHaveLength(5);
 	});
 
 	it('drops a pill that finishes drawing after another marker was asked for', async () => {
@@ -1582,7 +1673,7 @@ describe('AtlasMarkers unit system', () => {
 		expect(preview(entity)).toBe(pill);
 		expect(pill.show).toBe(true);
 		expect(entity(OLYMPUS.slug)).toBe(dot);
-		expect(layer()!.entities.values).toHaveLength(3);
+		expect(layer()!.entities.values).toHaveLength(5);
 		expect(sprites.dot.mock.calls).toHaveLength(dots);
 
 		const after = markers.read()!;
@@ -1894,41 +1985,27 @@ describe('AtlasMarkers refresh listener', () => {
 });
 
 describe('AtlasMarkers pixel density', () => {
-	const labelOf = (entity: cesium.Entity) => entity.label!;
 	const value = <T>(property: cesium.Property | undefined) => property!.getValue(NOW) as T;
 
-	it('draws labels at the size and padding the CSS pixels ask for on a standard display', async () => {
-		const { markers, entity } = setup();
+	it('hands each plate its CSS size, its foot at the same height whatever density it was drawn at', async () => {
+		for (const [canvasWidth, ratio] of [
+			[800, 1],
+			[1600, 2]
+		] as const) {
+			const { markers, camera, plate } = setup(canvasWidth);
+			lookDown(camera, OLYMPUS.latitude, OLYMPUS.longitude, 300_000);
 
-		markers.set([OLYMPUS]);
-		await attached();
+			markers.set([OLYMPUS]);
+			await attached();
 
-		const label = labelOf(entity(OLYMPUS.slug)!);
-		expect(value<string>(label.font)).toBe(ATLAS_MARKER_STYLE.labelFont);
-		expect(value<number>(label.scale)).toBe(1);
-		expect(value<number>(label.outlineWidth)).toBe(ATLAS_MARKER_STYLE.labelOutlinePixels);
-		expect(value<cesium.Cartesian2>(label.backgroundPadding)).toEqual(
-			new Cartesian2(MARKER_LABEL_PLATE.paddingPixels.x, MARKER_LABEL_PLATE.paddingPixels.y)
-		);
-	});
-
-	it('rasterizes labels at the pixel ratio and scales them back, so they keep their CSS size', async () => {
-		const { markers, entity } = setup(1600);
-
-		markers.set([OLYMPUS]);
-		await attached();
-
-		const label = labelOf(entity(OLYMPUS.slug)!);
-		expect(value<string>(label.font)).toBe('500 26px system-ui, sans-serif');
-		expect(value<number>(label.scale)).toBe(0.5);
-		expect(value<number>(label.outlineWidth)).toBe(ATLAS_MARKER_STYLE.labelOutlinePixels * 2);
-		expect(value<cesium.Cartesian2>(label.backgroundPadding)).toEqual(
-			new Cartesian2(MARKER_LABEL_PLATE.paddingPixels.x * 2, MARKER_LABEL_PLATE.paddingPixels.y * 2)
-		);
-		// Offsets are measured after scaling, so they stay as the CSS design has them.
-		expect(value<cesium.Cartesian2>(label.pixelOffset)).toEqual(
-			new Cartesian2(0, -ATLAS_MARKER_STYLE.labelOffsetPixels)
-		);
+			const { width, height } = plateSprite(OLYMPUS.name, ratio);
+			const name = plate(OLYMPUS.slug)!.billboard!;
+			expect(value<string>(name.image)).toBe(`plate:Mount Olympus@${ratio}`);
+			expect([value<number>(name.width), value<number>(name.height)]).toEqual([width, height]);
+			expect(value<cesium.Cartesian2>(name.pixelOffset)).toEqual(
+				new Cartesian2(0, PLATE_INSET - 9)
+			);
+		}
 	});
 
 	it('hands each dot its CSS size whatever density its image was drawn at', async () => {
@@ -1958,8 +2035,6 @@ describe('AtlasMarkers pixel density', () => {
 		const emphasized = entity(OLYMPUS.slug)!;
 		expect(value<string>(emphasized.billboard!.image)).toBe('dot:emphasized@2');
 		expect(value<string>(entity(ACONCAGUA.slug)!.billboard!.image)).toBe('dot:rest@2');
-		expect(value<string>(labelOf(emphasized).font)).toBe('500 26px system-ui, sans-serif');
-		expect(value<number>(labelOf(entity(ACONCAGUA.slug)!).scale)).toBe(0.5);
 		expect(sprites.pill).toHaveBeenLastCalledWith(
 			OLYMPUS.name,
 			expect.any(String),
@@ -1968,16 +2043,37 @@ describe('AtlasMarkers pixel density', () => {
 		);
 	});
 
+	it('redraws the plates in view when the density changes, keeping the old ones until then', async () => {
+		const { markers, camera, canvas, plate, sprites } = setup();
+		lookDown(camera, OLYMPUS.latitude, OLYMPUS.longitude, 300_000);
+		markers.set([OLYMPUS, ACONCAGUA]);
+		await attached();
+		let land!: (sprite: SummitSprite) => void;
+		sprites.namePlate.mockImplementation(() => new Promise((resolve) => (land = resolve)));
+
+		canvas.width = 1600;
+		markers.redrawForDensity();
+		expect(plate(OLYMPUS.slug)!.show).toBe(true);
+		expect(value<string>(plate(OLYMPUS.slug)!.billboard!.image)).toBe('plate:Mount Olympus@1');
+
+		land(plateSprite(OLYMPUS.name, 2));
+		await attached();
+		expect(value<string>(plate(OLYMPUS.slug)!.billboard!.image)).toBe('plate:Mount Olympus@2');
+		expect(sprites.namePlate.mock.calls).toEqual([
+			[OLYMPUS.name, 1],
+			[OLYMPUS.name, 2]
+		]);
+	});
+
 	it('does nothing once released', async () => {
-		const { markers, entity, canvas } = setup();
+		const { markers, canvas, sprites } = setup();
 
 		markers.set([OLYMPUS]);
 		await attached();
-		const label = labelOf(entity(OLYMPUS.slug)!);
 		markers.release();
 		canvas.width = 1600;
 		markers.redrawForDensity();
 
-		expect(value<number>(label.scale)).toBe(1);
+		expect(sprites.dot).not.toHaveBeenCalledWith('rest', 2);
 	});
 });

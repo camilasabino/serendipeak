@@ -1,4 +1,5 @@
 import { expect, test as base, type Page, type Route } from '@playwright/test';
+import { clearFramingY } from '../../../src/stage/globe/terrainCamera';
 import { fixture } from '../../ssr/support';
 import { FLAT_TERRAIN_TILE, MAPTERHORN_TILES } from './mapterhornTile';
 import { TERRAIN_LAYER, flatTerrainTile } from './terrain';
@@ -12,7 +13,7 @@ export interface CanonicalCamera {
 
 export interface CameraReading extends CanonicalCamera {
 	displayRangeMeters: number;
-	stage: { width: number; height: number };
+	stage: { width: number; height: number; controlsBottom?: number };
 }
 
 export interface ContractMountain {
@@ -132,7 +133,8 @@ export async function isolateStage(page: Page): Promise<StageProbe> {
 			body: flatTerrainTile(Number(level), Number(x), Number(y))
 		});
 	});
-	await page.route('https://api.cesium.com/v1/assets/3954/endpoint**', (route) =>
+	// Sentinel-2 for the public pages, World Imagery for the camera editor.
+	await page.route('https://api.cesium.com/v1/assets/{2,3954}/endpoint**', (route) =>
 		route.fulfill({
 			json: {
 				type: 'IMAGERY',
@@ -308,6 +310,12 @@ export async function expectReadyStage(page: Page) {
 	await expect(page.locator('main [role="alert"]')).toHaveCount(0);
 }
 
+/** Opens the group a phone's stage folds its secondary controls into. */
+export async function unfoldControls(page: Page) {
+	await page.getByRole('button', { name: 'More controls', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Fewer controls', exact: true })).toBeVisible();
+}
+
 export async function liveViewers(page: Page) {
 	return page.evaluate(() => ({
 		canvases: document.querySelectorAll('canvas').length,
@@ -367,7 +375,12 @@ export function poseDifference(
 		return 'no camera reading';
 	}
 	const framing = reading.framing ?? { x: 0, y: 0 };
-	const expected = canonical.framing ?? { x: 0, y: 0 };
+	const stored = canonical.framing ?? { x: 0, y: 0 };
+	// On a short stage the summit stands lower than stored, so its sign clears the controls.
+	const expected = {
+		x: stored.x,
+		y: clearFramingY(stored.y, reading.stage.height, reading.stage.controlsBottom)
+	};
 	const checks: [string, boolean][] = [
 		[
 			'heading',

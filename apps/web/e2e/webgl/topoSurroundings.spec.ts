@@ -6,6 +6,7 @@ import {
 	expect,
 	expectReadyStage,
 	test,
+	unfoldControls,
 	type StageProbe
 } from './support/stage';
 
@@ -194,6 +195,7 @@ test.describe('@webgl @lifecycle topographic surroundings', () => {
 		await test.step('a map too small for any neighbour goes back to the summit and loses the action', async () => {
 			await page.setViewportSize({ width: 390, height: 700 });
 
+			await unfoldControls(page);
 			await expect(surroundings(page)).toHaveCount(0);
 			await expect(mark(page, 'Matterhorn')).toHaveAttribute('data-mode', 'edge');
 		});
@@ -279,6 +281,7 @@ test.describe('@webgl @lifecycle topographic surroundings on small screens', () 
 			test.setTimeout(120_000);
 			await page.setViewportSize({ width, height: 700 });
 			await open(page, probe, CERRO_TORRE, { stageReady: false });
+			await unfoldControls(page);
 			await expect(surroundings(page)).toBeVisible();
 
 			const buttons = region(page).getByRole('button');

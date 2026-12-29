@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_RENDER_PIXEL_RATIO, renderPixelRatio, scaleFontPixels } from './renderResolution';
+import { MAX_RENDER_PIXEL_RATIO, renderPixelRatio } from './renderResolution';
 
 describe('renderPixelRatio', () => {
 	it('follows the display up to the cap', () => {
@@ -18,19 +18,5 @@ describe('renderPixelRatio', () => {
 		expect(renderPixelRatio(0)).toBe(1);
 		expect(renderPixelRatio(Number.NaN)).toBe(1);
 		expect(renderPixelRatio(undefined as unknown as number)).toBe(1);
-	});
-});
-
-describe('scaleFontPixels', () => {
-	it('multiplies the size and leaves the rest of the shorthand alone', () => {
-		expect(scaleFontPixels('500 13px system-ui, sans-serif', 2)).toBe(
-			'500 26px system-ui, sans-serif'
-		);
-		expect(scaleFontPixels('500 13px system-ui, sans-serif', 1)).toBe(
-			'500 13px system-ui, sans-serif'
-		);
-		expect(scaleFontPixels('italic 600 12.5px/1.2 serif', 1.5)).toBe(
-			'italic 600 18.75px/1.2 serif'
-		);
 	});
 });

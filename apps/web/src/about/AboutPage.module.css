@@ -1,27 +1,25 @@
 .page {
-	--sp-focus: var(--sp-focus-ring);
-	--page-pad-top: 6.5rem;
-
 	position: relative;
 	flex: 1 1 auto;
 	box-sizing: border-box;
 	min-width: 0;
 	padding: var(--page-pad-top) clamp(1.5rem, 6vw, 4.5rem) clamp(2.5rem, 8vh, 5rem);
 	overflow: hidden;
-	background: var(--sp-surface-sheet);
 	color: var(--sp-text);
+	background: var(--sp-surface-base);
+	--page-pad-top: 6rem;
 }
 
-/* Narrow screens give the rings a band of their own above the text; wide ones keep them in the free
-   space right of the intro column, so no line is ever drawn under a letter. */
+/* Narrow screens give the drawing a band of its own above the text; wide ones keep it in the free
+   space right of the intro column, so no stroke is ever drawn under a letter. */
 .motif {
 	position: absolute;
-	top: 0;
-	right: 0;
-	width: 100%;
-	height: var(--page-pad-top);
-	-webkit-mask-image: linear-gradient(to bottom, black 40%, transparent);
-	mask-image: linear-gradient(to bottom, black 40%, transparent);
+	top: -3rem;
+	right: max(-16rem, calc(50% - 50rem));
+	width: 48rem;
+	height: 48rem;
+	-webkit-mask-image: radial-gradient(closest-side, black 30%, transparent 96%);
+	mask-image: radial-gradient(closest-side, black 30%, transparent 96%);
 }
 
 .column {
@@ -37,33 +35,30 @@
 
 .eyebrow {
 	margin: 0 0 var(--sp-space-3);
-	color: var(--sp-text-accent);
-	font-size: 0.75rem;
-	font-stretch: var(--sp-stretch-caps);
-	font-weight: 600;
-	letter-spacing: 0.14em;
+	color: var(--sp-ochre-light);
+	font-weight: var(--sp-weight-strong);
 	line-height: 1.5;
-	text-transform: uppercase;
+	font-size: var(--sp-size-ui);
 }
 
 .title {
 	margin: 0 0 var(--sp-space-4);
 	color: var(--sp-text);
 	font-family: var(--sp-face-display);
-	font-size: clamp(2.125rem, 7vw, 3.375rem);
-	font-weight: 400;
-	letter-spacing: 0;
 	line-height: 1.06;
 	text-wrap: balance;
+	font-weight: var(--sp-weight-display);
+	font-stretch: var(--sp-stretch-display);
+	letter-spacing: var(--sp-tracking-display);
+	font-size: clamp(2.5rem, 7vw, 3.75rem);
 }
 
 .lede {
 	margin: 0;
 	color: var(--sp-text);
-	font-size: 1.125rem;
 	letter-spacing: -0.005em;
-	line-height: 1.5;
 	text-wrap: pretty;
+	font: var(--sp-weight-regular) var(--sp-size-read-lede) / 1.45 var(--sp-face-read);
 }
 
 .lede + .lede {
@@ -85,11 +80,11 @@
 	min-height: 3rem;
 	padding: 0.5rem 1.5rem;
 	border: 1px solid transparent;
-	border-radius: 999px;
+	border-radius: var(--sp-radius-full);
 	background: var(--sp-action);
 	color: var(--sp-on-action);
-	font-size: 1rem;
-	font-weight: 600;
+	font-size: var(--sp-size-body);
+	font-weight: var(--sp-weight-strong);
 	line-height: 1.2;
 	text-align: center;
 	text-decoration: none;
@@ -108,13 +103,13 @@
 }
 
 .secondary {
-	border-color: var(--sp-divider-control);
+	border-color: var(--sp-divider-strong);
 	background: transparent;
 	color: var(--sp-text);
 }
 
 .secondary:hover {
-	border-color: var(--sp-state-accent);
+	border-color: var(--sp-ochre);
 	background: var(--sp-state-hover);
 }
 
@@ -123,7 +118,6 @@
 	grid-template-columns: minmax(0, 1fr);
 	gap: var(--sp-space-4);
 	padding-block: var(--sp-space-6);
-	border-top: 1px solid var(--sp-divider);
 }
 
 .heading {
@@ -131,10 +125,9 @@
 	color: var(--sp-text);
 	font-family: var(--sp-face-display);
 	font-size: 1.5rem;
-	font-weight: 400;
-	letter-spacing: 0;
 	line-height: 1.2;
 	text-wrap: balance;
+	font-weight: var(--sp-weight-heading);
 }
 
 .features {
@@ -153,15 +146,15 @@
 
 .feature dt {
 	color: var(--sp-text);
-	font-size: 1.0625rem;
-	font-weight: 600;
+	font-size: var(--sp-size-lead);
+	font-weight: var(--sp-weight-strong);
 	line-height: 1.35;
 }
 
 .feature dd {
 	margin: 0.25rem 0 0;
 	color: var(--sp-text-muted);
-	font-size: 1.0625rem;
+	font-size: var(--sp-size-lead);
 	line-height: 1.55;
 }
 
@@ -172,7 +165,7 @@
 
 .prose p {
 	margin: 0;
-	font-size: 1.0625rem;
+	font-size: var(--sp-size-lead);
 	line-height: 1.6;
 	text-wrap: pretty;
 }
@@ -183,10 +176,8 @@
 
 .credits {
 	margin-top: clamp(2.5rem, 7vh, 4rem);
-	padding-top: var(--sp-space-4);
-	border-top: 1px solid var(--sp-divider);
 	color: var(--sp-text-muted);
-	font-size: 0.8125rem;
+	font-size: var(--sp-size-caption);
 	line-height: 1.5;
 }
 
@@ -195,11 +186,13 @@
 	margin: 0;
 }
 
+.credits p + p {
+	margin-top: var(--sp-space-1);
+}
+
 .creditsLabel {
 	margin-bottom: 0.25rem;
-	font-stretch: var(--sp-stretch-caps);
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
+	font-size: var(--sp-size-ui);
 }
 
 .creditLink {
@@ -219,23 +212,11 @@
 
 @media (min-width: 64rem) {
 	.page {
-		--page-pad-top: clamp(2rem, 8vh, 5rem);
 		--column-start: max(clamp(1.5rem, 6vw, 4.5rem), (100% - 62rem) / 2);
-	}
-
-	.motif {
-		width: calc(100% - var(--column-start) - 40rem);
-		height: 24rem;
-		-webkit-mask-image: radial-gradient(ellipse 80% 95% at 80% 27%, black 30%, transparent 100%);
-		mask-image: radial-gradient(ellipse 80% 95% at 80% 27%, black 30%, transparent 100%);
 	}
 }
 
 @media (min-width: 56rem) {
-	.lede {
-		font-size: 1.25rem;
-	}
-
 	.heading {
 		font-size: 1.75rem;
 	}
@@ -252,23 +233,11 @@
 }
 
 .behind {
-	position: relative;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: var(--sp-space-5);
 	margin-top: clamp(1rem, 3vh, 2rem);
 	padding-block: clamp(2.5rem, 7vh, 4rem) 0;
-	border-top: 1px solid var(--sp-divider);
-}
-
-.behind::before {
-	content: '';
-	position: absolute;
-	top: -1px;
-	left: 0;
-	width: 3rem;
-	height: 1px;
-	background: var(--sp-divider-accent);
 }
 
 .story {
@@ -290,8 +259,8 @@
 	min-width: 0;
 	margin: 0;
 	overflow: hidden;
-	border-radius: var(--sp-radius);
-	background: var(--sp-photo-mat);
+	border-radius: var(--sp-radius-m);
+	background: var(--sp-basalt-3);
 }
 
 .step:nth-child(2) {
@@ -313,10 +282,9 @@
 	color: var(--sp-text);
 	font-family: var(--sp-face-display);
 	font-size: clamp(2rem, 6vw, 2.75rem);
-	font-weight: 400;
-	letter-spacing: 0;
 	line-height: 1.1;
 	text-wrap: balance;
+	font-weight: var(--sp-weight-heading);
 }
 
 .behindProse {
@@ -326,7 +294,7 @@
 
 .behindProse p {
 	margin: 0;
-	font-size: 1.0625rem;
+	font-size: var(--sp-size-lead);
 	line-height: 1.65;
 	text-wrap: pretty;
 }
@@ -336,7 +304,7 @@
 }
 
 .author {
-	border-radius: 2px;
+	border-radius: var(--sp-radius-full);
 	color: var(--sp-link);
 	text-decoration-color: var(--sp-link-rule);
 	text-decoration-thickness: 1px;
@@ -388,6 +356,28 @@
 
 @media (min-width: 56rem) {
 	.behindProse p {
-		font-size: 1.125rem;
+		font-size: var(--sp-size-lead);
+	}
+}
+
+@media (max-width: 80rem) {
+	.motif {
+		right: -20rem;
+		opacity: 0.75;
+	}
+}
+
+@media (max-width: 55.99rem) {
+	.motif {
+		top: 0;
+		right: 0;
+		width: 100%;
+		height: 17rem;
+		opacity: 1;
+		-webkit-mask-image: linear-gradient(black 45%, transparent);
+		mask-image: linear-gradient(black 45%, transparent);
+	}
+	.page {
+		--page-pad-top: 15.5rem;
 	}
 }

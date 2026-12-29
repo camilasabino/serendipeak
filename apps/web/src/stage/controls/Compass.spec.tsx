@@ -15,7 +15,12 @@ describe('Compass', () => {
 	it('shows the bearing as a visual readout hidden from assistive technology', () => {
 		const html = render(135);
 
-		expect(html).toMatch(/<p[^>]*aria-hidden="true"[^>]*>135° · SE<\/p>/);
+		// A tape on a wide stage and a dial on a narrow one; the styles show one of them.
+		const drawings = html.match(/<div[^>]*aria-hidden="true">.*?<\/div>/g)!;
+		expect(drawings).toHaveLength(2);
+		expect(drawings[0]).toContain('>135° SE</b>');
+		expect(drawings[1]).toContain('>SE</b>');
+		expect(drawings[1]).toContain('>135°</span>');
 	});
 
 	it('turns the rose against the heading so north stays where the world is', () => {
@@ -23,8 +28,11 @@ describe('Compass', () => {
 		expect(render(0)).toContain('rotate(0deg)');
 	});
 
-	it('hides the decorative rose from assistive technology', () => {
-		expect(render(10)).toMatch(/<svg[^>]*aria-hidden="true"/);
+	it('hides both drawings from assistive technology', () => {
+		const spoken = render(10).replace(/<div[^>]*aria-hidden="true">.*?<\/div>/g, '');
+
+		expect(spoken).not.toContain('<svg');
+		expect(spoken).toMatch(/^<div[^>]*><p[^>]*>Compass\. Looking 10 degrees north\.<\/p><\/div>$/);
 	});
 
 	it('is not interactive', () => {

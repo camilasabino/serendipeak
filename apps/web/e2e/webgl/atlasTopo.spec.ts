@@ -31,7 +31,8 @@ import {
 	expectCanonicalPose,
 	expectReadyStage,
 	globePosition,
-	test
+	test,
+	unfoldControls
 } from './support/stage';
 import { STYLE_URL } from './support/topoMap';
 
@@ -321,8 +322,8 @@ test.describe('atlas topographic map', () => {
 			await expect(mountainMap(page)).toHaveCount(0);
 		});
 
-		await test.step('a reload starts on the globe again', async () => {
-			await page.reload();
+		await test.step('a fresh visit starts on the globe again', async () => {
+			await page.goto('/atlas');
 			await expectReadyStage(page);
 			await expect(globeButton(page)).toHaveAttribute('aria-pressed', 'true');
 			await expect(mapCanvases(page)).toHaveCount(0);
@@ -517,6 +518,7 @@ for (const [name, viewport] of [
 			const frame = atlasMap(page);
 
 			await expect(frame.getByRole('button', { name: 'Reset the map view' })).toBeVisible();
+			await unfoldControls(page);
 			const controls = [
 				page.getByRole('group', { name: 'Stage view' }),
 				frame.getByRole('group', { name: 'Map zoom' }),

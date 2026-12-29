@@ -1,47 +1,18 @@
 import type { ScreenBox } from './atlasMarkers';
-import { MARKER_LABEL_PLATE } from './marker';
 
 /**
  * How atlas labels make room for each other.
  *
  * `gapPixels` keeps two shown plates from touching. A hidden label must clear its neighbours by
  * `returnPixels` more before it comes back, so a pair drifting along the edge of an overlap, as
- * the orbit or a slow pan moves it, does not blink. `maxLabels` bounds the glyph work a dense
- * catalog could ask of a weak renderer; the current catalog never comes near it.
+ * the orbit or a slow pan moves it, does not blink. `maxLabels` bounds the plates a dense catalog
+ * could ask of a weak renderer; the current catalog never comes near it.
  */
 export const LABEL_DECLUTTER = {
 	gapPixels: 2,
 	returnPixels: 6,
 	maxLabels: 50
 } as const;
-
-export interface LabelSize {
-	width: number;
-	height: number;
-}
-
-export interface LabelPlacement {
-	/** The marker's centre in CSS pixels. */
-	x: number;
-	y: number;
-	/** The rendered text, without its plate. */
-	text: LabelSize;
-	/** How far above the marker the plate's bottom edge sits. */
-	offsetPixels: number;
-}
-
-/**
- * The plate Cesium draws for a label anchored at its bottom centre, raised `offsetPixels` above
- * the marker: the text plus the plate's padding on every side.
- */
-export function labelBox({ x, y, text, offsetPixels }: LabelPlacement): ScreenBox {
-	const { paddingPixels } = MARKER_LABEL_PLATE;
-	const width = text.width + paddingPixels.x * 2;
-	const height = text.height + paddingPixels.y * 2;
-	const bottom = y - offsetPixels;
-
-	return { left: x - width / 2, right: x + width / 2, top: bottom - height, bottom };
-}
 
 export interface LabelCandidate {
 	slug: string;
@@ -81,11 +52,11 @@ function compareLabels(a: LabelCandidate, b: LabelCandidate): number {
  * slug. Priority does not depend on what was shown before, so a pose always settles on the same
  * names; only the return margin remembers the previous pass.
  *
- * `reserved` boxes, such as a marker's preview pill, are kept before any candidate is considered:
- * they outrank every label, and take no share of `maxLabels`.
+ * `reserved` boxes, such as a marker's preview pill and the stage's controls, are kept before any
+ * candidate is considered: they outrank every label, and take no share of `maxLabels`.
  *
  * O(n log n) for the sort plus O(n·(k + r)) overlap checks, k ≤ `maxLabels` kept and r reserved
- * boxes (at most one); O(n) space.
+ * boxes; O(n) space.
  */
 export function declutterLabels(
 	candidates: readonly LabelCandidate[],

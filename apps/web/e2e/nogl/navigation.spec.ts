@@ -121,7 +121,7 @@ test.describe('@nogl global navigation', () => {
 			const header = await page.getByRole('banner').boundingBox();
 
 			expect(new Set(rows).size).toBe(1);
-			expect(header?.height).toBeLessThanOrEqual(57);
+			expect(header?.height).toBeLessThanOrEqual(64);
 		});
 	}
 
@@ -168,12 +168,12 @@ test.describe('@nogl global navigation', () => {
 					expect(box.width, `${path} control width`).toBeGreaterThanOrEqual(44);
 				}
 
-				const shown = (src: string) =>
+				const shown = (part: string) =>
 					brand(page)
-						.locator(`img[src$="${src}"]`)
+						.locator(`[data-brand="${part}"]`)
 						.evaluate((element) => element.getBoundingClientRect().width > 1);
-				expect(await shown('serendipeak-symbol.svg'), `${path} symbol`).toBe(true);
-				expect(await shown('serendipeak-wordmark.svg'), `${path} wordmark`).toBe(width >= 576);
+				expect(await shown('symbol'), `${path} symbol`).toBe(true);
+				expect(await shown('wordmark'), `${path} wordmark`).toBe(width >= 576);
 
 				expect(await horizontalOverflowOf(page), `${path} horizontal overflow`).toBeLessThanOrEqual(
 					0

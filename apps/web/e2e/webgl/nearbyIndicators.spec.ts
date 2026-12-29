@@ -293,11 +293,42 @@ test.describe('@webgl nearby mountains on the stage', () => {
 		});
 	});
 
+	test('keep clear of the compass when closing the sheet moves it over them', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await openStage(page, `/mountains/${ANETO.slug}`);
+		const compass = page.locator('[data-stage-obstacle]').filter({ hasText: /^Compass\./ });
+		const covered = async () => {
+			const strip = (await compass.boundingBox())!;
+			const shown = marks(page).and(page.locator('[data-mode]'));
+			const chips = await shown.evaluateAll((all) =>
+				all.map((element) => element.getBoundingClientRect().toJSON() as DOMRect)
+			);
+			return chips.filter(
+				({ left, right, top, bottom }) =>
+					left < strip.x + strip.width &&
+					right > strip.x &&
+					top < strip.y + strip.height &&
+					bottom > strip.y
+			).length;
+		};
+		await expect(marks(page).and(page.locator('[data-mode]')).first()).toBeAttached();
+		const open = (await compass.boundingBox())!.x;
+
+		await page.getByRole('button', { name: 'Mountain details' }).click();
+
+		await expect.poll(async () => (await compass.boundingBox())!.x).toBeGreaterThan(open + 100);
+		await expect.poll(covered).toBe(0);
+	});
+
 	test('name summits beyond the horizon on Aneto by their bearing, then on the summit once zooming out clears it', async ({
 		page
 	}) => {
 		const names = ['Mont Blanc', 'Matterhorn', 'Eiger'];
+		// Tall enough for the three chips to stand in the sky under the compass, and wide enough for the
+		// three bearings once the sheet is closed.
+		await page.setViewportSize({ width: 1440, height: 1100 });
 		await openStage(page, `/mountains/${ANETO.slug}`);
+		await page.getByRole('button', { name: 'Mountain details' }).click();
 
 		await test.step('all three stand on their bearings, right of centre in bearing order, none over another', async () => {
 			await expect(marks(page)).toHaveCount(3);

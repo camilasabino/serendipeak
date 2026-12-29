@@ -69,7 +69,9 @@ describe('NearbyMountains', () => {
 	it('shows the name, then place and elevation, then the approximate distance', () => {
 		const [link] = anchorsOf(render([FITZ_ROY]));
 
-		expect(link?.text).toBe('Fitz RoyArgentina and Chile · 3,405 m≈ 5 kmabout 5 kilometers away');
+		expect(link?.text).toBe(
+			'Fitz RoyArgentina and Chile · 3,405\u00a0m≈ 5 kmabout 5 kilometers away'
+		);
 	});
 
 	it('hides the symbol from assistive technology and says the distance in words', () => {
@@ -82,7 +84,7 @@ describe('NearbyMountains', () => {
 	it('follows the imperial system for elevation and distance', () => {
 		const [link] = anchorsOf(render([FITZ_ROY], 'imperial'));
 
-		expect(link?.text).toContain('11,171 ft');
+		expect(link?.text).toContain('11,171\u00a0ft');
 		expect(link?.text).toContain('≈ 3 mi');
 		expect(link?.text).toContain('about 3 miles away');
 		expect(link?.text).not.toMatch(/\bkm\b|kilometers|\d m\b/);

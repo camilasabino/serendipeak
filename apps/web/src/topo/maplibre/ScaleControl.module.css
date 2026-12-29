@@ -16,12 +16,11 @@
 	border: 0;
 	background: none;
 	pointer-events: none;
-	color: var(--sp-chip-text);
+	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
-	font-size: 0.75rem;
-	font-weight: 600;
+	font-size: var(--sp-size-caption);
+	font-weight: var(--sp-weight-strong);
 	font-variant-numeric: tabular-nums;
-	letter-spacing: 0.03em;
 	line-height: 1;
 }
 
@@ -35,7 +34,7 @@
 	z-index: -1;
 	inset: calc(-1 * var(--chip-pad-top)) calc(-1 * var(--chip-pad-x))
 		calc(-1 * var(--chip-pad-bottom));
-	border-radius: 6px;
+	border-radius: var(--sp-radius-s);
 	background: var(--sp-chip);
 }
 
@@ -46,9 +45,9 @@
 	inset: auto 0 0;
 	height: var(--bracket-height);
 	background:
-		linear-gradient(var(--sp-chip-text), var(--sp-chip-text)) left bottom / 2px 100% no-repeat,
-		linear-gradient(var(--sp-chip-text), var(--sp-chip-text)) right bottom / 2px 100% no-repeat,
-		linear-gradient(var(--sp-chip-text), var(--sp-chip-text)) left bottom / 100% 2px no-repeat,
+		linear-gradient(var(--sp-text), var(--sp-text)) left bottom / 2px 100% no-repeat,
+		linear-gradient(var(--sp-text), var(--sp-text)) right bottom / 2px 100% no-repeat,
+		linear-gradient(var(--sp-text), var(--sp-text)) left bottom / 100% 2px no-repeat,
 		linear-gradient(var(--sp-surface-base), var(--sp-surface-base)) left bottom / 3px 100% no-repeat,
 		linear-gradient(var(--sp-surface-base), var(--sp-surface-base)) right bottom / 3px 100%
 			no-repeat,

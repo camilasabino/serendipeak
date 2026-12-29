@@ -2,23 +2,23 @@ import type { Page } from '@playwright/test';
 import { SUMMIT_MARKER_STYLE } from '../../../src/stage/globe/marker';
 
 export interface SummitDrawing {
-	disc: { x: number; y: number };
-	pill: { left: number; right: number; bottom: number } | undefined;
+	mark: { x: number; y: number };
+	plate: { left: number; right: number; bottom: number } | undefined;
 }
+
+const { labelOffsetPixels, sign } = SUMMIT_MARKER_STYLE;
 
 /**
  * Finds the summit on the stage by what it is made of, since the canvas holds no DOM to ask: the
- * disc is the only solid copper block, and the pill is the uniform run just above it that only
- * basalt at the pill's alpha can make. The plate is translucent, so the terrain behind it shows
- * through and its colour is no fixed value: it must lie between basalt dimmed by the alpha (a black
- * backdrop) and that plus the whole backdrop share (a white one).
+ * mark is the only solid block in its colour, and the sign's plate is the run of basalt over its
+ * leader.
  */
 export async function readSummit(page: Page): Promise<SummitDrawing | undefined> {
 	const stage = (await page.locator('canvas').first().boundingBox())!;
 	const shot = (await page.screenshot({ clip: stage })).toString('base64');
 
 	return page.evaluate(
-		async ({ png, colors, plateAlpha }) => {
+		async ({ png, colors, reach }) => {
 			const image = new Image();
 			image.src = `data:image/png;base64,${png}`;
 			await image.decode();
@@ -35,61 +35,49 @@ export async function readSummit(page: Page): Promise<SummitDrawing | undefined>
 					Math.abs(data[at + 2]! - (value & 255)) <= tolerance
 				);
 			};
-			const channels = (x: number, y: number) => {
-				const at = (y * width + x) * 4;
-				return [data[at]!, data[at + 1]!, data[at + 2]!];
-			};
-			const sameAs = (x: number, y: number, reference: number[], tolerance: number) =>
-				channels(x, y).every((value, index) => Math.abs(value - reference[index]!) <= tolerance);
-			const basaltOverAnything = (x: number, y: number, tolerance: number) => {
-				const basalt = Number.parseInt(colors.basalt.slice(1), 16);
-				const base = [basalt >> 16, (basalt >> 8) & 255, basalt & 255];
-				return channels(x, y).every((value, index) => {
-					const dimmed = base[index]! * plateAlpha;
-					return (
-						value >= dimmed - tolerance && value <= dimmed + (1 - plateAlpha) * 255 + tolerance
-					);
-				});
-			};
 			const solid = (x: number, y: number) => {
 				for (let dy = -2; dy <= 2; dy += 1) {
 					for (let dx = -2; dx <= 2; dx += 1) {
-						if (!near(x + dx, y + dy, colors.copper, 10)) return false;
+						if (!near(x + dx, y + dy, colors.mark, 10)) return false;
 					}
 				}
 				return true;
 			};
 
-			let disc: { x: number; y: number } | undefined;
-			for (let y = 3; y < height - 3 && !disc; y += 1) {
+			let mark: { x: number; y: number } | undefined;
+			for (let y = 3; y < height - 3 && !mark; y += 1) {
 				for (let x = 3; x < width - 3; x += 1) {
 					if (solid(x, y)) {
-						disc = { x, y };
+						mark = { x, y };
 						break;
 					}
 				}
 			}
-			if (!disc) return undefined;
+			if (!mark) return undefined;
 
-			// Below the text, inside the pill's lower padding, so the run of basalt is not broken by letters.
-			const row = disc.y - 16;
-			if (!basaltOverAnything(disc.x, row, 6)) return { disc, pill: undefined };
-			const plate = channels(disc.x, row);
-			let left = disc.x;
-			let right = disc.x;
-			while (left > 0 && sameAs(left - 1, row, plate, 6)) left -= 1;
-			while (right < width - 1 && sameAs(right + 1, row, plate, 6)) right += 1;
-			if (right - left < 40) return { disc, pill: undefined };
+			// Between the letters and the coloured edge along the plate's foot, so nothing breaks the run.
+			// The sign is not on whole pixels, so that strip is looked for over a few rows.
+			const onPlate = (x: number, y: number) => near(x, y, colors.basalt, 6);
+			const { x: middle, y: summit } = mark;
+			const row = [0, 1, 2, 3]
+				.map((step) => summit - reach - step)
+				.find((y) => onPlate(middle, y) && onPlate(middle - 30, y) && onPlate(middle + 30, y));
+			if (row === undefined) return { mark, plate: undefined };
+			let left = mark.x;
+			let right = mark.x;
+			while (left > 0 && onPlate(left - 1, row)) left -= 1;
+			while (right < width - 1 && onPlate(right + 1, row)) right += 1;
+			if (right - left < 40) return { mark, plate: undefined };
 
 			let bottom = row;
-			while (bottom < height - 1 && sameAs(disc.x - 30, bottom + 1, plate, 6)) bottom += 1;
+			while (bottom < height - 1 && onPlate(mark.x - 30, bottom + 1)) bottom += 1;
 
-			return { disc, pill: { left, right, bottom } };
+			return { mark, plate: { left, right, bottom } };
 		},
 		{
 			png: shot,
 			colors: SUMMIT_MARKER_STYLE.colors,
-			plateAlpha: SUMMIT_MARKER_STYLE.summit.pill.backgroundAlpha
+			reach: Math.ceil(labelOffsetPixels + sign.leader + sign.edge)
 		}
 	);
 }

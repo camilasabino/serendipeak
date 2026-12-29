@@ -40,7 +40,7 @@ const backTo = (page: Page, name: string) =>
 	list(page).getByRole('button', { name: `Back to ${name} mountains` });
 const rangeButton = (page: Page, name: string) =>
 	list(page).getByRole('button', { name: new RegExp(`^${name}(\\d|\\s|$)`) });
-const matchNames = (page: Page) => list(page).locator('li > a > span:first-child');
+const matchNames = (page: Page) => list(page).locator('li > a > span:first-of-type');
 const mountainRows = (page: Page) => list(page).locator('li > a');
 const backToAtlas = (page: Page) => page.getByRole('link', { name: /Back to atlas/ });
 

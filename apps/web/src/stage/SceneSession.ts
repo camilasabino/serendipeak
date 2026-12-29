@@ -172,7 +172,9 @@ export class SceneSession {
 		if (this.scene && previous) {
 			this.release(this.scene);
 			if (this.atlas) {
-				void this.flyToOverview(this.scene, this.atlas);
+				this.goToOverview(this.scene, this.atlas);
+			} else {
+				this.endReveal();
 			}
 			return;
 		}
@@ -522,6 +524,16 @@ export class SceneSession {
 		this.publishFree(true);
 	}
 
+	// A globe nobody has seen yet has nothing to fly from: it is still loading behind its cover, which
+	// goes on waiting, now for the overview.
+	private goToOverview(ready: GlobeScene, atlas: AtlasView): void {
+		if (this.revealed) {
+			void this.flyToOverview(ready, atlas);
+		} else {
+			void this.revealOverview(ready, atlas);
+		}
+	}
+
 	// Placed at once, like a direct reveal: the loader stays until the globe under it has loaded.
 	private async revealOverview(ready: GlobeScene, atlas: AtlasView): Promise<void> {
 		const ticket = ++this.presentation;
@@ -551,7 +563,7 @@ export class SceneSession {
 	// chose these filters, and the flight is what answers them.
 	private reframe(ready: GlobeScene, previous: AtlasView, next: AtlasView): void {
 		if (!this.revealed) {
-			void this.revealOverview(ready, next);
+			this.goToOverview(ready, next);
 			return;
 		}
 		const unmoved =
@@ -707,8 +719,7 @@ export class SceneSession {
 		this.store.setMountainOrbit(this.mountainOrbitState());
 	}
 
-	// The presentation ticket moves on first, so no outcome of the released target is reported. A
-	// reveal still in progress ends here: there is nothing left for the loader to wait for.
+	// The presentation ticket moves on first, so no outcome of the released target is reported.
 	private release(ready: GlobeScene): void {
 		this.presentation += 1;
 		this.leaveOverview();
@@ -718,6 +729,10 @@ export class SceneSession {
 		this.followSightings();
 		ready.clearTarget();
 		this.observer?.cleared();
+	}
+
+	// With neither a mountain nor the atlas to present, there is nothing left for a loader to wait for.
+	private endReveal(): void {
 		if (!this.revealed) {
 			this.revealed = true;
 			this.publishReady();

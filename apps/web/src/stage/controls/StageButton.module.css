@@ -3,14 +3,14 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 2.75rem;
-	height: 2.75rem;
+	width: var(--sp-measure-control);
+	height: var(--sp-measure-control);
 	padding: 0;
-	border: 1px solid var(--sp-chip-rule);
-	border-radius: 50%;
-	background: var(--sp-chip);
-	color: var(--sp-chip-text);
-	box-shadow: 0 2px 8px -2px rgb(0 0 0 / 50%);
+	/* Seen only in a contrast theme, where the fills are gone. */
+	border: 1px solid transparent;
+	border-radius: var(--sp-radius-full);
+	background: transparent;
+	color: var(--sp-text);
 	cursor: pointer;
 	transition:
 		border-color var(--sp-duration-short),
@@ -18,35 +18,32 @@
 		color var(--sp-duration-short);
 }
 
-/* Hover and press settle on opaque basalt: copper only holds its contrast on a surface that does
-   not let the terrain through. */
+/* Hover and press settle on opaque basalt, so the glyph no longer depends on the terrain behind. */
 .button:hover:not(:disabled) {
-	border-color: var(--sp-state-accent);
+	border-color: var(--sp-ochre);
 	background: var(--sp-surface-base);
 }
 
 .button:active:not(:disabled) {
-	border-color: var(--sp-state-accent);
+	border-color: var(--sp-ochre);
 	background: var(--sp-surface-raised);
-	color: var(--sp-state-accent);
+	color: var(--sp-ochre);
 }
 
-/* A toggle that is on is told apart as the mode switch's chosen segment is: opaque basalt with a
-   copper-lit glyph and a faint copper edge, which hover and press then settle to full copper. */
-.button[aria-pressed='true'] {
-	border-color: color-mix(in srgb, var(--sp-copper) 55%, transparent);
-	background: var(--sp-surface-base);
-	color: var(--sp-copper-light);
+/* A tool that is on is the one filled button of the column, and stays so under the pointer. */
+.button[aria-pressed='true'],
+.button[aria-pressed='true']:is(:hover, :active):not(:disabled) {
+	border-color: transparent;
+	background: var(--sp-ochre);
+	color: var(--sp-ochre-ink);
 }
 
-/* The ring is snow, set off from the button and from the terrain by basalt on both sides, so it
-   reads over a snowfield and over dark forest alike. */
+/* Inside the button, in its glyph's colour: whatever the terrain is outside never matters. */
 .button:focus-visible {
 	position: relative;
 	z-index: 1;
-	outline: 2px solid var(--sp-snow);
-	outline-offset: 2px;
-	box-shadow: 0 0 0 5px var(--sp-surface-base);
+	outline: 2px solid currentColor;
+	outline-offset: -5px;
 }
 
 /* The dimmed glyph keeps the disc: fading the whole button would let a snowfield wash it out. */
@@ -60,7 +57,7 @@
 	height: 1.25rem;
 	fill: none;
 	stroke: currentColor;
-	stroke-width: 1.75;
+	stroke-width: 2.1;
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
@@ -77,16 +74,22 @@
 	border: 0;
 }
 
-/* The two zoom buttons are one control: set closer to each other than to the buttons around them,
-   and the pair takes a gap less of a short stage. */
+/* The two zoom buttons are one control. */
 .group {
 	display: flex;
 	flex-direction: column;
-	gap: 0.375rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
 	.button {
 		transition: none;
+	}
+}
+
+@media (forced-colors: active) {
+	.button[aria-pressed='true'] {
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
 	}
 }

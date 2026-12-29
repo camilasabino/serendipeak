@@ -3,36 +3,27 @@
 }
 
 .title {
-	margin: 2.25rem 0 0;
-	font-family: var(--sp-face-display);
-	font-size: clamp(2.25rem, 10cqi, 2.75rem);
-	font-weight: 400;
-	line-height: 1;
+	margin: 1.75rem 0 0;
 	color: var(--sp-text);
+	font: var(--sp-weight-display) semi-expanded 3.25rem / 0.98 var(--sp-face-display);
+	letter-spacing: var(--sp-tracking-figure);
 }
 
-/* Past the first level the name is a label above the heading of the level, in the same caps as
-   the labels it sits with, and takes no more room than that. */
+/* Past the first level the name is a label above the heading of the level, and takes no more room
+   than that. */
 .titleCompact {
-	font-family: var(--sp-face-ui);
-	font-size: 0.6875rem;
-	font-weight: 600;
-	font-stretch: var(--sp-stretch-caps);
-	letter-spacing: 0.13em;
-	line-height: 1.5;
-	text-transform: uppercase;
 	color: var(--sp-text-muted);
+	font: var(--sp-weight-strong) var(--sp-size-ui) / 1.5 var(--sp-face-ui);
+	letter-spacing: 0;
 }
 
 .title:focus-visible {
-	outline: 2px solid var(--sp-focus);
+	outline: 2px solid var(--sp-focus-ring);
 	outline-offset: 0.25rem;
 }
 
 .lede {
 	margin: 0.75rem 0 0;
-	font-family: var(--sp-face-ui);
-	font-size: 1rem;
-	line-height: 1.5;
 	color: var(--sp-text-muted);
+	font: var(--sp-weight-regular) var(--sp-size-read-lead) / 1.45 var(--sp-face-read);
 }

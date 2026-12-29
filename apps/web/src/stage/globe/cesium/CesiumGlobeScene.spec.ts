@@ -11,6 +11,7 @@ const cesium = vi.hoisted(() => ({
 	releaseRenderRequests: vi.fn(),
 	lookStates: [] as boolean[],
 	pickerListeners: [] as unknown[],
+	placeAt: vi.fn<() => { latitude: number; longitude: number } | undefined>(),
 	atlasSets: [] as unknown[],
 	unitCalls: [] as string[],
 	summitCalls: [] as string[],
@@ -32,6 +33,8 @@ const cesium = vi.hoisted(() => ({
 	viewerError: undefined as Error | undefined,
 	viewerOptions: [] as unknown[],
 	Ion: { defaultAccessToken: '' },
+	// The camera never moves here: view changes have tests of their own.
+	Cartesian3: { clone: (value: unknown) => value, equalsEpsilon: () => true },
 	ScreenSpaceEventType: { LEFT_CLICK: 0, LEFT_DOUBLE_CLICK: 1 },
 	CameraEventType: { WHEEL: 3 },
 	KeyboardEventModifier: { CTRL: 1 },
@@ -63,6 +66,12 @@ vi.mock('./ViewSampler', () => ({
 	ViewSampler: class {
 		viewHeading() {
 			return Number.NaN;
+		}
+		viewport() {
+			return { width: 800, height: 600 };
+		}
+		placeAt() {
+			return cesium.placeAt();
 		}
 		groundScale(system?: unknown) {
 			cesium.groundScaleUnits.push(system);
@@ -250,7 +259,10 @@ interface FakeViewer {
 		screenSpaceCameraController: { zoomEventTypes: unknown };
 		preUpdate: { addEventListener(listener: () => void): () => void };
 		postRender: { addEventListener(listener: () => void): () => void };
-		globe: { tilesLoaded: boolean };
+		globe: {
+			tilesLoaded: boolean;
+			tileLoadProgressEvent: { addEventListener(): () => void };
+		};
 		requestRender: ReturnType<typeof vi.fn>;
 		renderError: {
 			addEventListener(listener: (scene: unknown, error: unknown) => void): () => void;
@@ -314,7 +326,10 @@ function fakeViewer(
 					return () => postRenderListeners.delete(listener);
 				}
 			},
-			globe: { tilesLoaded: false },
+			globe: {
+				tilesLoaded: false,
+				tileLoadProgressEvent: { addEventListener: () => () => {} }
+			},
 			requestRender: vi.fn(),
 			renderError: {
 				addEventListener: (listener) => {
@@ -349,9 +364,15 @@ function fakeViewer(
 	};
 }
 
+/** Outside any stage, so there is nothing for the sign to give way to. */
+const CONTAINER = { closest: () => null } as unknown as HTMLElement;
+
+const sizedContainer = () =>
+	({ closest: () => null, clientWidth: 1280, clientHeight: 800 }) as unknown as HTMLElement;
+
 function create(
 	exposeCameraReading?: () => () => void,
-	container: HTMLElement = {} as HTMLElement
+	container: HTMLElement = CONTAINER
 ): Promise<CesiumGlobeScene> {
 	return CesiumGlobeScene.create(
 		container,
@@ -617,7 +638,7 @@ describe('CesiumGlobeScene.destroy', () => {
 		cesium.releaseAtlas.mockImplementation(() => order.push('atlas markers'));
 		cesium.releasePicker.mockImplementation(() => order.push('atlas picker'));
 		const scene = await CesiumGlobeScene.create(
-			{} as HTMLElement,
+			CONTAINER,
 			{
 				ionToken: 'token',
 				imageryMode: 'world',
@@ -804,6 +825,34 @@ describe('CesiumGlobeScene view readiness', () => {
 		await ready;
 		expect(settled).toBe(true);
 	});
+
+	it('shows a view whose ground is drawn once finer tiles have had their time, never bare space', async () => {
+		vi.useFakeTimers();
+		try {
+			cesium.viewer = fakeViewer();
+			const scene = await create();
+			cesium.placeAt.mockReset();
+			let settled = false;
+			const ready = scene.whenViewReady().then(() => {
+				settled = true;
+			});
+
+			cesium.viewer.drawFrame();
+			expect(cesium.placeAt).not.toHaveBeenCalled();
+			await vi.advanceTimersByTimeAsync(4_000);
+			expect(cesium.viewer.scene.requestRender).toHaveBeenCalledTimes(2);
+			cesium.viewer.drawFrame();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(settled).toBe(false);
+
+			cesium.placeAt.mockReturnValue({ latitude: 0, longitude: 0 });
+			cesium.viewer.drawFrame();
+			await ready;
+			expect(settled).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
 
 describe('CesiumGlobeScene camera reads and zoom steps', () => {
@@ -837,7 +886,7 @@ describe('CesiumGlobeScene camera reads and zoom steps', () => {
 	});
 
 	async function sceneWithMountain(): Promise<CesiumGlobeScene> {
-		const scene = await create(undefined, { clientWidth: 1280, clientHeight: 800 } as HTMLElement);
+		const scene = await create(undefined, sizedContainer());
 		const arrival = scene.showMountain(TARGET, 'initial');
 		await vi.waitFor(() => expect(cesium.flightCallbacks).toHaveLength(1));
 		cesium.flightCallbacks.shift()!.complete();
@@ -847,7 +896,7 @@ describe('CesiumGlobeScene camera reads and zoom steps', () => {
 	}
 
 	it('gives no pose while the reveal is still flying', async () => {
-		const scene = await create(undefined, { clientWidth: 1280, clientHeight: 800 } as HTMLElement);
+		const scene = await create(undefined, sizedContainer());
 		const arrival = scene.showMountain(TARGET, 'initial');
 		await vi.waitFor(() => expect(cesium.flightCallbacks).toHaveLength(1));
 
@@ -897,7 +946,7 @@ describe('CesiumGlobeScene camera reads and zoom steps', () => {
 	});
 
 	it('refuses a zoom step while the reveal or a restore owns the camera', async () => {
-		const scene = await create(undefined, { clientWidth: 1280, clientHeight: 800 } as HTMLElement);
+		const scene = await create(undefined, sizedContainer());
 		const arrival = scene.showMountain(TARGET, 'initial');
 		await vi.waitFor(() => expect(cesium.flightCallbacks).toHaveLength(1));
 
@@ -960,7 +1009,7 @@ describe('CesiumGlobeScene ambient orbit', () => {
 	const TARGET = { slug: 'peak', name: 'Peak', latitude: 1, longitude: 2, elevationMeters: 3000 };
 
 	it('starts only while no choreography owns the camera, and every flight stops it', async () => {
-		const scene = await create(undefined, { clientWidth: 1280, clientHeight: 800 } as HTMLElement);
+		const scene = await create(undefined, sizedContainer());
 		expect(scene.startOrbit(300, () => {})).toBe(true);
 
 		void scene.showMountain(TARGET, 'initial');
@@ -1053,7 +1102,7 @@ describe('CesiumGlobeScene ambient orbit', () => {
 		);
 		cesium.releaseLook.mockImplementation(() => order.push('atlas look'));
 		const scene = await CesiumGlobeScene.create(
-			{} as HTMLElement,
+			CONTAINER,
 			{
 				ionToken: 'token',
 				imageryMode: 'world',
@@ -1149,7 +1198,7 @@ describe('CesiumGlobeScene mountain orbit', () => {
 	const running = () => cesium.summitOrbits.filter((orbit) => orbit.running);
 
 	async function sceneWithMountain(): Promise<CesiumGlobeScene> {
-		const scene = await create(undefined, { clientWidth: 1280, clientHeight: 800 } as HTMLElement);
+		const scene = await create(undefined, sizedContainer());
 		const arrival = scene.showMountain(TARGET, 'initial');
 		await vi.waitFor(() => expect(cesium.flightCallbacks).toHaveLength(1));
 		cesium.flightCallbacks.shift()!.complete();
@@ -1159,7 +1208,7 @@ describe('CesiumGlobeScene mountain orbit', () => {
 	}
 
 	it('refuses before a mountain has been arrived at, and while its reveal flies', async () => {
-		const scene = await create(undefined, { clientWidth: 1280, clientHeight: 800 } as HTMLElement);
+		const scene = await create(undefined, sizedContainer());
 		expect(scene.startMountainOrbit(60, () => {})).toBe(false);
 
 		void scene.showMountain(TARGET, 'initial');
@@ -1450,7 +1499,7 @@ describe('CesiumGlobeScene overview flights', () => {
 	});
 
 	it('does not cancel a flight to a mountain, which the reader cannot interrupt this way', async () => {
-		const scene = await create(undefined, { clientWidth: 1280, clientHeight: 800 } as HTMLElement);
+		const scene = await create(undefined, sizedContainer());
 		scene.subscribeInteraction(() => {});
 		void scene.showOverview(LOOK, true);
 		void scene.showMountain(
@@ -1500,7 +1549,7 @@ describe('CesiumGlobeScene unit system', () => {
 		framingY: 0
 	};
 	const TARGET = { slug: 'peak', name: 'Peak', latitude: 1, longitude: 2, elevationMeters: 3000 };
-	const STAGE = { clientWidth: 1280, clientHeight: 800 } as HTMLElement;
+	const STAGE = sizedContainer();
 
 	beforeEach(() => {
 		vi.stubGlobal('HTMLLinkElement', FakeLinkElement);

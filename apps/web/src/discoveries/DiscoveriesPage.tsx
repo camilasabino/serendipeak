@@ -7,6 +7,7 @@ import { useCopy } from '../i18n/catalog';
 import { useLocale } from '../i18n/LocaleContext';
 import { documentTitle, TODAY_PATH } from '../mountain-page/pageCopy';
 import { sitePageDescriptor, socialTags } from '../mountain-page/socialMetadata';
+import { isDrawn, smallPlanUrl } from '../relief/reliefs';
 import { groupByMonth, placeOfArchived, type ArchiveDay, type ArchiveMonth } from './archiveMonths';
 import { archiveHref } from './archiveQuery';
 import styles from './DiscoveriesPage.module.css';
@@ -23,7 +24,7 @@ export interface DiscoveriesPageProps {
 	alternates?: LanguageAlternate[];
 }
 
-function DayEntry({ day }: { day: ArchiveDay }) {
+function DayEntry({ day, leads }: { day: ArchiveDay; leads: boolean }) {
 	const { mountain } = day;
 	const locale = useLocale();
 	const copy = DISCOVERIES_COPY[locale];
@@ -40,7 +41,24 @@ function DayEntry({ day }: { day: ArchiveDay }) {
 				<span className={styles.hidden}>{day.fullDate}</span>
 			</time>
 			{mountain ? (
-				<Link className={styles.entry} href={mountainHref(mountain.slug)}>
+				<Link
+					className={isDrawn(mountain.slug) ? styles.entry : `${styles.entry} ${styles.undrawn}`}
+					href={mountainHref(mountain.slug)}
+				>
+					{isDrawn(mountain.slug) && (
+						// eslint-disable-next-line @next/next/no-img-element -- static artwork, already sized and encoded
+						<img
+							className={styles.relief}
+							src={smallPlanUrl(mountain.slug)}
+							width={384}
+							height={384}
+							alt=""
+							// On a phone the first drawing is the largest thing on arrival, so it cannot wait.
+							loading={leads ? 'eager' : 'lazy'}
+							fetchPriority={leads ? 'high' : undefined}
+							decoding="async"
+						/>
+					)}
 					<span className={styles.name}>{mountain.name}</span>
 					<span className={styles.place}>{placeOfArchived(mountain, locale)}</span>
 					<svg className={styles.arrow} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -48,7 +66,7 @@ function DayEntry({ day }: { day: ArchiveDay }) {
 					</svg>
 				</Link>
 			) : (
-				<span className={`${styles.entry} ${styles.unlisted}`}>
+				<span className={`${styles.entry} ${styles.undrawn} ${styles.unlisted}`}>
 					<span className={styles.name}>{copy.unlistedEntry}</span>
 					<span className={styles.place}>{copy.unlistedDetail}</span>
 				</span>
@@ -57,7 +75,7 @@ function DayEntry({ day }: { day: ArchiveDay }) {
 	);
 }
 
-function MonthSection({ month }: { month: ArchiveMonth }) {
+function MonthSection({ month, leads }: { month: ArchiveMonth; leads: boolean }) {
 	const headingId = `month-${month.key}`;
 
 	return (
@@ -66,8 +84,8 @@ function MonthSection({ month }: { month: ArchiveMonth }) {
 				{month.label}
 			</h2>
 			<ol className={styles.days}>
-				{month.days.map((day) => (
-					<DayEntry key={day.date} day={day} />
+				{month.days.map((day, index) => (
+					<DayEntry key={day.date} day={day} leads={leads && index === 0} />
 				))}
 			</ol>
 		</section>
@@ -146,8 +164,8 @@ function ArchivePage({ page, before }: { page: PastDiscoveriesPage; before: stri
 
 	return (
 		<>
-			{months.map((month) => (
-				<MonthSection key={month.key} month={month} />
+			{months.map((month, index) => (
+				<MonthSection key={month.key} month={month} leads={index === 0} />
 			))}
 			<Pagination before={before} nextBefore={page.nextBefore} />
 		</>

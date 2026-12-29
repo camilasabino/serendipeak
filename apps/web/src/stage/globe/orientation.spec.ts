@@ -5,12 +5,12 @@ import {
 	lookAxesForFraming
 } from './framing';
 import {
+	bearingReading,
 	cardinalLabel,
 	compassRoseRotationDegrees,
 	compassSpokenLabel,
 	degreesFromRadians,
 	displayHeadingDegrees,
-	formatBearing,
 	normalizeDegrees,
 	viewHeadingDegrees,
 	viewpointBearingDegrees
@@ -91,11 +91,11 @@ describe('cardinal labels', () => {
 
 describe('bearing text', () => {
 	it('formats an integer heading with its cardinal', () => {
-		expect(formatBearing(0)).toBe('0° · N');
-		expect(formatBearing(47)).toBe('47° · NE');
-		expect(formatBearing(189)).toBe('189° · S');
-		expect(formatBearing(274)).toBe('274° · W');
-		expect(formatBearing(359.6)).toBe('0° · N');
+		expect(bearingReading(0)).toEqual({ degrees: '0°', point: 'N' });
+		expect(bearingReading(47)).toEqual({ degrees: '47°', point: 'NE' });
+		expect(bearingReading(189)).toEqual({ degrees: '189°', point: 'S' });
+		expect(bearingReading(274)).toEqual({ degrees: '274°', point: 'W' });
+		expect(bearingReading(359.6)).toEqual({ degrees: '0°', point: 'N' });
 	});
 
 	it('speaks the compass without using a live region', () => {
@@ -217,7 +217,8 @@ describe('compass wording in Spanish', () => {
 		[315, '315° · NO', 'noroeste'],
 		[45, '45° · NE', 'noreste']
 	])('reads a heading of %i° as %s', (heading, readout, direction) => {
-		expect(formatBearing(heading, 'es')).toBe(readout);
+		const reading = bearingReading(heading, 'es');
+		expect(`${reading?.degrees} · ${reading?.point}`).toBe(readout);
 		expect(compassSpokenLabel(heading, 'es')).toContain(direction);
 	});
 

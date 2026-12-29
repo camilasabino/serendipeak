@@ -2,16 +2,17 @@
  * The dark treatment of the atlas globe: how far it applies and what it does at full strength.
  * Pure data and arithmetic; the Cesium scene that wears it lives in `cesium/AtlasLook.ts`.
  *
- * The values are the "B2" recipe, tuned on production imagery: dark and still photographic, with
- * snow, coastlines and relief readable. At full strength it suits the whole-globe overview and is
- * too dull close to terrain, so it fades out with altitude and only the atlas ever wears it.
+ * Tuned on production imagery: dark and still photographic, with snow, coastlines and relief
+ * readable, and enough of the land's own colour that forest, desert and sea tell apart. At full
+ * strength it suits the whole-globe overview and is too dull close to terrain, so it fades out with
+ * altitude and only the atlas ever wears it.
  */
 export const ATLAS_LOOK = {
 	/** `--sp-basalt`, the colour of the surrounding chrome: the void behind the globe. */
-	background: { red: 0x11 / 255, green: 0x0f / 255, blue: 0x0e / 255 },
-	skyAtmosphere: { saturationShift: -0.6, brightnessShift: -0.35 },
+	background: { red: 0x18 / 255, green: 0x17 / 255, blue: 0x1b / 255 },
+	skyAtmosphere: { saturationShift: -0.4, brightnessShift: -0.35 },
 	groundAtmosphere: { saturationShift: -0.6, brightnessShift: -0.2 },
-	layer: { saturation: 0.65, brightness: 0.85, contrast: 1.1 },
+	layer: { saturation: 0.85, brightness: 0.9, contrast: 1.12 },
 	/**
 	 * Full strength from here up: the continental-scale views and the whole-globe overview, which
 	 * frames the Earth between about 15,000 and 22,000 km depending on the stage.

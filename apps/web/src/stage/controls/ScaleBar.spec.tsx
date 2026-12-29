@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { scaleSpecForStage, WRAPPED_CREDITS_STAGE_PX } from '../globe/scaleBar';
+import { scaleSpecForStage, WIDE_STAGE_PX, WRAPPED_CREDITS_STAGE_PX } from '../globe/scaleBar';
 import { ScaleBar } from './ScaleBar';
 
 const render = (reading: Parameters<typeof ScaleBar>[0]['reading']) =>
@@ -32,18 +32,21 @@ describe('ScaleBar', () => {
 	});
 
 	it('is drawn where the view is sampled', () => {
-		const wide = scaleSpecForStage(WRAPPED_CREDITS_STAGE_PX);
+		const middle = scaleSpecForStage(WRAPPED_CREDITS_STAGE_PX);
+		const wide = scaleSpecForStage(WIDE_STAGE_PX);
 		const narrow = scaleSpecForStage(WRAPPED_CREDITS_STAGE_PX - 1);
 		const html = render({ meters: 2000, system: 'metric', widthPx: 96 });
 
-		expect(html).toContain(`--scale-inset:${wide.insetPx}px`);
-		expect(html).toContain(`--scale-bottom:${wide.bottomPx}px`);
+		expect(html).toContain(`--scale-inset:${middle.insetPx}px`);
+		expect(html).toContain(`--scale-inset-wide:${wide.insetPx}px`);
+		expect(html).toContain(`--scale-bottom:${middle.bottomPx}px`);
 		expect(html).toContain(`--scale-bottom-narrow:${narrow.bottomPx}px`);
 	});
 
-	it('switches to the narrow offset at the same stage width the sampler uses', () => {
+	it('switches to the narrow and the wide offsets at the same stage widths the sampler uses', () => {
 		const css = readFileSync(new URL('./ScaleBar.module.css', import.meta.url), 'utf8');
 
 		expect(css).toContain(`@container (max-width: ${WRAPPED_CREDITS_STAGE_PX - 0.02}px)`);
+		expect(css).toContain(`@container (min-width: ${WIDE_STAGE_PX}px)`);
 	});
 });

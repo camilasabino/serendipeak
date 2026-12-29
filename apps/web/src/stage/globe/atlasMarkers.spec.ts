@@ -26,19 +26,19 @@ describe('atlasDotLayers', () => {
 	const widths = (layers: ReturnType<typeof atlasDotLayers>) =>
 		layers.map(({ radius }) => Number((radius * 2).toFixed(2)));
 
-	it('stacks a dark separation, a pale ring and the red disc, 11.2 px across at rest', () => {
+	it('stacks a dark separation, a pale ring and the ochre disc, 12.4 px across at rest', () => {
 		const rest = atlasDotLayers('rest');
 
 		expect(colors(rest)).toEqual([basalt, snow, fill]);
-		expect(widths(rest)).toEqual([ATLAS_MARKER_STYLE.pointPixelSize, 9.2, 6.4]);
-		expect(rest.map(({ alpha }) => alpha)).toEqual([0.85, 1, 1]);
+		expect(widths(rest)).toEqual([ATLAS_MARKER_STYLE.pointPixelSize, 9.6, 6.4]);
+		expect(rest.map(({ alpha }) => alpha)).toEqual([1, 1, 1]);
 	});
 
 	it('grows the disc under emphasis and lays a faint pale glow beneath it', () => {
 		const emphasized = atlasDotLayers('emphasized');
 
 		expect(colors(emphasized)).toEqual([snow, basalt, snow, fill]);
-		expect(widths(emphasized)).toEqual([18, 12.8, 10.8, 8]);
+		expect(widths(emphasized)).toEqual([19.2, 14, 11.2, 8]);
 		expect(emphasized[0]!.alpha).toBe(0.3);
 	});
 });
@@ -87,23 +87,26 @@ describe('isMarkerVisible', () => {
 describe('markerPresentation', () => {
 	const style = ATLAS_MARKER_STYLE;
 
-	it('draws full-size opaque points with a label up close', () => {
+	it('draws full-size points with a label up close', () => {
 		expect(markerPresentation(100_000)).toEqual({
 			pointPixels: style.pointPixelSize,
-			pointAlpha: 1,
 			labelAlpha: 1,
 			labelShown: true,
 			labelFading: false
 		});
 	});
 
-	it('draws small, slightly translucent points and no label from the global overview', () => {
+	it('draws smaller points and no label from the global overview', () => {
 		const overview = markerPresentation(14_000_000);
 
 		expect(overview.pointPixels).toBeCloseTo(style.pointPixelSize * style.pointFarScale);
-		expect(overview.pointAlpha).toBeLessThan(1);
-		expect(overview.pointAlpha).toBeGreaterThanOrEqual(style.pointFarAlpha);
 		expect(overview.labelShown).toBe(false);
+	});
+
+	it('keeps the ring and the halo over a pixel wide on the whole globe', () => {
+		const { ringWidth, haloWidth } = style.dot;
+
+		expect(Math.min(ringWidth, haloWidth) * style.pointFarScale).toBeGreaterThan(1);
 	});
 
 	it('shrinks the point steadily between its near and far distances', () => {
@@ -155,7 +158,6 @@ describe('markerPresentation', () => {
 
 	it('keeps every distance threshold in increasing order', () => {
 		expect(style.pointNearMeters).toBeLessThan(style.pointFarMeters);
-		expect(style.pointOpaqueMeters).toBeLessThan(style.pointFadedMeters);
 		expect(style.labelFullMeters).toBeLessThan(style.labelMaxMeters);
 		expect(style.labelMinAlpha).toBeGreaterThan(0);
 		expect(style.labelMinAlpha).toBeLessThan(1);

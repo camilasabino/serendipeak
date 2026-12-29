@@ -1,0 +1,39 @@
+/* A plate of its own beside the toolbar, three buttons across.
+   The navigation help opens from in here but is laid out against the stage, from the top of the column. */
+.group {
+	--help-top: calc(-1 * var(--navigation-height));
+	--help-left: 0px;
+	--help-max-height: calc(100cqh - var(--stage-top) - 2.5rem);
+
+	position: absolute;
+	top: 0;
+	left: calc(100% + 0.5rem);
+	display: grid;
+	grid-template-columns: repeat(3, var(--sp-measure-control));
+	border-radius: var(--sp-radius-xl);
+	/* Opaque: it opens over the summit's name. */
+	background: var(--sp-surface-base);
+}
+
+.group[hidden] {
+	display: none;
+}
+
+/* A pair of tools that shares a slot of the unfolded toolbar takes a cell each here. */
+.group > [role='group'] {
+	display: contents;
+}
+
+/* Under the toolbar where that is a row, clear of the compass and the mode switch beside it. Four
+   across there: three rows would reach the foot of the stage. It starts one button in, past the
+   map's legend. */
+@media (max-height: 32rem) {
+	.group {
+		--help-top: calc(-1 * var(--sp-measure-control) - 0.25rem);
+		--help-left: calc(-1 * var(--sp-measure-control) - 0.5rem);
+
+		top: calc(100% + 0.25rem);
+		left: calc(var(--sp-measure-control) + 0.5rem);
+		grid-template-columns: repeat(4, var(--sp-measure-control));
+	}
+}

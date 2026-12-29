@@ -1,15 +1,13 @@
 .photo {
 	min-width: 0;
-	margin: var(--sp-space-5) 0 0;
+	margin: var(--sp-space-4h) 0 0;
 }
 
 .frame {
-	--mat-pad: 0.75rem;
-
 	position: relative;
 	overflow: hidden;
-	border-radius: 0.625rem;
-	background: var(--sp-photo-mat);
+	background: var(--sp-basalt-3);
+	border-radius: var(--sp-radius-m);
 }
 
 .frame img {
@@ -20,15 +18,12 @@
 	height: 100%;
 	object-fit: cover;
 	opacity: 0;
-	transition: opacity 180ms ease-out;
+	transition: opacity var(--sp-duration-short) ease-out;
 }
 
-/* Shown whole: a ratio outside the frame's band would otherwise be cropped through the summit. */
-.frame[data-matted='true'] img {
-	inset: var(--mat-pad);
-	width: calc(100% - 2 * var(--mat-pad));
-	height: calc(100% - 2 * var(--mat-pad));
-	object-fit: contain;
+/* A tall photograph is trimmed at the foot, not through the summit. */
+.frame[data-portrait] img {
+	object-position: 50% 12%;
 }
 
 .frame[data-state='ready'] img {
@@ -37,19 +32,17 @@
 
 .open {
 	/* The ring sits over any photograph, so it stays light and is flanked by dark bands. */
-	--sp-focus: var(--sp-snow);
-
 	position: absolute;
 	inset: 0;
 	border: 0;
 	padding: 0;
 	background: none;
-	color: var(--sp-chip-text);
+	color: var(--sp-text);
 	cursor: zoom-in;
 }
 
 .open:focus-visible {
-	outline: 3px solid var(--sp-focus);
+	outline: 3px solid var(--sp-snow);
 	outline-offset: -6px;
 	box-shadow: inset 0 0 0 9px var(--sp-basalt);
 }
@@ -75,12 +68,12 @@
 	bottom: 0.5625rem;
 	box-sizing: content-box;
 	padding: 0.5rem;
-	border: 1px solid var(--sp-chip-rule);
-	border-radius: 0.25rem;
+	border: 1px solid transparent;
 	background: var(--sp-chip);
 	opacity: 0;
-	transition: opacity 180ms ease-out;
+	transition: opacity var(--sp-duration-short) ease-out;
 	pointer-events: none;
+	border-radius: var(--sp-radius-full);
 }
 
 .open:hover .mark {
@@ -95,9 +88,38 @@
 	margin-top: var(--sp-space-2);
 }
 
+/* The day's name is on the terrain, so its sheet opens straight on the photograph, edge to edge. */
+@media (min-width: 56rem) {
+	:global(main[data-signed-stage]) .photo {
+		margin: 0 calc(-1 * var(--sheet-gutter));
+	}
+
+	:global(main[data-signed-stage]) .frame {
+		border-radius: 0;
+	}
+
+	:global(main[data-signed-stage]) .photo figcaption {
+		margin-inline: var(--sheet-gutter);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.frame img,
 	.mark {
 		transition: none;
+	}
+}
+
+@media (max-width: 55.99rem) {
+	.photo {
+		order: -3;
+	}
+}
+
+/* The glyph takes the system's colour, so the plate under it has to as well. */
+@media (forced-colors: active) {
+	.mark {
+		border-color: ButtonBorder;
+		background: ButtonFace;
 	}
 }

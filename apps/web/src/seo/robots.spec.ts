@@ -42,10 +42,10 @@ describe('buildRobotsTxt', () => {
 		const assets = [
 			'/brand/serendipeak-mark.png',
 			'/brand/serendipeak-mark-v2.png',
-			'/brand/favicon-96x96.png',
-			'/brand/apple-touch-icon.png',
+			'/brand/pass-favicon.ico',
+			'/brand/pass-favicon.svg',
+			'/brand/pass-app-icon-180.png',
 			'/favicon.ico',
-			'/favicon.svg',
 			'/brand/serendipeak-mountain-social-v2.png',
 			'/cesium/Widgets/widgets.css'
 		];

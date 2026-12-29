@@ -7,9 +7,10 @@ export const ZOOM_IN_GLYPH: ReactNode = <path d="M12 5v14M5 12h14" />;
 
 export const ZOOM_OUT_GLYPH: ReactNode = <path d="M5 12h14" />;
 
+// The attribute lets the day's title tell a return to the opening view from any other movement.
 export const RESET_GLYPH: ReactNode = (
 	<>
-		<circle cx="12" cy="12" r="5" />
+		<circle cx="12" cy="12" r="5" data-returns-home="" />
 		<path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" />
 	</>
 );
@@ -43,6 +44,10 @@ export const COPY_GLYPH: ReactNode = (
 		<path d="M5 15V6a2 2 0 0 1 2-2h9" />
 	</>
 );
+
+export const MORE_GLYPH: ReactNode = <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3.2" />;
+
+export const CLOSE_GLYPH: ReactNode = <path d="M6 6l12 12M18 6L6 18" />;
 
 export const PAUSE_GLYPH: ReactNode = <path d="M9 6v12M15 6v12" />;
 

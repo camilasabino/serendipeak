@@ -28,7 +28,7 @@ export interface ScreenBox {
  * distance properties evaluated on the GPU, so an oblique view labels the near ridge and not the
  * far one, and nothing is rebuilt as the camera moves.
  *
- * The overview sits 13,000 km or more from every marker, where points shrink and soften and no
+ * The overview sits 13,000 km or more from every marker, where points shrink a little and no
  * label shows. Names come in from a regional distance: fully opaque up to 1,500 km, then fading out
  * over the next 60 km. Summits a few kilometres apart (Cerro Torre and Fitz Roy, Everest and Ama
  * Dablam) still overlap there until labels are decluttered on screen.
@@ -39,37 +39,30 @@ export interface ScreenBox {
  */
 export const ATLAS_MARKER_STYLE = {
 	/**
-	 * The dot of both atlas surfaces, in CSS pixels: a red disc, snow ring and basalt halo, 11.2 px
-	 * across at rest. Emphasis grows the disc and lays a snow glow under it; the glow is the only part
-	 * of the dot that is not a press target, so a neighbour is no harder to hit.
+	 * The dot of both atlas surfaces, in CSS pixels: an ochre disc, snow ring and basalt halo, 12.4 px
+	 * across at rest. The ring parts the disc from desert and rock, the halo parts the ring from snow;
+	 * both stay over a pixel wide on the whole globe, or neither shows. Emphasis grows the disc and
+	 * lays a snow glow under it; the glow is the only part of the dot that is not a press target, so a
+	 * neighbour is no harder to hit.
 	 */
 	dot: {
-		// A dedicated map colour, not the brand copper: copper sits too close to desert and rock imagery
-		// to find on the globe, and red is rare in satellite imagery.
-		fill: '#dc3d44',
+		// A dedicated map colour, not the interface's ochre: ochre sits too close to desert and rock
+		// imagery to find on the globe.
+		fill: SUMMIT_MARKER_STYLE.colors.mark,
 		radius: 3.2,
-		ringWidth: 1.4,
-		haloWidth: 1,
-		haloAlpha: 0.85,
+		ringWidth: 1.6,
+		haloWidth: 1.4,
+		haloAlpha: 1,
 		emphasizedScale: 1.25,
 		glowWidth: 2.6,
 		glowAlpha: 0.3
 	},
 	/** The dot's width at rest: the size the scene scales with distance. */
-	pointPixelSize: 11.2,
+	pointPixelSize: 12.4,
 	/** Full size up to this distance, shrinking linearly to `pointFarScale` at `pointFarMeters`. */
 	pointNearMeters: 250_000,
 	pointFarMeters: 8_000_000,
-	pointFarScale: 0.85,
-	/** Opaque up to this distance, fading linearly to `pointFarAlpha` at `pointFadedMeters`. */
-	pointOpaqueMeters: 3_000_000,
-	pointFadedMeters: 15_000_000,
-	pointFarAlpha: 0.9,
-	// Cesium rasterizes labels on a canvas before web fonts may have loaded, so a system face keeps
-	// glyphs from being cached in a fallback, as the summit marker's label does.
-	labelFont: '500 13px system-ui, sans-serif',
-	labelOffsetPixels: 7,
-	labelOutlinePixels: 2,
+	pointFarScale: 0.9,
 	/**
 	 * Fully opaque up to this distance, fading out linearly to nothing at `labelMaxMeters`. The pass
 	 * applies the ramp label by label (see `AtlasMarkers`): Cesium's own `translucencyByDistance`
@@ -83,11 +76,6 @@ export const ATLAS_MARKER_STYLE = {
 	labelMinAlpha: 0.25,
 	/** Opacity is handed to Cesium in steps this fine, so a label is not rewritten every frame. */
 	labelAlphaSteps: 20,
-	// Snow text on a basalt plate and outline, as the summit pill: legible over snow, desert, ocean
-	// and forest alike. Colours are the summit marker's, which marker.spec compares with the tokens.
-	labelColor: SUMMIT_MARKER_STYLE.colors.snow,
-	outlineColor: SUMMIT_MARKER_STYLE.colors.basalt,
-	outlineAlpha: 0.9,
 	/**
 	 * The preview a pointer or a list row summons: the summit's pill over the one emphasized marker.
 	 * It is shown at any distance, since it is a single name the reader asked for, and it claims its
@@ -127,7 +115,6 @@ export function atlasDotLayers(state: AtlasDotState): AtlasDotLayer[] {
 
 export interface MarkerPresentation {
 	pointPixels: number;
-	pointAlpha: number;
 	/** How opaque a label is at this distance, as the GPU fades it. */
 	labelAlpha: number;
 	/** Legible enough to be named: alpha at or above `labelMinAlpha`. */
@@ -167,13 +154,6 @@ export function markerPresentation(distanceMeters: number): MarkerPresentation {
 
 	return {
 		pointPixels: style.pointPixelSize * scale,
-		pointAlpha: nearFar(
-			distanceMeters,
-			style.pointOpaqueMeters,
-			1,
-			style.pointFadedMeters,
-			style.pointFarAlpha
-		),
 		labelAlpha,
 		labelShown: labelAlpha >= style.labelMinAlpha,
 		labelFading: distanceMeters > style.labelFullMeters
@@ -298,7 +278,7 @@ export interface AtlasLayerReading {
 	preview?: { slug: string; box: ScreenBox };
 	/** Atlas layers attached to the Viewer; never more than one. */
 	layers: number;
-	/** Marker entities in the atlas layer, shown or not; the one preview pill is not counted. */
+	/** Markers in the atlas layer, shown or not; their name plates and the preview are not counted. */
 	entities: number;
 	/** The scene-wide terrain depth test, which the atlas must leave at Cesium's default. */
 	depthTestAgainstTerrain: boolean;

@@ -80,7 +80,7 @@ describe('atlas page', () => {
 			'/mountains/eiger',
 			'/mountains/mont-blanc'
 		]);
-		expect(html).toContain('France and Italy · 4,806 m');
+		expect(mountainLinks(html).at(-1)?.text).toContain('France and Italy · 4,806 m');
 	});
 
 	it('shows no selection card, no Fly to and no selection state', () => {

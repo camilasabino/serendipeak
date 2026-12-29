@@ -7,6 +7,12 @@ import { ViewerCameraFlight } from './ViewerCameraFlight';
 
 const { Cartesian3, Ellipsoid } = cesium;
 
+interface Placed {
+	positionWC: cesium.Cartesian3;
+	directionWC: cesium.Cartesian3;
+	upWC: cesium.Cartesian3;
+}
+
 interface SetView {
 	destination: cesium.Cartesian3;
 	orientation: { direction: cesium.Cartesian3; up: cesium.Cartesian3 };
@@ -68,7 +74,20 @@ function cameraAbove(latitude: number, longitude: number, heightMeters: number) 
 	return { position, direction, up };
 }
 
-function setup() {
+/** Where a point stands across the canvas, from -1 to 1 each way, as Cesium would project it. */
+function project(camera: Placed, focus: cesium.Cartesian3, aspect: number) {
+	const right = Cartesian3.cross(camera.directionWC, camera.upWC, new Cartesian3());
+	const toFocus = Cartesian3.subtract(focus, camera.positionWC, new Cartesian3());
+	const depth = Cartesian3.dot(toFocus, camera.directionWC);
+	const halfWidth = Math.tan(Math.PI / 6);
+
+	return {
+		x: Cartesian3.dot(toFocus, right) / depth / halfWidth,
+		y: (Cartesian3.dot(toFocus, camera.upWC) / depth / halfWidth) * aspect
+	};
+}
+
+function setup(coverRight = 0) {
 	const camera = {
 		positionWC: new Cartesian3(),
 		directionWC: new Cartesian3(),
@@ -88,8 +107,10 @@ function setup() {
 	const flight = new ViewerCameraFlight(
 		cesium as unknown as CesiumModule,
 		viewer as never,
-		{ projectFraming: () => ({ x: 0, y: 0 }) } as never,
-		() => ({ width: 1000, height: 600 })
+		{
+			projectFraming: (focus: cesium.Cartesian3) => project(camera, focus, 1000 / 600)
+		} as never,
+		() => ({ width: 1000, height: 600, coverRight })
 	);
 	const moveCamera = (pose: ReturnType<typeof cameraAbove>) =>
 		camera.setView({
@@ -97,7 +118,7 @@ function setup() {
 			orientation: { direction: pose.direction, up: pose.up }
 		});
 
-	return { flight, moveCamera };
+	return { flight, camera, moveCamera };
 }
 
 describe('ViewerCameraFlight.look', () => {
@@ -153,5 +174,51 @@ describe('ViewerCameraFlight.look', () => {
 		expect(first.headingDegrees).toBeCloseTo(apex.headingDegrees, 4);
 		expect(first.pitchDegrees).toBeCloseTo(apex.pitchDegrees, 4);
 		expect(first.rangeMeters / apex.rangeMeters).toBeCloseTo(1, 6);
+	});
+
+	describe('with a sheet over the right of the stage', () => {
+		const COVER = 340;
+
+		it('places the whole globe, which looks nearly straight down, in the middle of the canvas', () => {
+			const { flight, camera } = setup(COVER);
+
+			expect(flight.applyLook(ATLAS_LOOK)).toBe(true);
+
+			const centre = Cartesian3.fromDegrees(ATLAS_LOOK.longitude, ATLAS_LOOK.latitude, 0);
+			expect(project(camera, centre, 1000 / 600).x).toBeCloseTo(0, 6);
+			expect(flight.look()?.framingX).toBeCloseTo(0, 6);
+		});
+
+		it('places a mountain where its view frames it in what the sheet leaves free', () => {
+			const { flight, camera } = setup(COVER);
+
+			expect(flight.applyLook(ACONCAGUA)).toBe(true);
+
+			const { longitude, latitude, altitudeMeters, framingX } = ACONCAGUA;
+			const summit = Cartesian3.fromDegrees(longitude, latitude, altitudeMeters);
+			expect(project(camera, summit, 1000 / 600).x).toBeCloseTo(framingX - COVER / 1000, 6);
+			expect(flight.look()?.framingX).toBeCloseTo(framingX, 6);
+		});
+
+		it.each([
+			['between mountains', ACONCAGUA, EVEREST],
+			['down from the whole globe', ATLAS_LOOK, ACONCAGUA]
+		])('draws every frame of a flight %s, without a jump', (_name, from, to) => {
+			const { flight, camera } = setup(COVER);
+			const plan = glide(planExploreTransition(from, to, 'full'));
+			const frames = 600;
+			let previous: cesium.Cartesian3 | undefined;
+			let sharpest = 0;
+
+			for (let frame = 0; frame <= frames; frame += 1) {
+				expect(flight.applyLook(sampleGlide(plan, frame / frames)), `frame ${frame}`).toBe(true);
+				if (previous) {
+					sharpest = Math.max(sharpest, Cartesian3.angleBetween(previous, camera.directionWC));
+				}
+				previous = Cartesian3.clone(camera.directionWC);
+			}
+
+			expect((sharpest * 180) / Math.PI).toBeLessThan(6);
+		});
 	});
 });

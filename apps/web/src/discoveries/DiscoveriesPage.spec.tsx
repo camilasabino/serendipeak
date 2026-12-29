@@ -55,6 +55,12 @@ describe('the archive page', () => {
 		expect(html).not.toContain('name="robots"');
 	});
 
+	it('loads the first drawing at once and leaves the others until they are near', () => {
+		const loading = [...html.matchAll(/<img[^>]*loading="([a-z]+)"/g)].map((match) => match[1]);
+
+		expect(loading).toEqual(['eager', 'lazy', 'lazy']);
+	});
+
 	it('groups the days under a heading per month, newest first', () => {
 		expect(textsOf(html, 'h2')).toEqual(['December 2026', 'November 2026']);
 		expect(countOf(html, 'section')).toBe(2);
@@ -99,8 +105,12 @@ describe('the archive page', () => {
 		expect(hasEmptyElement(html)).toBe(false);
 	});
 
-	it('renders no stage, photograph or map', () => {
-		expect(html).not.toMatch(/<img|<canvas|data-stage/);
+	it('renders no stage, photograph or map, and its drawings carry no meaning', () => {
+		expect(html).not.toMatch(/<canvas|data-stage/);
+		for (const [tag] of html.matchAll(/<img[^>]*>/g)) {
+			expect(tag).toContain('src="/relief/');
+			expect(tag).toContain('alt=""');
+		}
 	});
 });
 
