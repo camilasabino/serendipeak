@@ -50,7 +50,7 @@ export function StageLoader({ loading, label, view, captioned = false }: StageLo
 					data-arriving={cover.arriving ? '' : undefined}
 					data-leaving={presence === 'leaving' ? '' : undefined}
 					data-view={view}
-					// A page reloaded on the map says so before React does; see RELOADED_VIEW_SCRIPT.
+					// A page reloaded on the map says so before React does; see ReloadedViewScript.
 					suppressHydrationWarning
 				>
 					{/* Both views' drawings, since only the page's script knows which one a reload opens.

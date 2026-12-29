@@ -1,4 +1,3 @@
-import { RELOADED_VIEW_SCRIPT } from '../topo/stageMode';
 import { Head, Html, Main, NextScript } from 'next/document';
 
 export default function Document() {
@@ -11,7 +10,6 @@ export default function Document() {
 			</Head>
 			<body>
 				<Main />
-				<script dangerouslySetInnerHTML={{ __html: RELOADED_VIEW_SCRIPT }} />
 				<NextScript />
 			</body>
 		</Html>

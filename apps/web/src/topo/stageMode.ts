@@ -8,11 +8,12 @@ export const FRESH_STAGE_MODE: StageMode = 'terrain';
 const STORAGE_KEY = 'serendipeak:stage-mode';
 
 /**
- * Runs in the document, right after the server's markup and before it is painted. That markup is the
- * same for everyone and prepares the 3D view, so a page reloaded on the map would announce one view
- * and open the other. A link, a bookmark or a new tab is a fresh load, and starts in 3D.
+ * Runs in the document, right after the stage's server markup and before it is painted. That markup
+ * is the same for everyone and prepares the 3D view, so a page reloaded on the map would announce one
+ * view and open the other. A link, a bookmark or a new tab is a fresh load, and starts in 3D. Without
+ * a loader to correct, it leaves the document alone.
  */
-export const RELOADED_VIEW_SCRIPT = `try{if(sessionStorage.getItem('${STORAGE_KEY}')==='topo'&&performance.getEntriesByType('navigation')[0].type==='reload'){document.documentElement.dataset.stageMode='topo';document.querySelector('[data-stage-loader]').dataset.view='topo'}}catch{}`;
+export const RELOADED_VIEW_SCRIPT = `try{const loader=document.querySelector('[data-stage-loader]');if(loader&&sessionStorage.getItem('${STORAGE_KEY}')==='topo'&&performance.getEntriesByType('navigation')[0].type==='reload'){document.documentElement.dataset.stageMode='topo';loader.dataset.view='topo'}}catch{}`;
 
 function reloadedMode(): StageMode {
 	return typeof document !== 'undefined' && document.documentElement.dataset.stageMode === 'topo'

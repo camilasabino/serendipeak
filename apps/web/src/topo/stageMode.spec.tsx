@@ -44,7 +44,7 @@ describe('the reload script', () => {
 		expect(run(stored, type)).toEqual({ root: {}, loader: { dataset: {} } });
 	});
 
-	it('never breaks a page without a stage', () => {
-		expect(() => run('topo', 'reload', null)).not.toThrow();
+	it('leaves a document without a stage untouched', () => {
+		expect(run('topo', 'reload', null)).toEqual({ root: {}, loader: null });
 	});
 });

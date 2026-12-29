@@ -24,6 +24,7 @@ import { useStageFullscreen } from '../stage/useStageFullscreen';
 import type { NearbyMountain } from '../nearby/findNearbyMountains';
 import { NearbyIndicators, sightedSummitsOf } from '../nearby/NearbyIndicators';
 import { SightingFeed } from '../nearby/SightingFeed';
+import { ReloadedViewScript } from '../topo/ReloadedViewScript';
 import { useStageMode, type StageMode } from '../topo/stageMode';
 import { TOPO_COPY } from '../topo/topoCopy';
 import { TopoStage } from '../topo/TopoStage';
@@ -265,6 +266,7 @@ export function StageLayout({
 									</LazyMountainScene>
 								</StageBoundary>
 							</StageShell>
+							<ReloadedViewScript />
 						</StageMountainProvider>
 					</main>
 				</MarkerHighlightProvider>
