@@ -179,8 +179,10 @@ export function AtlasList({
 							onClick={() => ranges.browseContinent({ code, ranges: false })}
 						>
 							<ContinentSilhouette code={code} />
-							<span className={styles.continentName}>{name}</span>
-							<span className={styles.count}>{copy.mountainCount(mountains.length)}</span>
+							<span className={styles.continentLabel}>
+								<span className={styles.continentName}>{name}</span>
+								<span className={styles.count}>{copy.mountainCount(mountains.length)}</span>
+							</span>
 							<svg className={styles.arrow} viewBox="0 0 24 24" aria-hidden="true">
 								<path d="M9 6l6 6-6 6" />
 							</svg>
@@ -240,10 +242,12 @@ function Continent({
 		>
 			<summary className={styles.continent}>
 				<ContinentSilhouette code={code} />
-				<span id={headingId} className={styles.continentName}>
-					{name}
+				<span className={styles.continentLabel}>
+					<span id={headingId} className={styles.continentName}>
+						{name}
+					</span>
+					<span className={styles.count}>{copy.mountainCount(mountains.length)}</span>
 				</span>
-				<span className={styles.count}>{copy.mountainCount(mountains.length)}</span>
 				<svg className={styles.chevron} viewBox="0 0 24 24" aria-hidden="true">
 					<path d="M6 9l6 6 6-6" />
 				</svg>
