@@ -25,6 +25,14 @@ const nextConfig: NextConfig = {
 			...staticCacheRulesForEnvironment(process.env, cesiumAssets.baseUrl)
 		];
 	},
+	// Link previews and search engines still hold the addresses of the former artwork.
+	async redirects() {
+		return ['serendipeak-mark', 'serendipeak-mountain-social'].map((name) => ({
+			source: `/brand/${name}-v2.png`,
+			destination: `/brand/${name}-v3.png`,
+			permanent: true
+		}));
+	},
 	distDir: process.env.NEXT_DIST_DIR ?? '.next'
 };
 

@@ -95,7 +95,7 @@ describe('daily page metadata', () => {
 		expect(contentOf(html, 'property', 'og:title')).toBe('SerendiPeak');
 		expect(contentOf(html, 'property', 'og:url')).toBe(`${ORIGIN}/`);
 		expect(contentOf(html, 'property', 'og:image')).toBe(`${ORIGIN}${BRAND_IMAGE_PATH}`);
-		expect(contentOf(html, 'property', 'og:image:width')).toBe('1254');
+		expect(contentOf(html, 'property', 'og:image:width')).toBe('1200');
 		expect(contentOf(html, 'name', 'twitter:card')).toBe('summary');
 		expect(html).not.toContain(MOUNTAIN_CARD_PATH);
 		expect(html).not.toContain(daily.mountain.name);
@@ -247,7 +247,7 @@ describe('Spanish metadata', () => {
 		);
 		expect(contentOf(html, 'property', 'og:description')).toBe(spanish.summary);
 		expect(contentOf(html, 'name', 'description')).toBe(spanish.summary);
-		expect(contentOf(html, 'property', 'og:image:alt')).toMatch(/curvas de nivel/);
+		expect(contentOf(html, 'property', 'og:image:alt')).toMatch(/^SerendiPeak: el logotipo/);
 		expect(contentOf(html, 'property', 'og:image:alt')).not.toBe(
 			contentOf(tagsOf(complete), 'property', 'og:image:alt')
 		);

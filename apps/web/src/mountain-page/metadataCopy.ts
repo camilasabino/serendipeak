@@ -9,17 +9,18 @@ export interface MetadataCopy {
 
 export const METADATA_COPY: Catalog<MetadataCopy> = {
 	en: {
-		brandImageAlt: 'The SerendiPeak symbol: concentric contour lines around a summit',
+		brandImageAlt:
+			'The SerendiPeak symbol: two peaks, one pale and one ochre, with an S-shaped pass between them',
 		mountainCardAlt:
-			'SerendiPeak: white and copper contour lines rise to a summit on a dark background',
+			'SerendiPeak: the logo beside a mountain seen from above, engraved in pale lines on a dark background',
 		fallbackDescription: (name, elevation, place) =>
 			`${name} rises ${elevation} in ${place}. Discover it on SerendiPeak.`
 	},
 	es: {
 		brandImageAlt:
-			'El símbolo de SerendiPeak: curvas de nivel concéntricas alrededor de una cumbre',
+			'El símbolo de SerendiPeak: dos cumbres, una clara y otra ocre, con un paso en forma de S entre ellas',
 		mountainCardAlt:
-			'SerendiPeak: curvas de nivel blancas y cobrizas ascienden hasta una cumbre sobre un fondo oscuro',
+			'SerendiPeak: el logotipo junto a una montaña vista desde arriba, grabada en trazos claros sobre un fondo oscuro',
 		fallbackDescription: (name, elevation, place) =>
 			`${name} alcanza ${elevation} de altitud en ${place}. Descubre esta montaña en SerendiPeak.`
 	}

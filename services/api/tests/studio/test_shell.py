@@ -16,6 +16,10 @@ from tests.studio.support import (
 )
 from tests.support.users import create_user
 
+SERVICE_ROOT = Path(__file__).resolve().parents[2]
+STUDIO_BRAND = SERVICE_ROOT / "serendipeak" / "studio" / "static" / "studio" / "brand"
+WEB_BRAND = SERVICE_ROOT.parents[1] / "apps" / "web" / "public" / "brand"
+
 
 def test_the_overview_has_the_page_skeleton_of_an_accessible_document(editor_client):
     body = text_of(editor_client.get(LANDING_URL))
@@ -40,6 +44,19 @@ def test_the_header_names_the_product_and_marks_the_current_page(editor_client):
     assert re.search(
         r'<a class="app-nav__link" href="/studio/" aria-current="page">Overview</a>', body
     )
+
+
+def test_every_page_carries_the_same_brand_files_as_the_web_app(client, editor_client):
+    sign_in_page = text_of(client.get(LOGIN_URL))
+    overview = text_of(editor_client.get(LANDING_URL))
+
+    assert '<img src="/static/studio/brand/pass-favicon.svg" alt=""' in sign_in_page
+    assert '<img src="/static/studio/brand/pass.svg" alt=""' in overview
+    for body in (sign_in_page, overview):
+        assert '<link rel="icon" href="/static/studio/brand/pass-favicon.ico"' in body
+        assert '<link rel="icon" href="/static/studio/brand/pass-favicon.svg"' in body
+    for name in ("pass.svg", "pass-favicon.svg", "pass-favicon.ico"):
+        assert (STUDIO_BRAND / name).read_bytes() == (WEB_BRAND / name).read_bytes(), name
 
 
 def test_view_site_opens_the_web_app_in_a_new_tab_without_opener_access(editor_client):

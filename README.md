@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/brand/serendipeak-symbol.svg" />
-    <img src="docs/brand/serendipeak-symbol-on-light.svg" alt="SerendiPeak" width="120" />
+    <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/brand/pass.svg" />
+    <img src="docs/brand/pass-ink.svg" alt="SerendiPeak" width="120" />
   </picture>
 </p>
 
@@ -33,7 +33,7 @@
   <a href="https://app.codecov.io/gh/camilasabino/serendipeak/flags"><img alt="Web coverage" src="https://img.shields.io/codecov/c/github/camilasabino/serendipeak/main?flag=web&label=Web" /></a>
 </p>
 
-![The SerendiPeak Atlas: a 3D globe with mountain markers and the Globe / Topo switch, beside filter and sort controls and a list grouped by continent](docs/media/atlas.webp)
+![The SerendiPeak Atlas: a 3D globe with mountain markers and the Globe / Topo switch, beside a panel with filter and sort controls and the list of continents](docs/media/atlas.webp)
 
 ## What it does
 
@@ -55,15 +55,15 @@ Every day the site features one mountain from a curated catalog, inviting visito
 - **See the mountain beyond the map.** View a real photograph with its author, license, and source.
 - **Share a place.** Each mountain has a permanent URL such as [Aconcagua](https://serendipeak.com/mountains/aconcagua). If a mountain's slug changes, its former address redirects permanently to the new one. Pages carry canonical URLs and social preview metadata, and a share control uses the native share sheet or copies the link.
 
-![SerendiPeak page for K2: a 3D terrain scene of the mountain with markers for neighbouring peaks and the 3D / Topo switch, beside its elevation, region, photograph and details](docs/media/mountain-view.webp)
+![SerendiPeak page for K2: a 3D terrain scene of the mountain with markers for neighbouring peaks and the 3D / Topo switch, beside a panel with its elevation, region, photograph and profile](docs/media/mountain-view.webp)
 
 The public experience is open without an account and adapts to small screens:
 
 <p align="center">
-  <img src="docs/media/mountain-view-mobile.webp" alt="SerendiPeak on a 390 px wide viewport: the mountain name and elevation above the 3D scene of Fitz Roy with its controls and 3D / Topo switch, with the summary below" width="260" />
+  <img src="docs/media/mountain-view-mobile.webp" alt="SerendiPeak on a 390 px wide viewport: the 3D scene of Fitz Roy with its controls and 3D / Topo switch, above the mountain's name, elevation and place" width="260" />
 </p>
 
-<sub>Screenshot credits. Terrain: Cesium World Terrain (data available from the U.S. Geological Survey, © CGIAR-CSI, produced using Copernicus data and information funded by the European Union - EU-DEM layers, data available from Land Information New Zealand, data available from data.gov.uk, data courtesy Geoscience Australia). Imagery: Cesium World Imagery (© 2026 Microsoft Corporation, © Mapbox, © Maxar, ©CNES (2026) Distribution Airbus DS, Earthstar Geographics SIO), both streamed through Cesium ion. Photographs: K2 by Zacharie Grossen and Fitz Roy by Sebgigon, both [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0). Credits and terms in [docs/media/README.md](docs/media/README.md#credits-and-rights).</sub>
+<sub>Screenshot credits. Terrain: Cesium World Terrain (data available from the U.S. Geological Survey, © CGIAR-CSI, produced using Copernicus data and information funded by the European Union - EU-DEM layers, data available from Land Information New Zealand, data available from data.gov.uk, data courtesy Geoscience Australia). Imagery: Cesium World Imagery (© 2026 Microsoft Corporation, © Mapbox, © Maxar, ©CNES (2026) Distribution Airbus DS, Earthstar Geographics SIO), both streamed through Cesium ion. Photograph: K2 by Zacharie Grossen, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0). Relief drawings and profile: [Mapterhorn](https://mapterhorn.com/attribution). Credits and terms in [docs/media/README.md](docs/media/README.md#credits-and-rights).</sub>
 
 ## Editorial workflow
 
@@ -147,7 +147,7 @@ serendipeak/
 ├── docs/
 │   ├── engineering/     # Developer reference
 │   ├── media/           # README screenshots
-│   ├── brand/           # README masthead and social preview
+│   ├── brand/           # Logo files for documents and social preview
 │   └── deployment.md    # Production runbook
 ├── scripts/             # Contract and API checks, dev and catalog refresh commands
 └── docker-compose.yml   # Local PostgreSQL/PostGIS
@@ -273,7 +273,7 @@ See [docs/deployment.md](docs/deployment.md) for configuration, health checks, m
 | --- | --- |
 | [docs/engineering/developer-reference.md](docs/engineering/developer-reference.md) | Environment variables, API behavior, Studio, photograph media, catalog snapshots and web scripts |
 | [docs/deployment.md](docs/deployment.md) | Production runbook |
-| [docs/media/README.md](docs/media/README.md) | How the README screenshots and the social preview are produced |
+| [docs/media/README.md](docs/media/README.md) | How the README screenshots, the link preview images and the social preview are produced |
 
 ## Data and attribution
 

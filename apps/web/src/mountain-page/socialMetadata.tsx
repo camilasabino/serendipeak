@@ -15,10 +15,11 @@ import type { MountainShare } from './shareLink';
 
 export const HOME_PATH = '/';
 // Search engines and preview scrapers cache an image by its URL, so changed artwork needs a new
-// `-vN` name. The unversioned file stays published: the deployment health check requests it.
-export const BRAND_IMAGE_PATH = '/brand/serendipeak-mark-v2.png';
-export const MOUNTAIN_CARD_PATH = '/brand/serendipeak-mountain-social-v2.png';
-const BRAND_IMAGE_SIZE = 1254;
+// `-vN` name, and next.config.ts sends the former one to it. The unversioned file stays published:
+// the deployment health check requests it.
+export const BRAND_IMAGE_PATH = '/brand/serendipeak-mark-v3.png';
+export const MOUNTAIN_CARD_PATH = '/brand/serendipeak-mountain-social-v3.png';
+const BRAND_IMAGE_SIZE = 1200;
 const MOUNTAIN_CARD_WIDTH = 1200;
 const MOUNTAIN_CARD_HEIGHT = 630;
 const MAX_DESCRIPTION_LENGTH = 200;
