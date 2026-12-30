@@ -1,16 +1,26 @@
 /* Top centre of what the sheet leaves free, under the mode switch, between the navigation column and the toolbar, on the dark
    surface of the summit's label so it reads over snow and forest alike. It never grows past that
-   gap: on a narrow stage its words and buttons wrap instead of reaching under the controls. */
+   gap: on a narrow stage its words and buttons wrap instead of reaching under the controls.
+
+   Its parts, the tool's name, what it says and what can be pressed, are spaced by one rhythm that
+   both tools share. */
 .panel {
+	--panel-gap: var(--sp-space-3);
+	--panel-gap-tight: var(--sp-space-2);
+
+	display: flex;
+	flex-direction: column;
+	gap: var(--panel-gap);
 	position: absolute;
 	z-index: 2;
 	top: calc(var(--stage-top) + 3.25rem);
 	left: calc((100% - var(--stage-cover, 0px)) / 2);
 	box-sizing: border-box;
-	width: max-content;
+	/* One width for both tools and all their states, as far as the gap between the controls allows. */
+	width: 20rem;
 	min-width: min(13rem, calc(100cqw - 7.7rem));
 	max-width: calc(100cqw - 7.7rem);
-	padding: var(--sp-space-3h) var(--sp-space-4);
+	padding: var(--sp-space-4) var(--sp-space-4h);
 	border: 1px solid transparent;
 	border-radius: var(--sp-radius-l);
 	background: var(--sp-chip);
@@ -18,6 +28,13 @@
 	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
 	transform: translateX(-50%);
+}
+
+/* A short stage takes the card up to just under the mode switch. */
+@container (max-height: 26.85rem) {
+	.panel {
+		top: calc(var(--stage-top) + var(--sp-measure-control));
+	}
 }
 
 /* On a short, narrow stage the card starts after the column of controls; each view says what it keeps
@@ -47,6 +64,23 @@
 	margin: 0;
 }
 
+/* A narrow stage has no width to spare for the card's margins. */
+@container (max-width: 27.99rem) {
+	.panel {
+		padding-inline: var(--sp-space-4);
+	}
+}
+
+/* Nor a short one any height: the card closes up, above the scale and the credit. */
+@container (max-height: 34rem) {
+	.panel {
+		--panel-gap: var(--sp-space-2);
+		--panel-gap-tight: var(--sp-space-1h);
+
+		padding-block: var(--sp-space-3);
+	}
+}
+
 .panel:focus-visible {
 	outline: 2px solid var(--sp-snow);
 	outline-offset: -4px;
@@ -66,8 +100,8 @@
 /* The tool's name, the one line of the card that is not data: it stands above the labels. */
 .heading {
 	color: var(--sp-text);
-	font-size: var(--sp-size-caption);
-	font-weight: var(--sp-weight-strong);
+	font-size: var(--sp-size-small);
+	font-weight: var(--sp-weight-heading);
 	line-height: 1.3;
 }
 
@@ -78,12 +112,36 @@
 	line-height: 1.2;
 }
 
-/* The figure and how many legs it adds up, side by side while there is room and stacked when not. */
+/* What the measurement says: as tall with one line of prompt as with a total, so the buttons under it
+   do not move as the path grows. */
+.body {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-height: 2.25rem;
+}
+
+/* A phone on its side has height for what the card holds and for little around it. */
+@container (max-height: 18rem) {
+	.panel {
+		--panel-gap: var(--sp-space-1);
+
+		padding-block: var(--sp-space-2);
+	}
+
+	.body {
+		min-height: 0;
+	}
+}
+
+/* The total: its label and how many legs it adds up, and the figure across from them; the figure goes
+   under them where there is no room beside. */
 .total {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 0 0.75rem;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0 var(--sp-space-4);
 }
 
 .detail {
@@ -107,19 +165,23 @@
 .actions {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.375rem;
-	margin-top: 0.5rem;
+	gap: var(--panel-gap-tight);
+}
+
+/* Leaving the tool stands apart, at the card's far edge. */
+.actions > :last-child {
+	margin-left: auto;
 }
 
 /* The measurement card's buttons sit on a grid whose cells never move as the card changes, so a tap
    that lands where a button was finds either the same button or an empty cell. On a phone held
-   upright there is room for two columns (Use map center, or New measurement, across both); where
-   the card has the width, or the height is scarce, they run in one row, in the same order. */
+   upright, or on a narrow stage beside the sheet, there is room for two columns (Use map center, or
+   New measurement, across both); where the card has the width, or the height is scarce, they run in
+   one row, in the same order, and the card is as wide as the row. */
 .actionGrid {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 0.375rem;
-	margin-top: 0.5rem;
+	gap: var(--panel-gap-tight);
 }
 
 .actionGrid > .action {
@@ -136,7 +198,26 @@
 	display: none;
 }
 
-@media (min-width: 56rem), (max-height: 32rem) {
+/* Upright, a finished measurement's two buttons share one row, above where Finish was, laid out as
+   Point info's are. Neither may drop to a second line: a long name breaks inside its button. */
+@media (max-width: 59.99rem) and (min-height: 32.01rem) {
+	.actionGrid:has(> .vacant) {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
+	.actionGrid:has(> .vacant) > .wide {
+		grid-column: auto;
+		justify-self: start;
+		line-height: 1.2;
+		white-space: normal;
+	}
+}
+
+@media (min-width: 60rem), (max-height: 32rem) {
+	.panel:has(> .actionGrid) {
+		width: max-content;
+	}
+
 	.actionGrid {
 		grid-auto-columns: max-content;
 		grid-auto-flow: column;
@@ -157,9 +238,71 @@
 	}
 }
 
+/* Beside a widened sheet a wide window can leave the map too narrow for the row: the buttons take
+   two columns again. */
+@container (max-width: 35.5rem) {
+	:global([data-details-width='expanded']) .panel:has(> .actionGrid) {
+		width: 20rem;
+	}
+
+	:global([data-details-width='expanded']) .actionGrid {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	:global([data-details-width='expanded']) .actionGrid > .wide {
+		grid-column: 1 / -1;
+	}
+
+	:global([data-details-width='expanded']) .vacant {
+		display: none;
+	}
+
+	:global([data-details-width='expanded']) .actionGrid:has(> .vacant) {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
+	:global([data-details-width='expanded']) .actionGrid:has(> .vacant) > .wide {
+		grid-column: auto;
+		justify-self: start;
+		line-height: 1.2;
+		white-space: normal;
+	}
+}
+
+/* A short map that narrow also has its controls in two columns: the card starts after them. */
+@container (max-width: 35.5rem) and (max-height: 34rem) {
+	:global([data-details-width='expanded']) .panel {
+		--tools-end: 6.75rem;
+
+		left: var(--tools-end);
+		max-width: calc(100cqw - var(--tools-end) - 2rem);
+		transform: none;
+	}
+}
+
+/* With width to spare, Use map center is as wide as New measurement, so the card does not grow on
+   Finish. */
+@container (min-width: 40rem) {
+	.actionGrid > .wide {
+		min-width: 8.75rem;
+	}
+}
+
+/* A short stage on a small phone turned sideways has to fit the row in less. */
+@container (max-width: 40rem) {
+	.actionGrid > .action {
+		padding: 0 0.5rem;
+	}
+
+	.actionGrid > .wide {
+		min-width: 7rem;
+	}
+}
+
 .action {
 	box-sizing: border-box;
-	min-height: 2rem;
+	min-height: 2.25rem;
 	padding: 0 0.75rem;
 	border: 1px solid transparent;
 	border-radius: var(--sp-radius-full);
@@ -173,6 +316,12 @@
 	transition:
 		border-color var(--sp-duration-short),
 		background-color var(--sp-duration-short);
+}
+
+@container (max-height: 34rem) {
+	.action {
+		min-height: 2rem;
+	}
 }
 
 /* A finger needs the full 44 px the stage's own buttons give it. */
@@ -254,13 +403,41 @@
 	}
 }
 
-/* Spanish words run longer: on the narrowest stages the card gives its buttons more of its own width. */
+/* On the narrowest stages the card gives its own margins to what it holds, or its two buttons would
+   take a row each. Spanish words run longer still. */
 @container (max-width: 22rem) {
-	.panel:lang(es) {
-		padding-inline: 0.5rem;
+	.panel {
+		--panel-gap: var(--sp-space-2h);
+
+		padding-inline: var(--sp-space-2);
 	}
 
 	.actionGrid:lang(es) > .action {
 		padding: 0;
+	}
+}
+
+/* A phone on its side: the foot of the stage holds the scale, the legend's button, the logo and the
+   credits. The card takes what is free past the widest scale bar, instead of the middle of the
+   stage, so all of them stay in reach. A wider stage clears them from the middle already. */
+@container (max-height: 18rem) and (min-width: 35rem) and (max-width: 48rem) {
+	.panel {
+		--card-start: 9rem;
+		--card-end: var(--corner-room, 0.5rem);
+
+		right: var(--card-end);
+		left: var(--card-start);
+		max-width: calc(100cqw - var(--card-start) - var(--card-end));
+		margin-inline: auto;
+		padding-inline: var(--sp-space-2h);
+		transform: none;
+	}
+
+	.actionGrid > .action {
+		padding: 0 0.375rem;
+	}
+
+	.actionGrid > .wide {
+		min-width: 0;
 	}
 }

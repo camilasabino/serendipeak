@@ -4,6 +4,7 @@ import { pageLanguages } from '../i18n/languageProps';
 import { useLocale } from '../i18n/LocaleContext';
 import { SiteShell } from '../shell/SiteShell';
 import { mountainOf, nearbyOf, pageModelOf } from './pageModel';
+import { changeDetails } from './panelWidthChange';
 import { StageLayout } from './StageLayout';
 
 interface AppFrameProps {
@@ -24,6 +25,8 @@ export function AppFrame({ pageProps, year, pathname, children }: AppFrameProps)
 	// destination, such as the stage's view, fullscreen, units or resizing, never touches it.
 	const [mountainClosed, setMountainClosed] = useState(false);
 	const [atlasClosed, setAtlasClosed] = useState(false);
+	// A width to read at, kept while the sheet is closed; each new page starts at the usual one.
+	const [mountainWide, setMountainWide] = useState(false);
 	const onAtlas = stageModel?.kind === 'atlas';
 	const destination =
 		stageModel === undefined ? null : onAtlas ? 'atlas' : `mountain:${mountainOf(stageModel).slug}`;
@@ -33,9 +36,11 @@ export function AppFrame({ pageProps, year, pathname, children }: AppFrameProps)
 		setArrivedAt(destination);
 		setMountainClosed(false);
 		setAtlasClosed(false);
+		setMountainWide(false);
 	}
-	const toggleMountain = () => setMountainClosed((closed) => !closed);
+	const toggleMountain = () => changeDetails(() => setMountainClosed((closed) => !closed));
 	const toggleAtlas = () => setAtlasClosed((closed) => !closed);
+	const toggleMountainWidth = () => changeDetails(() => setMountainWide((wide) => !wide));
 	const detailsClosed = onAtlas ? atlasClosed : mountainClosed;
 
 	return (
@@ -45,6 +50,7 @@ export function AppFrame({ pageProps, year, pathname, children }: AppFrameProps)
 			pathname={pathname}
 			languages={languages?.choices}
 			detailsCollapsed={stageModel !== undefined && detailsClosed}
+			detailsExpanded={stageModel !== undefined && !onAtlas && mountainWide}
 		>
 			{languages?.indexable === false && (
 				<Head>
@@ -57,6 +63,8 @@ export function AppFrame({ pageProps, year, pathname, children }: AppFrameProps)
 					nearby={nearbyOf(pageProps)}
 					detailsCollapsed={detailsClosed}
 					onDetailsToggle={onAtlas ? toggleAtlas : toggleMountain}
+					detailsExpanded={mountainWide}
+					onDetailsWidthToggle={onAtlas ? undefined : toggleMountainWidth}
 				>
 					{children}
 				</StageLayout>

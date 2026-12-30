@@ -101,7 +101,8 @@ test.describe('@webgl @lifecycle stage boot', () => {
 			'Hide mountain markers',
 			'Point info',
 			'Enter fullscreen',
-			'Mountain details'
+			'Mountain details',
+			'Wide panel'
 		]);
 	});
 });

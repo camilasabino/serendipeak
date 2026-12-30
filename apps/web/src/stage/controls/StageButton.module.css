@@ -1,4 +1,7 @@
+/* The button fills its 44 px cell of the plate; its states are drawn on a disc inside it, so they
+   never touch the plate's edges. The disc's 4 px inset keeps it concentric with the plate's ends. */
 .button {
+	position: relative;
 	box-sizing: border-box;
 	display: flex;
 	align-items: center;
@@ -6,47 +9,74 @@
 	width: var(--sp-measure-control);
 	height: var(--sp-measure-control);
 	padding: 0;
-	/* Seen only in a contrast theme, where the fills are gone. */
-	border: 1px solid transparent;
+	border: 0;
 	border-radius: var(--sp-radius-full);
 	background: transparent;
 	color: var(--sp-text);
 	cursor: pointer;
+	isolation: isolate;
+	transition: color var(--sp-duration-short);
+}
+
+.button::before {
+	content: '';
+	position: absolute;
+	z-index: -1;
+	inset: var(--sp-space-1);
+	/* Seen only in a contrast theme, where the fills are gone. */
+	border: 1px solid transparent;
+	border-radius: var(--sp-radius-full);
 	transition:
-		border-color var(--sp-duration-short),
 		background-color var(--sp-duration-short),
-		color var(--sp-duration-short);
+		transform var(--sp-duration-short) var(--sp-ease-out);
 }
 
 /* Hover and press settle on opaque basalt, so the glyph no longer depends on the terrain behind. */
-.button:hover:not(:disabled) {
-	border-color: var(--sp-ochre);
-	background: var(--sp-surface-base);
+.button:hover:not(:disabled)::before {
+	background: var(--sp-surface-raised-hover);
 }
 
 .button:active:not(:disabled) {
-	border-color: var(--sp-ochre);
-	background: var(--sp-surface-raised);
-	color: var(--sp-ochre);
+	color: var(--sp-ochre-light);
 }
 
-/* A tool that is on is the one filled button of the column, and stays so under the pointer. */
+.button:active:not(:disabled)::before {
+	background: var(--sp-surface-base);
+	transform: scale(0.92);
+}
+
+/* A tool that is on is the one filled disc of the column, and stays so under the pointer. */
 .button[aria-pressed='true'],
 .button[aria-pressed='true']:is(:hover, :active):not(:disabled) {
-	border-color: transparent;
-	background: var(--sp-ochre);
 	color: var(--sp-ochre-ink);
 }
 
-/* Inside the button, in its glyph's colour: whatever the terrain is outside never matters. */
-.button:focus-visible {
-	position: relative;
-	z-index: 1;
-	outline: 2px solid currentColor;
-	outline-offset: -5px;
+.button[aria-pressed='true']::before,
+.button[aria-pressed='true']:is(:hover, :active):not(:disabled)::before {
+	background: var(--sp-ochre);
 }
 
-/* The dimmed glyph keeps the disc: fading the whole button would let a snowfield wash it out. */
+.button[aria-pressed='true']:hover:not(:disabled)::before {
+	background: var(--sp-ochre-light);
+}
+
+/* The ring runs round the disc, on the plate, so whatever the terrain is outside never matters. On a
+   filled disc it is snow, which the ochre cannot swallow. */
+.button:focus-visible {
+	z-index: 1;
+	outline: none;
+}
+
+.button:focus-visible::before {
+	outline: 2px solid var(--sp-focus-ring);
+	outline-offset: 1px;
+}
+
+.button[aria-pressed='true']:focus-visible::before {
+	outline-color: var(--sp-snow);
+}
+
+/* The dimmed glyph keeps the plate: fading the whole button would let a snowfield wash it out. */
 .button:disabled {
 	color: color-mix(in srgb, var(--sp-snow) 45%, transparent);
 	cursor: default;
@@ -81,7 +111,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.button {
+	.button,
+	.button::before {
 		transition: none;
 	}
 }
@@ -89,7 +120,18 @@
 @media (forced-colors: active) {
 	.button[aria-pressed='true'] {
 		forced-color-adjust: none;
-		background: Highlight;
 		color: HighlightText;
+	}
+
+	.button[aria-pressed='true']::before {
+		background: Highlight;
+	}
+
+	.button:hover:not(:disabled)::before {
+		border-color: Highlight;
+	}
+
+	.button:focus-visible::before {
+		outline-color: CanvasText;
 	}
 }

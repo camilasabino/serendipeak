@@ -4,7 +4,7 @@ import { fixture, resetStub } from '../ssr/support';
 const MOUNTAIN = fixture<{ slug: string }>('mountain-complete.json');
 
 const title = (page: Page) => page.locator('[data-stage-title]');
-const sheetToggle = (page: Page) => page.locator('button[aria-controls="stage-details"]');
+const sheetToggle = (page: Page) => page.locator('#stage-details-toggle');
 
 test.beforeEach(async ({ request }) => {
 	await resetStub(request);

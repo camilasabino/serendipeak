@@ -30,7 +30,7 @@ import { editorialLanguage, untranslatedText } from './contentLanguage';
 import { INFO_COPY } from './infoCopy';
 import { hasLongWord, nameEms } from './nameWidth';
 import styles from './MountainInfoPanel.module.css';
-import { useStackedSheet } from './useStackedSheet';
+import { useStackedSheet, useTabletColumns } from './useStackedSheet';
 
 interface MountainInfoPanelProps {
 	mountain: Mountain;
@@ -57,6 +57,9 @@ export function MountainInfoPanel({ mountain, plate, related, action }: Mountain
 	};
 
 	const stacked = useStackedSheet();
+	const tabletColumns = useTabletColumns();
+	// In two columns the supplementary reading closes the geography's; on one, Explore comes first.
+	const afterOnwards = stacked && !(tabletColumns && plate);
 	const supplementary = related && (
 		<div key="related" className={styles.related}>
 			{related}
@@ -85,40 +88,49 @@ export function MountainInfoPanel({ mountain, plate, related, action }: Mountain
 				<PlaceLine parts={formatPlaceParts(continent, countries, region, locale)} />
 			</div>
 			<section aria-labelledby={MOUNTAIN_HEADING_ID} className={styles.body}>
-				{untranslated !== 'none' && (
-					<p className={styles.untranslated}>{copy.untranslated[untranslated]}</p>
-				)}
-				{plate}
-				{summary && (
-					<p className={styles.lede} lang={langOf('summary')}>
-						{summary}
-					</p>
-				)}
-				{description && (
-					<Description key={mountain.slug} text={description} lang={langOf('description')} />
-				)}
-				<div className={styles.geography}>
-					<Profile key={mountain.slug} slug={mountain.slug} />
-					<Facts>
-						{region && <Fact term={copy.region}>{formatRegionPath(region)}</Fact>}
-						{countryNames.length > 0 && (
-							<Fact term={copy.countries(countryNames.length)}>
-								{formatCountries(countryNames, locale)}
+				{/* One block where the photograph stands beside the text; elsewhere rows of the section. */}
+				<div className={styles.columns}>
+					{untranslated !== 'none' && (
+						<p className={styles.untranslated}>{copy.untranslated[untranslated]}</p>
+					)}
+					{plate}
+					{(summary || description) && (
+						<div className={styles.story} data-story="">
+							{summary && (
+								<p className={styles.lede} lang={langOf('summary')}>
+									{summary}
+								</p>
+							)}
+							{description && (
+								<Description key={mountain.slug} text={description} lang={langOf('description')} />
+							)}
+						</div>
+					)}
+					<div className={styles.geography}>
+						<Profile key={mountain.slug} slug={mountain.slug} />
+						<Facts>
+							{region && <Fact term={copy.region}>{formatRegionPath(region)}</Fact>}
+							{countryNames.length > 0 && (
+								<Fact term={copy.countries(countryNames.length)}>
+									{formatCountries(countryNames, locale)}
+								</Fact>
+							)}
+							<Fact term={copy.continent}>{continent.name}</Fact>
+							<Fact term={copy.coordinates}>
+								<ExternalLink
+									href={googleMapsUrl(coordinates.latitude, coordinates.longitude)}
+									aria-label={copy.onGoogleMaps(formattedCoordinates)}
+								>
+									{formattedCoordinates}
+								</ExternalLink>
 							</Fact>
-						)}
-						<Fact term={copy.continent}>{continent.name}</Fact>
-						<Fact term={copy.coordinates}>
-							<ExternalLink
-								href={googleMapsUrl(coordinates.latitude, coordinates.longitude)}
-								aria-label={copy.onGoogleMaps(formattedCoordinates)}
-							>
-								{formattedCoordinates}
-							</ExternalLink>
-						</Fact>
-					</Facts>
+						</Facts>
+					</div>
+					{!afterOnwards && supplementary}
 				</div>
 				{/* The stylesheet places these two on screen; a keyboard has to meet them in that order. */}
-				{stacked ? [onwards, supplementary] : [supplementary, onwards]}
+				{onwards}
+				{afterOnwards && supplementary}
 			</section>
 		</>
 	);

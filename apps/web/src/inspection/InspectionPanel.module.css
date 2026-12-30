@@ -1,4 +1,4 @@
-/* The card's frame, caption, prompt and buttons are the measurement's, in ToolPanel.module.css. */
+/* The card's frame, rhythm, prompt and buttons are the measurement's, in ToolPanel.module.css. */
 
 /* A section's label, and beside it what acts on that section alone. */
 .sectionHead {
@@ -6,7 +6,6 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.5rem;
-	margin-top: 0.125rem;
 }
 
 .sectionLabel,
@@ -66,8 +65,13 @@
 .coordinates {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.25rem 1.25rem;
-	margin: 0.125rem 0 0;
+	gap: var(--panel-gap-tight) 1.25rem;
+	margin: var(--sp-space-1h) 0 0;
+}
+
+/* Side by side, sharing what the card has to spare. */
+.coordinates > div {
+	flex: 1 1 auto;
 }
 
 .coordinates dt {
@@ -90,8 +94,9 @@
 	padding: 0 0.625rem;
 }
 
+/* What to do next belongs with the buttons, closer to them than to the figures. */
 .hint {
-	margin: 0.25rem 0 0;
+	margin: 0 0 calc(var(--panel-gap-tight) - var(--panel-gap));
 	color: var(--sp-text-muted);
 	font-size: var(--sp-size-caption);
 	line-height: 1.3;
@@ -139,14 +144,21 @@
 	line-height: 1.3;
 }
 
-.miss:not(:empty) {
-	margin-top: 0.25rem;
+/* Mounted before it has anything to say, it takes no room of its own. */
+.miss:empty {
+	margin-top: calc(-1 * var(--panel-gap));
 }
 
-/* Set apart from the coordinates: the height is a separate estimate, not another figure
-   of the position. */
+/* Set apart from the coordinates by a rule: the height is a separate estimate, not another figure
+   of the position. Label and figure share a row where they fit, as the measurement's total does. */
 .terrain {
-	margin: 0.6875rem 0 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0 var(--sp-space-4);
+	padding-top: var(--panel-gap);
+	border-top: 1px solid var(--sp-divider);
 	line-height: 1.3;
 }
 
@@ -154,12 +166,8 @@
 	margin: 0;
 }
 
-.terrainLabel {
-	display: block;
-}
-
 .terrain .terrainValue {
-	font-size: var(--sp-size-ui);
+	font-size: var(--sp-size-body);
 	font-variant-numeric: tabular-nums;
 	font-weight: var(--sp-weight-strong);
 }
@@ -167,6 +175,21 @@
 /* A figure is not broken from its unit; the words that stand in for one wrap as words do. */
 .terrainValue[data-figure] {
 	white-space: nowrap;
+}
+
+/* In a low window the card is no wider than its figures ask, so it leaves the neighbouring summits
+   their room on the map. */
+@container (min-height: 26.86rem) and (max-height: 34rem) and (min-width: 28rem) {
+	div.card {
+		--panel-gap: var(--sp-space-1h);
+
+		width: 14rem;
+		padding: var(--sp-space-2h) var(--sp-space-3);
+	}
+
+	.coordinates {
+		column-gap: var(--sp-space-3);
+	}
 }
 
 /* A short stage has no height to spare above the scale and the credit, so the hint, which only
@@ -177,11 +200,10 @@
 	}
 
 	div.card {
-		padding-block: 0.3125rem;
-	}
+		--panel-gap: var(--sp-space-1);
+		--panel-gap-tight: var(--sp-space-1);
 
-	.sectionHead {
-		margin-top: 0.125rem;
+		padding-block: 0.3125rem;
 	}
 
 	.coordinates {
@@ -203,7 +225,9 @@
 	}
 
 	.terrain {
-		margin-top: 0.25rem;
+		display: block;
+		padding-top: 0;
+		border-top: 0;
 		line-height: 1.2;
 	}
 
@@ -230,7 +254,6 @@
 
 	.actions {
 		gap: 0.25rem;
-		margin-top: 0.25rem;
 	}
 }
 
@@ -239,6 +262,7 @@
 @container (max-height: 26.85rem) and (min-width: 28rem) {
 	div.card:has(.terrain) {
 		display: grid;
+		width: max-content;
 		grid-template-columns: auto auto;
 		column-gap: 1.25rem;
 		align-items: start;
@@ -250,8 +274,54 @@
 	}
 
 	.terrain {
+		display: block;
 		grid-column: 2;
-		margin-top: 0.25rem;
-		padding-left: 1.25rem;
+		padding: 0 0 0 1.25rem;
+		border-top: 0;
+	}
+}
+
+/* A phone on its side has no height for a row of buttons under the figures: they take the row of the
+   tool's name, and the card ends above the credits. The shape of the query is ToolPanel's. */
+@container (max-height: 18rem) and (min-width: 35rem) and (max-width: 48rem) {
+	div.card,
+	div.card:has(.terrain) {
+		display: grid;
+		width: min(26rem, 100cqw - var(--card-start) - var(--card-end));
+		grid-template-columns: auto minmax(0, 1fr);
+		column-gap: var(--sp-space-4);
+		row-gap: 0;
+		align-items: start;
+		padding-block: var(--sp-space-1);
+	}
+
+	div.card > * {
+		grid-column: 1 / -1;
+	}
+
+	div.card > :first-child {
+		grid-area: 1 / 1;
+		align-self: center;
+	}
+
+	div.card > .actions,
+	div.card:has(.terrain) > .actions {
+		grid-area: 1 / 1 / auto / -1;
+		justify-self: end;
+	}
+
+	div.card > .section {
+		grid-column: 1;
+	}
+
+	div.card > .terrain {
+		grid-column: 2;
+		padding: 0;
+	}
+
+	/* The button's target reaches down over the figures, not up into the row of buttons. */
+	.copy {
+		margin-top: 0;
+		margin-bottom: -1.75rem;
 	}
 }

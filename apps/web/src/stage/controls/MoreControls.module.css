@@ -37,3 +37,12 @@
 		grid-template-columns: repeat(4, var(--sp-measure-control));
 	}
 }
+
+/* Where even two rows would reach the scale bar, a wide screen has room for them all in one. */
+@media (max-height: 22rem) and (min-width: 35rem) {
+	.group {
+		grid-auto-columns: var(--sp-measure-control);
+		grid-auto-flow: column;
+		grid-template-columns: none;
+	}
+}

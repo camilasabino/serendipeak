@@ -59,6 +59,8 @@ export class MeasurementPreviewLayer {
 		map.on('mousedown', this.onMouseMove);
 		map.on('mouseup', this.onMouseMove);
 		map.on('mouseout', this.onMouseOut);
+		// A mark that moves past a resting pointer takes it and gives it back with no move in between.
+		map.on('mouseover', this.onMouseMove);
 		map.on('move', this.schedule);
 	}
 
@@ -132,6 +134,7 @@ export class MeasurementPreviewLayer {
 		this.map.off('mousedown', this.onMouseMove);
 		this.map.off('mouseup', this.onMouseMove);
 		this.map.off('mouseout', this.onMouseOut);
+		this.map.off('mouseover', this.onMouseMove);
 		this.map.off('move', this.schedule);
 	}
 

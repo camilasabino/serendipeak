@@ -84,20 +84,24 @@ export function MeasurementPanel({
 		>
 			<p className={styles.heading}>{copy.label}</p>
 			{distance ? (
-				<div id={promptId}>
-					<p className={styles.caption}>{copy.total}</p>
+				<div id={promptId} className={styles.body}>
 					<div className={styles.total}>
+						<div>
+							<p className={styles.caption}>{copy.total}</p>
+							<p className={styles.detail}>{describeSegments(legs, locale)}</p>
+						</div>
 						<p className={styles.figure} data-measurement-figure="">
 							<span className={styles.value}>{distance.value}</span>{' '}
 							<span className={styles.unit}>{distance.unit}</span>
 						</p>
-						<p className={styles.detail}>{describeSegments(legs, locale)}</p>
 					</div>
 				</div>
 			) : (
-				<p id={promptId} className={styles.prompt}>
-					{prompt}
-				</p>
+				<div className={styles.body}>
+					<p id={promptId} className={styles.prompt}>
+						{prompt}
+					</p>
+				</div>
 			)}
 			<div className={styles.actionGrid}>
 				{finished ? (

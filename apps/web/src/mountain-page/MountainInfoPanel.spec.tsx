@@ -358,7 +358,7 @@ describe('MountainInfoPanel', () => {
 			expect(textsOf(html, 'p')).toHaveLength(2);
 			expect(html.indexOf('</dl>')).toBeGreaterThan(-1);
 			expect(html.slice(html.indexOf('</dl>'), html.indexOf('<button'))).toMatch(
-				/^<\/dl><\/div><div class="[^"]*">$/
+				/^<\/dl><\/div><\/div><div class="[^"]*">$/
 			);
 		});
 

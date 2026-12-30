@@ -1,5 +1,5 @@
 /* Top right of what the sheet leaves free, on the plate the stage's controls wear so it reads over
-   snow and forest alike. One capsule, two full-height 44 px segments. */
+   snow and forest alike. One capsule, shorter than a button, whose two segments answer over 44 px. */
 .group {
 	position: absolute;
 	z-index: 2;
@@ -10,7 +10,7 @@
 	border-radius: var(--sp-radius-full);
 	background: var(--sp-chip);
 	pointer-events: auto;
-	height: var(--sp-measure-control);
+	height: var(--sp-measure-instrument);
 	top: var(--stage-top);
 	right: calc(var(--stage-cover, 0px) + 0.6rem);
 }
@@ -33,15 +33,15 @@
 		background-color var(--sp-duration-short) var(--sp-ease-out),
 		color var(--sp-duration-short) var(--sp-ease-out);
 	min-width: var(--sp-measure-control);
-	font-size: var(--sp-size-body);
+	font-size: var(--sp-size-ui);
 	font-weight: var(--sp-weight-strong);
 }
 
-/* The segment is shorter than the capsule by its padding; this restores the full 44 px hit area. */
+/* The segment is shorter than a button; this restores the full 44 px hit area. */
 .option::after {
 	content: '';
 	position: absolute;
-	inset: -4px 0;
+	inset: calc((100% - var(--sp-measure-control)) / 2) 0;
 }
 
 .option:hover:not([aria-pressed='true']) {
@@ -56,7 +56,7 @@
 
 .option:focus-visible {
 	outline: 2px solid currentColor;
-	outline-offset: -5px;
+	outline-offset: -4px;
 }
 
 /* The help panel opens across the top of a narrow stage, from either view, and the switch is drawn

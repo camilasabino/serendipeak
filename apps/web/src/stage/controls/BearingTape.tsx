@@ -3,7 +3,11 @@ import { cardinalLabel, normalizeDegrees } from '../globe/orientation';
 import { STAGE_COPY } from '../stageCopy';
 import styles from './Compass.module.css';
 
-/** The tape is drawn in its own pixels, 264 by 44, and the bearing faced is at its middle. */
+/**
+ * The tape is drawn in its own pixels, 264 wide, with the origin at its middle, where the bearing
+ * faced is. It is laid out 40 high; a shorter capsule trims as much above as below, so ticks start
+ * 2 below the upper edge of the drawing and hang from the upper edge of that capsule too.
+ */
 const PIXELS_PER_DEGREE = 4;
 const HALF_SPAN_DEGREES = 36;
 const TICK_DEGREES = 5;
@@ -30,7 +34,7 @@ export function BearingTape({ headingDegrees, reading, locale }: BearingTapeProp
 
 	return (
 		<div className={styles.capsule} aria-hidden="true">
-			<svg className={styles.tape} viewBox="-132 0 264 44" preserveAspectRatio="xMidYMid slice">
+			<svg className={styles.tape} viewBox="-132 -20 264 40" preserveAspectRatio="xMidYMid slice">
 				{ticks.map((at) => {
 					const x = (at - headingDegrees) * PIXELS_PER_DEGREE;
 					const bearing = normalizeDegrees(at);
@@ -40,13 +44,9 @@ export function BearingTape({ headingDegrees, reading, locale }: BearingTapeProp
 
 					return (
 						<g key={at}>
-							<path d={`M${x} 0V${isPoint ? 11 : isFigure ? 8 : 5}`} />
+							<path d={`M${x} -20V${isPoint ? -9 : isFigure ? -11 : -13}`} />
 							{isFigure && clear && (
-								<text
-									x={x}
-									y={isPoint ? 27.5 : 26.5}
-									className={isPoint ? styles.point : undefined}
-								>
+								<text x={x} y={isPoint ? 5.5 : 4.5} className={isPoint ? styles.point : undefined}>
 									{isPoint ? letters[cardinalLabel(bearing)!] : bearing}
 								</text>
 							)}

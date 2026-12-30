@@ -12,7 +12,7 @@ test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
 const header = (page: Page) => page.getByRole('banner');
 const sheet = (page: Page) => page.locator('#stage-details');
-const sheetToggle = (page: Page) => page.locator('button[aria-controls="stage-details"]');
+const sheetToggle = (page: Page) => page.locator('#stage-details-toggle');
 
 function controlPositions(page: Page) {
 	return header(page).evaluate((element) =>

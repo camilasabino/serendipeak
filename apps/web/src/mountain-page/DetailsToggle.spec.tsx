@@ -61,11 +61,36 @@ describe('DetailsToggle', () => {
 	it('runs the toggle command once per activation', () => {
 		const onToggle = vi.fn();
 		const dock = DetailsToggle({ context: 'mountain', collapsed: false, onToggle });
-		const tooltip = (dock as unknown as { props: { children: { props: { children: unknown } } } })
-			.props.children;
-		const { onClick } = (tooltip.props.children as { props: { onClick: () => void } }).props;
-		onClick();
+		const [first] = (dock as unknown as { props: { children: unknown[] } }).props.children;
+		const tooltip = (first as { props: { children: { props: { onClick: () => void } } } }).props;
+		tooltip.children.props.onClick();
 
 		expect(onToggle).toHaveBeenCalledTimes(1);
+	});
+
+	const widening = (expanded: boolean, collapsed = false) =>
+		renderToStaticMarkup(
+			<DetailsToggle
+				context="mountain"
+				collapsed={collapsed}
+				onToggle={() => {}}
+				expanded={expanded}
+				onWidthToggle={() => {}}
+			/>
+		);
+
+	it('offers to widen an open sheet and then to restore it, under one name', () => {
+		expect(widening(false)).toContain('aria-pressed="false"');
+		expect(widening(false)).toContain('>Widen the panel</span>');
+		expect(widening(true)).toContain('aria-pressed="true"');
+		expect(widening(true)).toContain('>Restore the panel width</span>');
+		for (const html of [widening(false), widening(true)]) {
+			expect(html).toContain('Wide panel</span>');
+		}
+	});
+
+	it('offers no width for a closed sheet, or for one that has a single width', () => {
+		expect(widening(false, true)).not.toContain('Wide panel');
+		expect(render(false, 'atlas')).not.toContain('aria-pressed');
 	});
 });

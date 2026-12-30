@@ -4,12 +4,15 @@
 }
 
 @media (min-width: 56rem) {
+	/* The first tab is centred on the edge and keeps that place; a second one stacks under it. */
 	.dock {
 		position: absolute;
-		display: block;
-		transform: translateY(-50%);
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: var(--sp-space-1);
 		pointer-events: auto;
-		top: 50%;
+		top: calc(50% - 1.75rem);
 		right: var(--stage-cover, 0px);
 	}
 }
@@ -30,32 +33,34 @@
 	cursor: pointer;
 }
 
+/* It stands against open terrain, with no plate around it: a snow edge finds it on dark ground and the
+   basalt under it, with its halo, on snow or desert. */
 .tab {
 	box-sizing: border-box;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	width: 1.5rem;
-	border: 1px solid transparent;
+	border: 1px solid var(--sp-divider-edge);
 	border-right: 0;
-	background: var(--sp-chip);
+	background: var(--sp-surface-base);
 	transition:
 		border-color var(--sp-duration-short),
 		background-color var(--sp-duration-short),
 		color var(--sp-duration-short);
 	border-radius: var(--sp-radius-m) 0 0 var(--sp-radius-m);
-	box-shadow: none;
+	box-shadow: var(--sp-shadow-mark);
 }
 
 .toggle:hover .tab {
 	border-color: var(--sp-ochre);
-	background: var(--sp-surface-base);
+	background: var(--sp-surface-raised-hover);
 }
 
 .toggle:active .tab {
 	border-color: var(--sp-ochre);
 	background: var(--sp-surface-raised);
-	color: var(--sp-ochre);
+	color: var(--sp-ochre-light);
 }
 
 .toggle:focus-visible {
@@ -64,7 +69,7 @@
 
 .toggle:focus-visible .tab {
 	outline: 2px solid currentColor;
-	outline-offset: -5px;
+	outline-offset: -4px;
 }
 
 .tab svg {
@@ -72,7 +77,7 @@
 	height: 1rem;
 	fill: none;
 	stroke: currentColor;
-	stroke-width: 1.75;
+	stroke-width: 2.25;
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
