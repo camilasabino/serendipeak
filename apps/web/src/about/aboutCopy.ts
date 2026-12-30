@@ -5,6 +5,8 @@ export const ABOUT_PATH = '/about';
 
 export const BEHIND_AUTHOR = 'Camila Sabino';
 
+export const RELIEF_SOURCE = 'Mapterhorn';
+
 export const SKY_BOX_SOURCE = 'NASA Scientific Visualization Studio';
 
 export const SKY_BOX_SOURCE_URL = 'https://svs.gsfc.nasa.gov/3572/';
@@ -40,6 +42,8 @@ export interface AboutCopy {
 	behind: readonly string[];
 	photos: readonly BehindPhoto[];
 	creditsLabel: string;
+	/** Contains RELIEF_SOURCE, which the page links. */
+	reliefCredit: string;
 	/** Contains SKY_BOX_SOURCE, which the page links. */
 	skyBoxCredit: string;
 }
@@ -115,6 +119,7 @@ export const ABOUT_COPY: Catalog<AboutCopy> = {
 			'Camila in a turquoise jacket and blue helmet on the summit of Aconcagua, next to the summit sign and a pole hung with prayer flags.'
 		]),
 		creditsLabel: 'Credits',
+		reliefCredit: `Mountain drawings and profiles: made for SerendiPeak from the ${RELIEF_SOURCE} terrain model.`,
 		skyBoxCredit: `Stars in the 3D sky: star map from the ${SKY_BOX_SOURCE} (Tycho and Hipparcos catalogues), distributed with CesiumJS and adapted to WebP.`
 	},
 	es: {
@@ -165,6 +170,7 @@ export const ABOUT_COPY: Catalog<AboutCopy> = {
 			'Camila, con una chaqueta turquesa y un casco azul, en la cumbre del Aconcagua, junto al cartel de la cima y un poste con banderas de oración.'
 		]),
 		creditsLabel: 'Créditos',
+		reliefCredit: `Dibujos y perfiles de las montañas: hechos para SerendiPeak a partir del modelo de terreno de ${RELIEF_SOURCE}.`,
 		skyBoxCredit: `Estrellas del cielo 3D: mapa estelar del ${SKY_BOX_SOURCE} (catálogos Tycho e Hipparcos), distribuido con CesiumJS y adaptado a WebP.`
 	}
 };

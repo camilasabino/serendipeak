@@ -17,15 +17,15 @@
 	width: 2.75rem;
 	height: 2.75rem;
 	padding: 0;
-	border: 1px solid var(--sp-divider-control);
-	border-radius: 50%;
-	background: transparent;
+	border: 1px solid transparent;
+	border-radius: var(--sp-radius-full);
 	color: var(--sp-text);
 	cursor: pointer;
 	transition:
 		border-color var(--sp-duration-short),
 		background-color var(--sp-duration-short),
 		color var(--sp-duration-short);
+	background: var(--sp-chip);
 }
 
 .icon {
@@ -34,18 +34,18 @@
 }
 
 .button:hover {
-	border-color: var(--sp-state-accent);
+	border-color: var(--sp-ochre);
 	background: var(--sp-state-hover);
 }
 
 .button:active {
 	background: var(--sp-state-hover);
-	color: var(--sp-text-accent);
+	color: var(--sp-ochre-light);
 }
 
 .button[data-done] {
-	border-color: var(--sp-state-accent);
-	color: var(--sp-text-accent);
+	border-color: var(--sp-ochre);
+	color: var(--sp-ochre-light);
 }
 
 .button:focus-visible {
@@ -60,18 +60,17 @@
 	inset-block-start: calc(100% + 0.375rem);
 	z-index: 4;
 	box-sizing: border-box;
-	border: 1px solid var(--sp-chip-rule);
+	border: 1px solid transparent;
 	background: var(--sp-surface-base);
 	color: var(--sp-text);
-	box-shadow: 0 0.75rem 1.75rem -0.875rem color-mix(in srgb, var(--sp-basalt) 90%, transparent);
+	box-shadow: var(--sp-shadow-popover);
 }
 
 .tip {
 	inset-inline-end: 0;
 	padding: 0.45rem 0.65rem;
-	border-radius: 0.375rem;
-	font: 500 0.8125rem / 1 var(--sp-face-ui);
-	font-stretch: var(--sp-stretch-label);
+	border-radius: var(--sp-radius-s);
+	font: var(--sp-weight-medium) var(--sp-size-caption) / 1 var(--sp-face-ui);
 	white-space: nowrap;
 	opacity: 0;
 	pointer-events: none;
@@ -96,13 +95,13 @@
 	inset-inline-end: 0;
 	width: min(19rem, calc(100cqi - 2 * var(--sheet-gutter, 1rem)));
 	padding: 0.75rem;
-	border-color: var(--sp-divider-control);
-	border-radius: 0.5rem;
+	border-color: var(--sp-divider-strong);
+	border-radius: var(--sp-radius-l);
 }
 
 .message {
 	margin: 0 0 0.5rem;
-	font-size: 0.8125rem;
+	font-size: var(--sp-size-caption);
 	line-height: 1.4;
 	overflow-wrap: anywhere;
 }
@@ -112,11 +111,11 @@
 	width: 100%;
 	min-height: 2.75rem;
 	padding: 0 0.6rem;
-	border: 1px solid var(--sp-divider-control);
-	border-radius: 0.375rem;
+	border: 1px solid var(--sp-divider-strong);
+	border-radius: var(--sp-radius-s);
 	background: var(--sp-surface-sheet);
 	color: var(--sp-text);
-	font: 400 0.8125rem / 1 var(--sp-face-ui);
+	font: var(--sp-weight-regular) var(--sp-size-caption) / 1 var(--sp-face-ui);
 	text-overflow: ellipsis;
 }
 

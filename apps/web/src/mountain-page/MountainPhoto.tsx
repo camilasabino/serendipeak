@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { MountainImage } from '../api/contract';
 import { useLocale } from '../i18n/LocaleContext';
-import { plateFrame } from '../media/aspect';
+import { frameRatio } from '../media/aspect';
 import { PhotoCredit } from '../media/PhotoCredit';
 import { PHOTO_COPY } from '../media/photoCopy';
 import { PhotoViewer, type ViewerStart } from '../media/PhotoViewer';
@@ -24,7 +24,6 @@ export function MountainPhoto({
 }) {
 	const { rendition, imageRef, bind, hidden, ready, ratio } = usePhotoReveal(image);
 	const [viewing, setViewing] = useState<OpenViewer>();
-	const plate = plateFrame(ratio);
 	const locale = useLocale();
 	const copy = PHOTO_COPY[locale];
 
@@ -53,9 +52,9 @@ export function MountainPhoto({
 		<figure className={styles.photo}>
 			<div
 				className={styles.frame}
-				style={{ aspectRatio: plate.ratio }}
+				style={{ aspectRatio: frameRatio(ratio) }}
 				data-state={ready ? 'ready' : 'pending'}
-				data-matted={plate.matted ? 'true' : undefined}
+				data-portrait={ratio < 1 ? '' : undefined}
 			>
 				{/* eslint-disable-next-line @next/next/no-img-element -- remote photograph, sized by the contract */}
 				<img

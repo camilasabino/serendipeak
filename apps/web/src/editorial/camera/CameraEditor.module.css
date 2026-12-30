@@ -20,6 +20,9 @@
 }
 
 .frame {
+	--stage-top: 0.6rem;
+	--stage-cover: 0px;
+
 	width: 100cqw;
 	height: min(100cqh, calc(100cqw / var(--frame-min-aspect)));
 }

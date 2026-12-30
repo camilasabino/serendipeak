@@ -1,20 +1,18 @@
-/* Top centre, between the zoom column and the toolbar, on the chip the stage's controls wear so it
-   reads over snow and forest alike. One capsule, two full-height 44 px segments. */
+/* Top right of what the sheet leaves free, on the plate the stage's controls wear so it reads over
+   snow and forest alike. One capsule, two full-height 44 px segments. */
 .group {
 	position: absolute;
 	z-index: 2;
-	top: 0.6rem;
-	left: 50%;
 	display: inline-flex;
 	box-sizing: border-box;
-	height: 2.75rem;
 	padding: 3px;
-	border: 1px solid var(--sp-chip-rule);
-	border-radius: 999px;
+	border: 1px solid transparent;
+	border-radius: var(--sp-radius-full);
 	background: var(--sp-chip);
-	box-shadow: 0 2px 8px -2px rgb(0 0 0 / 50%);
-	transform: translateX(-50%);
 	pointer-events: auto;
+	height: var(--sp-measure-control);
+	top: var(--stage-top);
+	right: calc(var(--stage-cover, 0px) + 0.6rem);
 }
 
 .option {
@@ -23,48 +21,42 @@
 	align-items: center;
 	justify-content: center;
 	box-sizing: border-box;
-	min-width: 2.75rem;
 	padding: 0 0.75rem;
 	border: 0;
-	border-radius: 999px;
+	border-radius: var(--sp-radius-full);
 	background: transparent;
-	color: var(--sp-chip-text);
+	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
-	font-size: 0.8125rem;
-	font-stretch: var(--sp-stretch-nav);
-	font-weight: 500;
-	letter-spacing: 0.04em;
 	line-height: 1;
 	cursor: pointer;
 	transition:
 		background-color var(--sp-duration-short) var(--sp-ease-out),
 		color var(--sp-duration-short) var(--sp-ease-out);
+	min-width: var(--sp-measure-control);
+	font-size: var(--sp-size-body);
+	font-weight: var(--sp-weight-strong);
 }
 
 /* The segment is shorter than the capsule by its padding; this restores the full 44 px hit area. */
 .option::after {
 	content: '';
 	position: absolute;
-	inset: -3px 0;
+	inset: -4px 0;
 }
 
 .option:hover:not([aria-pressed='true']) {
 	background: var(--sp-state-hover);
 }
 
-/* Opaque basalt under copper, as on the stage buttons: copper only holds its contrast on a surface
-   that does not let the terrain through. */
 .option[aria-pressed='true'] {
-	background: var(--sp-surface-base);
-	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sp-copper) 55%, transparent);
-	color: var(--sp-copper-light);
 	cursor: default;
+	background: var(--sp-snow);
+	color: var(--sp-basalt);
 }
 
 .option:focus-visible {
-	outline: 2px solid var(--sp-snow);
-	outline-offset: 2px;
-	box-shadow: 0 0 0 5px var(--sp-surface-base);
+	outline: 2px solid currentColor;
+	outline-offset: -5px;
 }
 
 /* The help panel opens across the top of a narrow stage, from either view, and the switch is drawn
@@ -79,11 +71,16 @@
 	}
 }
 
-/* A short stage runs the toolbar as a row along the top, and with every tool it is wider than the
-   room beside a centred switch: the switch steps over to the navigation column instead. */
-@media (max-height: 32rem) {
+@media (min-width: 56rem) {
 	.group {
-		left: calc(0.6rem + 2.75rem + 0.5rem);
-		transform: none;
+		right: calc(var(--stage-cover, 0px) + 1.25rem);
+	}
+}
+
+@media (forced-colors: active) {
+	.option[aria-pressed='true'] {
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
 	}
 }

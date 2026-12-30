@@ -17,7 +17,6 @@ import { FailedLayerRemoval } from '../failedLayerRemoval';
 import type { LookState } from '../glidePath';
 import type { ExposeGroundMark, GroundListener, GroundMarkReading } from '../ground';
 import { ImageryMonitor } from '../imageryMonitor';
-import type { LabelSize } from '../labelDeclutter';
 import type { MarkerActivation } from '../markerActivation';
 import { SENTINEL2_ASSET_ID, createBaseLayer, type ImageryMode } from '../imagery';
 import {
@@ -31,7 +30,7 @@ import { isLookAtOffset } from '../resetPose';
 import type { ScaleReading } from '../scaleBar';
 import { ScaleTracker } from '../scaleTracker';
 import { SightingTracker } from '../sightingTracker';
-import type { StageSize } from '../stageFrame';
+import { viewCentreX, type StageSize } from '../stageFrame';
 import {
 	nearFrame,
 	type NearbySighting,
@@ -50,6 +49,8 @@ import {
 } from '../viewerOptions';
 import { ZOOM_FLIGHT_SECONDS, type ZoomDirection, type ZoomResult } from '../zoomStep';
 import { releaseBestEffort } from '../../releaseBestEffort';
+import { stageBoxes, watchPanels } from '../../stageBoxes';
+import { viewMotion } from '../../ViewMotion';
 import { AtlasLook } from './AtlasLook';
 import { AtlasMarkers } from './AtlasMarkers';
 import { AtlasPicker } from './AtlasPicker';
@@ -57,6 +58,7 @@ import type { CesiumModule } from './CesiumModule';
 import { GroundMark } from './GroundMark';
 import { GroundPicker } from './GroundPicker';
 import { createCesiumTerrainSource } from './cesiumTerrain';
+import { onGround } from './onGround';
 import { SummitMarkers } from './SummitMarkers';
 import { ViewerCameraFlight } from './ViewerCameraFlight';
 import { ViewerOrbit } from './ViewerOrbit';
@@ -97,6 +99,13 @@ interface SceneParts {
 	failedBaseLayer: FailedLayerRemoval<unknown> | undefined;
 	container: HTMLElement;
 }
+
+/**
+ * How long finer tiles may hold back a view whose ground is already drawn, the same a map gives its
+ * optional layers. Without it, one slow tile would keep a usable globe covered.
+ */
+const REFINEMENT_GRACE_MS = 4_000;
+const GROUND_SHARE = 0.7;
 
 const noop = () => {};
 
@@ -139,6 +148,7 @@ export class CesiumGlobeScene implements GlobeScene {
 	private releaseGroundMarkReading: () => void = noop;
 	private releaseInteraction: () => void = noop;
 	private releaseFailure: () => void = noop;
+	private releaseViewMotion: () => void = noop;
 	private flightListener: ((flying: boolean) => void) | undefined;
 	private viewReadyWaiter: ViewReadyWaiter | undefined;
 	/** An overview flight is in the air and gives way to the reader's first touch of the globe. */
@@ -276,7 +286,7 @@ export class CesiumGlobeScene implements GlobeScene {
 		this.renderRequests = new ViewerRenderRequests(viewer);
 		// Before any marker is drawn, so every sprite is made for the density the stage renders at.
 		this.resolution = new ViewerResolution(viewer);
-		this.sampler = new ViewSampler(cesium, viewer);
+		this.sampler = new ViewSampler(cesium, viewer, () => viewCentreX(this.measureStage()));
 		this.flight = new ViewerCameraFlight(cesium, viewer, this.sampler, () => this.measureStage());
 		this.terrainSession = createTerrainCameraSession();
 		this.orbit = new ViewerOrbit(cesium, viewer, () => this.canOrbit());
@@ -285,16 +295,15 @@ export class CesiumGlobeScene implements GlobeScene {
 			viewer,
 			() => this.canOrbit() && !this.director.busy()
 		);
-		const measureText = createTextMeasure();
-		// One pill cache for the summit and the atlas: a mountain named in either is drawn once.
+		// One cache for the summit and the atlas: neither draws the same image twice.
 		const sprites = new SummitSprites();
 		this.atlasMarkers = new AtlasMarkers(cesium, viewer, {
 			listen: (onChange) => this.listenForViewChanges(onChange),
 			project: (position, result) =>
 				cesium.SceneTransforms.worldToWindowCoordinates(viewer.scene, position, result),
-			measureText,
 			sprites,
-			refreshed: () => this.atlasPicker.refreshed()
+			refreshed: () => this.atlasPicker.refreshed(),
+			reserved: () => stageBoxes(container)
 		});
 		this.atlasPicker = new AtlasPicker(cesium, viewer.scene.canvas, this.atlasMarkers);
 		this.atlasLook = new AtlasLook(viewer.scene, {
@@ -306,8 +315,23 @@ export class CesiumGlobeScene implements GlobeScene {
 		});
 		this.groundMark = new GroundMark(cesium, viewer);
 
-		const markers = new SummitMarkers(cesium, viewer, sprites);
+		const markers = new SummitMarkers(cesium, viewer, sprites, () => this.placeSign());
 		this.summitMarkers = markers;
+		const releases = [
+			watchPanels(container, () => {
+				this.placeSign();
+				this.atlasMarkers.relayout();
+			}),
+			this.listenForViewChanges(() => viewMotion.moved(), 'postRender', false),
+			// Finer terrain moves the ground the sign stands on, so it is placed again as tiles arrive.
+			this.listenForViewChanges(() => this.placeSign(), 'postRender')
+		];
+		this.releaseViewMotion = () => {
+			for (const release of releases) {
+				release();
+			}
+			viewMotion.sign = [];
+		};
 		this.resolution.listen(() => {
 			markers.redrawForDensity();
 			this.atlasMarkers.redrawForDensity();
@@ -492,7 +516,7 @@ export class CesiumGlobeScene implements GlobeScene {
 		}
 		const { width, height } = this.sampler.viewport();
 
-		return this.sampler.placeAt(width / 2, height / 2);
+		return this.sampler.placeAt((width / 2) * (1 + viewCentreX(this.measureStage())), height / 2);
 	}
 
 	showGroundMark(place: Coordinates | undefined): void {
@@ -553,8 +577,14 @@ export class CesiumGlobeScene implements GlobeScene {
 				return;
 			}
 
+			let graceOver = false;
+			const grace = setTimeout(() => {
+				graceOver = true;
+				this.viewer.scene.requestRender();
+			}, REFINEMENT_GRACE_MS);
 			const waiter: ViewReadyWaiter = {
 				settle: () => {
+					clearTimeout(grace);
 					removeListener();
 					if (this.viewReadyWaiter === waiter) {
 						this.viewReadyWaiter = undefined;
@@ -565,6 +595,7 @@ export class CesiumGlobeScene implements GlobeScene {
 			const removeListener = this.viewer.scene.postRender.addEventListener(() => {
 				const ready =
 					this.viewer.scene.globe.tilesLoaded ||
+					(graceOver && this.groundDrawn()) ||
 					(this.imagery.degraded && !this.failedBaseLayer?.removed);
 				if (ready) {
 					waiter.settle();
@@ -574,6 +605,15 @@ export class CesiumGlobeScene implements GlobeScene {
 			// A still scene draws no frame, so a view that is already ready is drawn once to say so.
 			this.viewer.scene.requestRender();
 		});
+	}
+
+	// Some ground, whatever its detail, where the view has it: below the middle, under any skyline. Read
+	// from what is being drawn, which Cesium only does once a tile has both its terrain and its imagery.
+	private groundDrawn(): boolean {
+		const { width, height } = this.sampler.viewport();
+		const x = (width / 2) * (1 + viewCentreX(this.measureStage()));
+
+		return this.sampler.placeAt(x, height * GROUND_SHARE) !== undefined;
 	}
 
 	updateStage(size: StageSize): void {
@@ -702,7 +742,7 @@ export class CesiumGlobeScene implements GlobeScene {
 
 				return {
 					viewport,
-					presented: this.sampler.sight(presented),
+					presented: this.sampler.sight(this.whereDrawn(presented)),
 					nearby: nearby.map(({ slug, position }) => this.sightNearby(slug, position, viewport))
 				};
 			},
@@ -833,6 +873,7 @@ export class CesiumGlobeScene implements GlobeScene {
 			['interaction listeners', releaseInteraction],
 			['render failure listener', releaseFailure],
 			// Early, so the teardown that follows asks for no frame.
+			['view motion', () => this.releaseViewMotion()],
 			['render requests', () => this.renderRequests.release()],
 			['orbit', () => this.orbit.stop()],
 			['mountain orbit', () => this.summitOrbit.stop()],
@@ -925,7 +966,7 @@ export class CesiumGlobeScene implements GlobeScene {
 		position: Cartesian3Value,
 		viewport: StageSize
 	): NearbySighting {
-		const sighting = this.sampler.sight(position);
+		const sighting = this.sampler.sight(this.whereDrawn(position));
 		const concealed = nearFrame(sighting, viewport)
 			? this.sampler.concealment(position)
 			: undefined;
@@ -938,6 +979,18 @@ export class CesiumGlobeScene implements GlobeScene {
 
 	private summitPosition({ longitude, latitude, elevationMeters }: SightedSummit): Cartesian3Value {
 		return this.cesium.Cartesian3.fromDegrees(longitude, latitude, elevationMeters);
+	}
+
+	// What stands around the summit keeps clear of its mark, so it is read where the mark is drawn.
+	private whereDrawn(position: Cartesian3Value): Cartesian3Value {
+		return onGround(this.cesium, this.viewer.scene.globe, position);
+	}
+
+	// The sign gives way to the controls and panels, and the page's title in turn to the sign.
+	private placeSign(): void {
+		if (!this.destroyed) {
+			viewMotion.sign = this.summitMarkers.giveWay(stageBoxes(this.container));
+		}
 	}
 
 	private motion(): MotionPreference {
@@ -1003,27 +1056,6 @@ export class CesiumGlobeScene implements GlobeScene {
 			removeTiles();
 		};
 	}
-}
-
-// Measures label text the way Cesium rasterizes it, on a 2D canvas in the same font. A browser
-// without one gets an estimate rather than a failed scene: decluttering only needs a close box.
-function createTextMeasure(): (text: string, font: string) => LabelSize {
-	let context: CanvasRenderingContext2D | null | undefined;
-
-	return (text, font) => {
-		context ??= document.createElement('canvas').getContext('2d');
-		if (!context) {
-			const size = Number.parseFloat(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? '13');
-			return { width: text.length * size * 0.6, height: size * 1.2 };
-		}
-		context.font = font;
-		const metrics = context.measureText(text);
-
-		return {
-			width: metrics.width,
-			height: metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent
-		};
-	};
 }
 
 function ensureWidgetStyles(): Promise<void> {

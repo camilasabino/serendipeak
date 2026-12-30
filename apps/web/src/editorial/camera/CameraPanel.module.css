@@ -6,7 +6,7 @@
 	border-top: 1px solid var(--sp-rule);
 	background: var(--sp-stage);
 	color: var(--sp-paper);
-	font-size: var(--sp-text-ui);
+	font-size: var(--sp-size-small);
 }
 
 @media (min-width: 56rem) {
@@ -19,19 +19,13 @@
 .eyebrow {
 	margin: 0;
 	color: var(--sp-glacier-light);
-	font-size: 0.75rem;
-	font-weight: 500;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
+	font-size: var(--sp-size-caption);
+	font-weight: var(--sp-weight-strong);
 }
 
 .name {
 	margin: 0.15rem 0 var(--sp-space-2);
-	font-family: var(--sp-font-display);
-	font-size: 1.5rem;
-	font-weight: 400;
-	letter-spacing: -0.01em;
-	line-height: 1.15;
+	font: var(--sp-weight-heading) var(--sp-size-heading-l) / 1.15 var(--sp-face-display);
 	overflow-wrap: anywhere;
 }
 
@@ -53,7 +47,7 @@
 
 .value dt {
 	color: var(--sp-mist);
-	font-size: 0.75rem;
+	font-size: var(--sp-size-caption);
 }
 
 .value dd {
@@ -95,10 +89,10 @@
 	min-height: 2.75rem;
 	padding: 0.5rem 1rem;
 	border: 1px solid transparent;
-	border-radius: var(--sp-radius);
-	font-family: var(--sp-font-ui);
-	font-size: var(--sp-text-ui);
-	font-weight: 500;
+	border-radius: var(--sp-radius-full);
+	font-family: var(--sp-face-ui);
+	font-size: var(--sp-size-small);
+	font-weight: var(--sp-weight-strong);
 	line-height: 1.2;
 	cursor: pointer;
 }

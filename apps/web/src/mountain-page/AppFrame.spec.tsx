@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { DailyMountain, Mountain } from '../api/contract';
 import { contractFixture } from '../api/test-support/contractFixtures';
+import { RELOADED_VIEW_SCRIPT } from '../topo/stageMode';
 import { TestExperience } from '../test/TestExperience';
 import { AppFrame } from './AppFrame';
 import { anchorsOf, countOf, textsOf, type Anchor } from './test-support/markup';
@@ -74,6 +75,27 @@ describe('AppFrame stage', () => {
 	});
 });
 
+describe('AppFrame reload script', () => {
+	it.each([
+		['a permalink', { model: permalink }],
+		['the daily page', { model: dailyModel }],
+		['the atlas', { model: { kind: 'atlas', mountains: [] } }]
+	])('goes once after the stage loader on %s', (_name, props) => {
+		const html = render(props);
+
+		expect(countOf(html, 'script')).toBe(1);
+		expect(html.indexOf('role="status"')).toBeLessThan(html.indexOf('<script>'));
+		expect(html).toContain(`<script>${RELOADED_VIEW_SCRIPT}</script>`);
+	});
+
+	it.each([
+		['an error page', { model: { kind: 'error', reason: 'not-found' } }],
+		['a page without data', {}]
+	])('is left out of %s', (_name, props) => {
+		expect(render(props)).not.toMatch(/<script|data-stage/);
+	});
+});
+
 describe('AppFrame details toggle', () => {
 	it.each([
 		['a permalink', { model: permalink }],
@@ -99,10 +121,12 @@ describe('AppFrame header', () => {
 			const html = render(props);
 			const [brand] = anchorsOf(html);
 
-			expect(brand).toMatchObject({ href: '/', text: '' });
+			expect(brand).toMatchObject({ href: '/', text: 'SerendiPeak' });
 			expect(brand && accessibleNameOf(brand)).toBe('SerendiPeak home');
 			expect(brand?.attributes).not.toContain('aria-hidden');
-			expect(html.match(/<img[^>]*>/g)?.every((img) => img.includes('alt=""'))).toBe(true);
+			for (const [img] of html.matchAll(/<img[^>]*>/g)) {
+				expect(img).toContain('alt=""');
+			}
 		}
 	});
 

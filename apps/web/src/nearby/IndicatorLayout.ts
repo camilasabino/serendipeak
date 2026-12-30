@@ -65,6 +65,10 @@ export interface IndicatorSurface {
 	/** The stage's controls and credits, relative to the stage. */
 	obstacles(): ScreenBox[];
 	rootFontPixels(): number;
+	/** How much of the stage's right side a floating sheet covers; none unless given. */
+	coverRight?(): number;
+	/** Room kept for the day's title while it stands aside: a chip leaves it free, a summit may stand in it. */
+	titleRoom?(): ScreenBox[];
 	/** The mountain whose mark holds keyboard focus. */
 	focused(): string | undefined;
 	show(slug: string, position: MarkPosition): void;
@@ -73,6 +77,13 @@ export interface IndicatorSurface {
 	/** Called when the number of marks shown changes. */
 	shownCount(count: number): void;
 }
+
+/**
+ * On a phone's stage a chip pushed in past the column of tools lands on the mountain itself. There it
+ * slides along its edge to clear the column first, and moves inward only when the edge has no room.
+ */
+const SMALL_STAGE_PX = 480;
+const SMALL_STAGE_INWARD_COST = 4;
 
 const SAME_PX = 0.5;
 const SAME_DEGREES = 0.5;
@@ -138,7 +149,9 @@ export class IndicatorLayout {
 			return;
 		}
 
-		const { viewport } = sightings;
+		// The sheet covers the stage's right side, so the view the marks share ends where it begins.
+		const cover = this.surface.coverRight?.() ?? 0;
+		const viewport = { ...sightings.viewport, width: sightings.viewport.width - cover };
 		const reasons = new Map<string, HiddenReason>();
 		const edges: IndicatorRequest[] = [];
 		const summits: MarkerRequest[] = [];
@@ -204,7 +217,7 @@ export class IndicatorLayout {
 		const { presented } = sightings;
 		if (presented.kind === 'ahead') {
 			obstacles.push(
-				summitMarkerFootprint(presented, viewport.width, this.surface.rootFontPixels())
+				...summitMarkerFootprint(presented, viewport.width, this.surface.rootFontPixels())
 			);
 		}
 
@@ -224,6 +237,7 @@ export class IndicatorLayout {
 			}
 		}
 
+		obstacles.push(...(this.surface.titleRoom?.() ?? []));
 		const summit = presented.kind === 'ahead' ? { x: presented.x, y: presented.y } : undefined;
 		for (const placed of placeBearings(bearings, { ...viewport, obstacles, summit })) {
 			positions.set(placed.slug, {
@@ -256,7 +270,9 @@ export class IndicatorLayout {
 		}
 
 		const directions = new Map(edges.map((request) => [request.slug, request]));
-		for (const box of placeIndicators(edges, { ...viewport, obstacles })) {
+		const small = Math.min(viewport.width, viewport.height) < SMALL_STAGE_PX;
+		const inwardCost = small ? SMALL_STAGE_INWARD_COST : 1;
+		for (const box of placeIndicators(edges, { ...viewport, obstacles, inwardCost })) {
 			const { dx, dy, width, height, column } = directions.get(box.slug)!;
 			// A pinned chip pushed down past the controls must still stay off the presented mountain.
 			const footprint = {

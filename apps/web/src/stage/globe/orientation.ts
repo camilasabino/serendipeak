@@ -41,17 +41,22 @@ export function cardinalLabel(degrees: number): CardinalLabel | undefined {
 	return CARDINALS[Math.floor(((normalized + 22.5) % 360) / 45)];
 }
 
-// `CardinalLabel` identifies a direction; the letters shown for it are the reader's language's.
-export function formatBearing(
+export interface BearingReading {
+	degrees: string;
+	/** `CardinalLabel` identifies a direction; the letters shown for it are the reader's language's. */
+	point: string;
+}
+
+export function bearingReading(
 	degrees: number,
 	locale: Locale = DEFAULT_LOCALE
-): string | undefined {
+): BearingReading | undefined {
 	const shown = displayHeadingDegrees(degrees);
 	const cardinal = cardinalLabel(degrees);
 	if (!Number.isFinite(shown) || !cardinal) {
 		return undefined;
 	}
-	return `${shown}° · ${STAGE_COPY[locale].compass.letters[cardinal]}`;
+	return { degrees: `${shown}°`, point: STAGE_COPY[locale].compass.letters[cardinal] };
 }
 
 export function compassSpokenLabel(

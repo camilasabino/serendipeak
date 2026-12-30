@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MountainImage } from '../api/contract';
-import { FALLBACK_RATIO, intrinsicRatio, pageRatio, plateFrame } from './aspect';
+import { FALLBACK_RATIO, intrinsicRatio, pageRatio, frameRatio } from './aspect';
 
 const image: MountainImage = {
 	url: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/Aconcagua.jpg',
@@ -58,23 +58,15 @@ describe('pageRatio', () => {
 	});
 });
 
-describe('plateFrame', () => {
-	it('keeps a ratio inside the band and fills the frame', () => {
-		expect(plateFrame(4994 / 2758)).toEqual({ ratio: 4994 / 2758, matted: false });
-		expect(plateFrame(4 / 3)).toEqual({ ratio: 4 / 3, matted: false });
-		expect(plateFrame(2)).toEqual({ ratio: 2, matted: false });
+describe('frameRatio', () => {
+	it('keeps the shape of a photograph between 4:5 and 3:1', () => {
+		expect(frameRatio(4994 / 2758)).toBe(4994 / 2758);
+		expect(frameRatio(1)).toBe(1);
+		expect(frameRatio(3)).toBe(3);
 	});
 
-	it('crops a photograph within ten percent of the band edge instead of matting it', () => {
-		expect(plateFrame(1.25)).toEqual({ ratio: 4 / 3, matted: false });
-		expect(plateFrame(2.15)).toEqual({ ratio: 2, matted: false });
-	});
-
-	it('shows a panorama whole on a mat inside the widest frame', () => {
-		expect(plateFrame(3)).toEqual({ ratio: 2, matted: true });
-	});
-
-	it('shows a portrait whole on a mat inside the tallest frame', () => {
-		expect(plateFrame(1867 / 2800)).toEqual({ ratio: 4 / 3, matted: true });
+	it('bounds a tall portrait and a very wide panorama', () => {
+		expect(frameRatio(1867 / 2800)).toBe(4 / 5);
+		expect(frameRatio(5)).toBe(3);
 	});
 });

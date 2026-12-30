@@ -603,7 +603,7 @@ describe('Explorer navigation identity', () => {
 });
 
 describe('Explorer destination photo preload', () => {
-	it('warms the destination photograph before the navigation starts', async () => {
+	it('warms the destination photograph and drawing before the navigation starts', async () => {
 		const order: string[] = [];
 		const { explorer, coordinator, preloader } = setup({
 			navigate: async () => {
@@ -611,8 +611,8 @@ describe('Explorer destination photo preload', () => {
 				return true;
 			}
 		});
-		const preload = vi.spyOn(preloader, 'preload').mockImplementation(() => {
-			order.push('preload');
+		vi.spyOn(preloader, 'preload').mockImplementation(({ src }) => {
+			order.push(src.startsWith('/relief/') ? 'drawing' : 'photograph');
 		});
 
 		const exploring = explorer.explore('aconcagua');
@@ -620,8 +620,7 @@ describe('Explorer destination photo preload', () => {
 		travelTo(coordinator, OLYMPUS);
 		await exploring;
 
-		expect(order).toEqual(['preload', 'navigate']);
-		expect(preload).toHaveBeenCalledTimes(1);
+		expect(order).toEqual(['photograph', 'drawing', 'drawing', 'navigate']);
 	});
 
 	it('preloads the destination primary photograph through the shared preloader', async () => {
@@ -632,7 +631,6 @@ describe('Explorer destination photo preload', () => {
 		travelTo(coordinator, OLYMPUS);
 		await exploring;
 
-		expect(images).toHaveLength(1);
 		expect(images[0]?.src).toContain('wikimedia');
 	});
 
@@ -688,7 +686,7 @@ describe('Explorer destination photo preload', () => {
 			await exploring;
 		}
 
-		expect(images).toHaveLength(1);
+		expect(images).toHaveLength(3);
 	});
 
 	it('does not warm the photograph of a destination chosen after a cancel', async () => {

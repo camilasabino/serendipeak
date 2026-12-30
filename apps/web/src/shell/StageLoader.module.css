@@ -1,62 +1,212 @@
+/* Opaque: either view renders beneath while it loads, and its marks and controls must not show
+   through. Under the view switch alone (StageModeSwitch.module.css). */
 .loader {
+	--free-width: calc(100cqw - var(--stage-cover, 0px));
+
 	position: absolute;
+	z-index: 1;
 	inset: 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	box-sizing: border-box;
-	padding: var(--sp-space-5);
 	overflow: hidden;
 	container-type: size;
-	/* Opaque: the canvas renders beneath while the scene loads, and atlas markers must not show through. */
+	pointer-events: auto;
 	background: var(--sp-surface-base);
 	color: var(--sp-text);
-	text-align: center;
 }
 
-/* The rings are whole, nested loops, so none is masked or cropped by the box. The box keeps the
-   pattern's aspect, overflows its viewBox, and is placed so the centre of the innermost ring (the
-   point 295.5, 101 of the 552 x 230 viewBox) sits on the lockup. Every ring then encloses the
-   lockup and no line can cross it; on a narrow stage the unit shrinks until the innermost ring
-   still fits, and the outer rings run off the edge like terrain. */
-.motif {
-	--unit: min(1.6px, calc((100cqw - 2rem) / 235));
+/* The ground covers the view being left, then the drawing comes in over it, so neither is seen
+   through the other and a view that is ready by then is hardly announced. Transitions rather than
+   animations: cut short, they turn back from where they stand. */
+.loader[data-arriving] {
+	transition: opacity var(--sp-duration-away) linear;
+}
+
+.loader[data-arriving] > * {
+	transition: opacity var(--sp-duration-short) linear var(--sp-duration-away);
+}
+
+@starting-style {
+	.loader[data-arriving],
+	.loader[data-arriving] > * {
+		opacity: 0;
+	}
+}
+
+/* What was awaited is live underneath, so it can already be used. Linear, like the atlas's ground
+   (StageLayout.module.css), which goes black beside it at the same pace. */
+.loader[data-leaving] {
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity var(--sp-duration-back) linear;
+}
+
+/* Centred on what the floating sheet leaves free, as the terrain that follows it is. The whole
+   drawing is there at once, faint, and full ink travels outwards from the summit. */
+.drawing {
+	--ink: radial-gradient(circle, black calc(var(--inked) - 26%), rgb(0 0 0 / 55%) var(--inked));
+	--edge: radial-gradient(circle, black 20%, transparent 72%);
+
 	position: absolute;
-	top: 50%;
-	left: 50%;
-	width: calc(552 * var(--unit));
-	height: calc(230 * var(--unit));
-	overflow: visible;
-	transform: translate(-53.53%, -43.91%);
+	top: 46%;
+	left: calc((100% - var(--stage-cover, 0px)) / 2);
+	width: max(78cqw, 100cqh);
+	aspect-ratio: 1;
+	transform: translate(-50%, -50%);
+	/* Drawn pale on black: screened, only the strokes remain. */
+	mix-blend-mode: screen;
+	-webkit-mask-image: var(--ink), var(--edge);
+	mask-image: var(--ink), var(--edge);
+	-webkit-mask-composite: source-in;
+	mask-composite: intersect;
 }
 
-.lockup {
-	position: relative;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 0.75rem;
-	max-width: 28rem;
+/* Each view's own: the globe for the globe, the flat sheet and every contour line for the map. */
+.loader[data-view='terrain'] :is([data-subject='sheet'], .contours),
+.loader[data-view='topo'] [data-subject='globe'] {
+	display: none;
 }
 
-.symbol {
-	display: block;
-	width: auto;
-	height: 4rem;
+/* The globe has an edge of its own. Its disc takes 96% of the drawing, and here as much of the
+   stage as the globe that follows it does (GLOBE_FILL in stage/globe/atlasView.ts, seen in
+   perspective), so the one becomes the other in place. */
+.drawing[data-subject='globe'] {
+	--edge: linear-gradient(black, black);
+
+	/* The camera looks down a degree off the vertical, which sets the globe a little low. */
+	top: calc(50% + 0.6cqmax);
+	width: calc(0.896 * min(var(--free-width), 100cqh));
 }
 
-.name {
-	margin: 0;
-	font-family: var(--sp-face-display);
-	font-size: clamp(1.75rem, 4vw, 2.25rem);
-	font-weight: 400;
-	line-height: 1;
+/* The whole world where the atlas map opens on it, so the map takes its place. This is overviewCamera
+   of atlas/map/atlasMapFraming.ts in lengths: the shares are places in Web Mercator, and a factor of
+   1000 makes a condition of a comparison. */
+.drawing[data-subject='sheet'] {
+	--edge: linear-gradient(black, black);
+	--map-height: calc(100cqh - var(--stage-map-top, 0px));
+	--widest: max(var(--free-width), var(--map-height));
+
+	/* One world across, or on a wide, low stage the size that holds its outermost summits. */
+	--fitted: calc((var(--map-height) - 88px) * 1.59375);
+	--fits: calc((var(--fitted) - max(var(--map-height), 0.88 * var(--free-width))) * 1000);
+	--world: calc(var(--widest) - clamp(0px, var(--widest) - var(--fitted), max(0px, var(--fits))));
+	--if-fitted: calc((var(--widest) - var(--world)) * 1000);
+
+	/* How far under the map's middle the world's lies: as far south as the camera looks. */
+	--band: max(
+		var(--map-height) / 2 - 0.39595 * var(--world),
+		(0.67215 * var(--world) - var(--map-height)) * 1000
+	);
+	--open: min(0.06267 * var(--world), var(--band));
+	--low: calc(0.26069 * var(--world) + 64px - var(--map-height) / 2);
+	--spare: calc((var(--world) - var(--map-height)) / 2);
+	--down: calc(
+		var(--open) + clamp(-1 * var(--if-fitted), var(--low) - var(--open), var(--if-fitted))
+	);
+
+	top: calc(100cqh - var(--map-height) / 2 + clamp(-1 * var(--spare), var(--down), var(--spare)));
+	width: var(--world);
+}
+
+@property --inked {
+	syntax: '<percentage>';
+	inherits: false;
+	initial-value: 98%;
+}
+
+.drawing img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+/* Under contour lines the hachures step back and become their shading. */
+.loader[data-view='topo'] .hachures {
+	opacity: 0.5;
+}
+
+/* At one place whatever is drawn above it, on a soft ground of its own. */
+.foot {
+	position: absolute;
+	bottom: 0;
+	left: calc((100% - var(--stage-cover, 0px)) / 2);
+	display: grid;
+	justify-items: center;
+	box-sizing: border-box;
+	width: min(28rem, var(--free-width));
+	padding: var(--sp-space-6) var(--sp-space-4) var(--sp-space-6);
+	background: radial-gradient(closest-side, var(--sp-surface-base) 30%, transparent);
+	text-align: center;
+	transform: translateX(-50%);
 }
 
 .label {
-	margin: 0;
-	font-family: var(--sp-face-ui);
-	font-size: var(--sp-text-ui);
-	line-height: 1.4;
+	margin: 0 0 var(--sp-space-3h);
 	color: var(--sp-text-muted);
+	font-size: var(--sp-size-body);
+}
+
+.bar {
+	position: relative;
+	display: block;
+	width: 9rem;
+	height: 4px;
+	overflow: hidden;
+	border-radius: var(--sp-radius-full);
+	background: var(--sp-divider);
+}
+
+.bar::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	width: 35%;
+	background: var(--sp-ochre);
+}
+
+/* The drawing and the bar say it alone; the words come back where the bar stands still. */
+@media (prefers-reduced-motion: no-preference) {
+	.label:not([data-captioned]),
+	.loader[data-view='topo'] .label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.drawing {
+		animation: engrave var(--sp-duration-engrave) var(--sp-ease-engrave) both;
+	}
+
+	.bar::after {
+		animation: sweep 1.4s ease-in-out infinite alternate;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.loader[data-arriving],
+	.loader[data-arriving] > *,
+	.loader[data-leaving] {
+		transition: none;
+	}
+}
+
+@media (forced-colors: active) {
+	.bar {
+		forced-color-adjust: none;
+	}
+}
+
+@keyframes engrave {
+	from {
+		--inked: 26%;
+	}
+}
+
+@keyframes sweep {
+	to {
+		transform: translateX(186%);
+	}
 }

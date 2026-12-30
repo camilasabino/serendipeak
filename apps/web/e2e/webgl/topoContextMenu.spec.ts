@@ -84,7 +84,9 @@ test.describe('@webgl @lifecycle topographic context menu', () => {
 		expect(await summitCenter(page)).toEqual(summit);
 		await expect(mapCanvas(page)).toBeFocused();
 
-		const second = { x: middle.x - 120, y: middle.y - 40 };
+		// West of the card, which stands at the top of the map.
+		const placed = await boxOf(inspectionCard(page));
+		const second = { x: placed.x - 20, y: middle.y - 40 };
 		await rightClick(page, second);
 		await pointInfoHere(page).click();
 		const replaced = await shownCoordinates(page);

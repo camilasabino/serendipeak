@@ -1,5 +1,5 @@
 import { resetStub, serveMountain, useScenario } from '../ssr/support';
-import { DESKTOP, expect, test } from './support/stage';
+import { DESKTOP, expect, test, unfoldControls } from './support/stage';
 import {
 	boxes,
 	CERRO_TORRE,
@@ -431,6 +431,7 @@ test.describe('@webgl @lifecycle topographic inspection on touch screens', () =>
 		test.setTimeout(150_000);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openTopo(page, probe, CERRO_TORRE, { stageReady: false });
+		await unfoldControls(page);
 		await inspect(page).click();
 		const prompt = inspectionCard(page).locator('p').nth(1);
 		await expect(prompt).toHaveText(
@@ -500,6 +501,7 @@ test.describe('@webgl @lifecycle topographic inspection on touch screens', () =>
 		test.setTimeout(120_000);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openTopo(page, probe, CERRO_TORRE, { stageReady: false });
+		await unfoldControls(page);
 		await inspect(page).click();
 		const frame = await frameOf(page);
 		const at = { x: frame.x + frame.width * 0.3, y: frame.y + frame.height * 0.7 };
@@ -528,7 +530,9 @@ test.describe('@webgl @lifecycle topographic inspection on touch screens', () =>
 		test.setTimeout(120_000);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openTopo(page, probe, CERRO_TORRE, { stageReady: false });
+		await unfoldControls(page);
 		await inspect(page).click();
+		await unfoldControls(page);
 		await region(page).getByRole('button', { name: 'Move the map with one finger' }).click();
 		const frame = await frameOf(page);
 		const start = { x: frame.x + frame.width * 0.7, y: frame.y + frame.height * 0.6 };
@@ -564,6 +568,9 @@ test.describe('@webgl @lifecycle topographic inspection layout', () => {
 				await page.setViewportSize({ width: viewport.width, height: viewport.height });
 				await openTopo(page, probe, CERRO_TORRE, { stageReady: false });
 				const frame = await frameOf(page);
+				if (viewport.touch) {
+					await unfoldControls(page);
+				}
 
 				const controls = async () => [
 					...(await boxes(

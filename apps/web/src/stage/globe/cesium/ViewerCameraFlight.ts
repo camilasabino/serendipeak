@@ -10,7 +10,7 @@ import type {
 } from '../choreography';
 import { cameraOffsetFromPose, cesiumVerticalFovRadians, lookAxesForFraming } from '../framing';
 import { lookPose, sampleGlide, type LookState } from '../glidePath';
-import type { StageSize } from '../stageFrame';
+import { centreShare, viewCentreX, type StageSize } from '../stageFrame';
 import { readSummitCamera, type CesiumCameraOffset } from '../terrainCamera';
 import {
 	clearedTravelMeters,
@@ -267,11 +267,13 @@ export class ViewerCameraFlight implements CameraFlight {
 			new Cartesian3()
 		);
 		const size = this.measureStage();
+		const reading = readSummitCamera(offset.x, offset.y, offset.z, size.width, size.height);
+		const drawn = this.sampler.projectFraming(focus);
 
 		return {
 			anchor,
-			reading: readSummitCamera(offset.x, offset.y, offset.z, size.width, size.height),
-			framing: this.sampler.projectFraming(focus)
+			reading,
+			framing: drawn && { x: drawn.x - this.centreX(reading.pitchDegrees), y: drawn.y }
 		};
 	}
 
@@ -379,7 +381,11 @@ export class ViewerCameraFlight implements CameraFlight {
 			return false;
 		}
 
-		const pose = lookPose(look, frustum.fovy, frustum.aspect);
+		const pose = lookPose(
+			{ ...look, framingX: look.framingX + this.centreX(look.pitchDegrees) },
+			frustum.fovy,
+			frustum.aspect
+		);
 		if (!pose) {
 			return false;
 		}
@@ -434,8 +440,8 @@ export class ViewerCameraFlight implements CameraFlight {
 		this.lookPlacement = this.cesium.Cartesian3.clone(placement, this.lookPlacement);
 	}
 
-	// A dolly along the current view direction: the heading, tilt and centre-screen focus stay put
-	// because the camera keeps one fixed orientation and only slides along its own line of sight.
+	// A dolly toward the middle of the reader's view: the heading, tilt and the focus there stay put
+	// because the camera keeps one fixed orientation and only slides along that line of sight.
 	// `flyTo` is avoided on purpose: it interpolates heading, pitch and roll in the local frame of
 	// each intermediate position, which swings the view mid-flight. Choreography owns the camera
 	// while it runs, so callers gate on it before asking.
@@ -446,15 +452,19 @@ export class ViewerCameraFlight implements CameraFlight {
 
 		const { Cartesian2, Cartesian3, Cartographic, Matrix4 } = this.cesium;
 		const { camera, scene } = this.viewer;
-		const center = new Cartesian2(scene.canvas.clientWidth / 2, scene.canvas.clientHeight / 2);
+		const center = new Cartesian2(
+			(scene.canvas.clientWidth / 2) * (1 + viewCentreX(this.measureStage())),
+			scene.canvas.clientHeight / 2
+		);
 		const ray = camera.getPickRay(center);
 		const focus = (ray && scene.globe.pick(ray, scene)) ?? camera.pickEllipsoid(center);
 		const start = Cartesian3.clone(camera.positionWC);
 		const here = Cartographic.fromCartesian(start);
 		const direction = Cartesian3.clone(camera.directionWC);
+		const path = this.sampler.centreDirection(new Cartesian3());
 		const focusDistance = focus
 			? Cartesian3.distance(start, focus)
-			: this.summitDepthMeters(start, direction);
+			: this.summitDepthMeters(start, path);
 		if (focusDistance === undefined || !here) {
 			return 'unavailable';
 		}
@@ -464,12 +474,12 @@ export class ViewerCameraFlight implements CameraFlight {
 		const wanted = zoomTravelMeters(step, {
 			focusDistanceMeters: focusDistance,
 			cameraHeightMeters: here.height,
-			climbPerMeterBack: -Cartesian3.dot(direction, surfaceUp)
+			climbPerMeterBack: -Cartesian3.dot(path, surfaceUp)
 		});
 		const probe = new Cartesian3();
 		const sample = new Cartographic();
 		const travel = clearedTravelMeters(wanted, (distance) => {
-			Cartesian3.multiplyByScalar(direction, distance, probe);
+			Cartesian3.multiplyByScalar(path, distance, probe);
 			Cartesian3.add(start, probe, probe);
 			if (!Cartographic.fromCartesian(probe, undefined, sample)) {
 				return undefined;
@@ -483,7 +493,7 @@ export class ViewerCameraFlight implements CameraFlight {
 
 		this.cancelZoom();
 		const place = (fraction: number, result: Cartesian3) => {
-			Cartesian3.multiplyByScalar(direction, travel * zoomProgress(fraction), result);
+			Cartesian3.multiplyByScalar(path, travel * zoomProgress(fraction), result);
 			return Cartesian3.add(start, result, result);
 		};
 		const apply = (position: Cartesian3) =>
@@ -644,11 +654,20 @@ export class ViewerCameraFlight implements CameraFlight {
 		return { fovy, aspect };
 	}
 
+	/** The middle of the reader's view, as far as a view with this pitch can be centred on it. */
+	private centreX(pitchDegrees: number): number {
+		const downwardSine = Math.sin((pitchDegrees * Math.PI) / 180);
+
+		return viewCentreX(this.measureStage()) * centreShare(downwardSine);
+	}
+
 	private framedOrientation(
 		target: SceneTarget,
 		offset: CesiumCameraOffset
 	): { direction: Cartesian3; up: Cartesian3 } | undefined {
-		if (offset.framingX === 0 && offset.framingY === 0) {
+		const pitchDegrees = (offset.pitchRadians * 180) / Math.PI;
+		const framing = { x: offset.framingX + this.centreX(pitchDegrees), y: offset.framingY };
+		if (framing.x === 0 && framing.y === 0) {
 			return undefined;
 		}
 
@@ -658,12 +677,7 @@ export class ViewerCameraFlight implements CameraFlight {
 		}
 
 		const local = this.localOffset(offset);
-		const axes = lookAxesForFraming(
-			local,
-			{ x: offset.framingX, y: offset.framingY },
-			frustum.fovy,
-			frustum.aspect
-		);
+		const axes = lookAxesForFraming(local, framing, frustum.fovy, frustum.aspect);
 		if (!axes) {
 			return undefined;
 		}

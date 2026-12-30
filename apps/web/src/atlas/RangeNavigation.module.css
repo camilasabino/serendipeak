@@ -4,7 +4,7 @@
 .hint {
 	margin: var(--sp-space-3) 0 0;
 	font-family: var(--sp-face-ui);
-	font-size: 0.875rem;
+	font-size: var(--sp-size-small);
 	line-height: 1.4;
 	color: var(--sp-text-muted);
 }
@@ -12,12 +12,9 @@
 .label {
 	margin: var(--sp-space-4) 0 0.35rem;
 	font-family: var(--sp-face-ui);
-	font-size: 0.6875rem;
-	font-weight: 600;
-	font-stretch: var(--sp-stretch-caps);
-	letter-spacing: 0.13em;
+	font-size: var(--sp-size-caption);
+	font-weight: var(--sp-weight-strong);
 	line-height: 1.5;
-	text-transform: uppercase;
 	color: var(--sp-text-muted);
 }
 
@@ -33,12 +30,12 @@
 	margin: 0 -0.6rem var(--sp-space-3);
 	padding: 0 0.6rem;
 	border: 0;
-	border-radius: 8px;
+	border-radius: var(--sp-radius-m);
 	background: transparent;
-	color: var(--sp-text-accent);
+	color: var(--sp-ochre-light);
 	font-family: var(--sp-face-ui);
-	font-size: 0.9375rem;
-	font-weight: 500;
+	font-size: var(--sp-size-ui);
+	font-weight: var(--sp-weight-medium);
 	line-height: 1.2;
 	text-align: left;
 	cursor: pointer;
@@ -62,7 +59,7 @@
 .count {
 	flex: none;
 	font-family: var(--sp-face-ui);
-	font-size: 0.875rem;
+	font-size: var(--sp-size-small);
 	font-variant-numeric: tabular-nums;
 	color: var(--sp-text-muted);
 }
@@ -104,11 +101,11 @@
 	margin: 0 -0.6rem;
 	padding: 0.5rem 0.6rem;
 	border: 0;
-	border-radius: 8px;
+	border-radius: var(--sp-radius-m);
 	background: transparent;
 	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
-	font-size: 0.9375rem;
+	font-size: var(--sp-size-ui);
 	line-height: 1.25;
 	text-align: left;
 	cursor: pointer;
@@ -119,7 +116,7 @@
 }
 
 .choice:hover .arrow {
-	stroke: var(--sp-text-accent);
+	stroke: var(--sp-ochre-light);
 }
 
 .choiceName {

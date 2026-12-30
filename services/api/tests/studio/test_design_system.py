@@ -61,7 +61,7 @@ def contrast(foreground, background, tokens=STUDIO_TOKENS):
 def test_the_shared_and_web_tokens_were_found_and_are_not_empty():
     assert WEB_TOKEN_VALUES
     assert SHARED_TOKENS
-    assert "--sp-font-display" in SHARED_TOKENS
+    assert "--sp-glacier" in SHARED_TOKENS
 
 
 @pytest.mark.parametrize("name", sorted(SHARED_TOKENS))

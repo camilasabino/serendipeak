@@ -40,5 +40,8 @@ export function proxy(request: NextRequest): NextResponse {
 
 export const config = {
 	// Pages and their data requests; build assets, Cesium's files and images never need a locale.
-	matcher: ['/', '/((?!_next/static|_next/image|cesium/|brand/|about/|favicon\\.).*)']
+	matcher: [
+		'/',
+		'/((?!_next/static|_next/image|cesium/|brand/|about/|fonts/|relief/|favicon\\.).*)'
+	]
 };

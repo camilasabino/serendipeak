@@ -49,39 +49,47 @@ async function expectInOrder(...locators: Locator[]) {
 	expect(new Set(tops).size).toBe(tops.length);
 }
 
+/** Explore stays at the foot of the desktop sheet, so it is in its own place only at the end. */
+async function scrollSheetToEnd(page: Page) {
+	await page
+		.locator('#stage-details')
+		.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+}
+
 test.beforeEach(async ({ request }) => {
 	await resetStub(request);
 	await serveMountain(request, DESCRIBED);
 });
 
 test.describe('@nogl mountain description', () => {
-	test('reads summary, photograph, facts, description and Explore on a phone', async ({ page }) => {
+	test('reads photograph, summary, description, facts and Explore on a phone', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(PATH);
 		await toggle(page, 'Read more').click();
 
 		await expectInOrder(
-			summary(page),
 			photograph(page),
-			facts(page),
+			summary(page),
 			firstParagraph(page),
 			lastParagraph(page),
+			facts(page),
 			explore(page)
 		);
 		await expect(attribution(page)).toBeVisible();
 	});
 
-	test('reads photograph, summary, facts, description and Explore on desktop', async ({ page }) => {
+	test('reads photograph, summary, description, facts and Explore on desktop', async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		await page.goto(PATH);
 		await toggle(page, 'Read more').click();
+		await scrollSheetToEnd(page);
 
 		await expectInOrder(
 			photograph(page),
 			summary(page),
-			facts(page),
 			firstParagraph(page),
 			lastParagraph(page),
+			facts(page),
 			explore(page)
 		);
 	});
@@ -161,6 +169,7 @@ test.describe('@nogl mountain description', () => {
 		await expect(firstParagraph(page)).toBeVisible();
 		await expect(lastParagraph(page)).toBeHidden();
 		await expect(toggle(page, 'Read more')).toHaveAttribute('aria-expanded', 'false');
+		await scrollSheetToEnd(page);
 		await expectInOrder(firstParagraph(page), toggle(page, 'Read more'), explore(page));
 	});
 
@@ -175,6 +184,7 @@ test.describe('@nogl mountain description', () => {
 		await expect(lastParagraph(page)).toBeVisible();
 		await expect(toggle(page, 'Show less')).toBeFocused();
 		await expect(toggle(page, 'Show less')).toHaveAttribute('aria-expanded', 'true');
+		await scrollSheetToEnd(page);
 		await expectInOrder(lastParagraph(page), toggle(page, 'Show less'), explore(page));
 
 		await page.keyboard.press('Space');
@@ -213,22 +223,14 @@ test.describe('@nogl mountain description', () => {
 		[390, 844],
 		[1440, 900]
 	] as const) {
-		test(`lets the summary fill its container at ${width}×${height}`, async ({ page }) => {
+		test(`sets the summary to the same width as the facts at ${width}×${height}`, async ({
+			page
+		}) => {
 			await page.setViewportSize({ width, height });
 			await page.goto(PATH);
 
-			expect(await summary(page).evaluate((element) => getComputedStyle(element).maxWidth)).toBe(
-				'none'
-			);
-			const [summaryWidth, parentWidth] = await summary(page).evaluate((element) => {
-				const parent = element.parentElement!;
-				const style = getComputedStyle(parent);
-				return [
-					element.getBoundingClientRect().width,
-					parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-				];
-			});
-			expect(summaryWidth).toBeCloseTo(parentWidth, 0);
+			const widthOf = async (locator: Locator) => (await locator.boundingBox())!.width;
+			expect(await widthOf(summary(page))).toBeCloseTo(await widthOf(facts(page)), 0);
 		});
 	}
 });

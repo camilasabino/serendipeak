@@ -35,34 +35,40 @@ test.beforeEach(async ({ request }) => {
 });
 
 test.describe('@nogl Explore another in the sheet', () => {
-	test('is the full-width primary action after the facts', async ({ page }) => {
+	test('is the primary action, always in view at the foot of the sheet', async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await page.goto(PERMALINK);
 
-		const button = await box(explore(page));
-		const sheetSection = await box(page.locator('main section').first());
-		const facts = await box(page.locator('main section dl'));
+		const sheet = page.locator('#stage-details');
+		const before = await box(explore(page));
+		const card = await box(sheet);
 
-		expect(button.width).toBeCloseTo(sheetSection.width, 0);
-		expect(button.height).toBeGreaterThanOrEqual(56);
-		expect(button.y).toBeGreaterThanOrEqual(facts.y + facts.height);
+		expect(before.width).toBeGreaterThan(card.width * 0.85);
+		expect(before.height).toBeGreaterThanOrEqual(56);
+		expect(card.y + card.height - (before.y + before.height)).toBeLessThanOrEqual(24);
+
+		await sheet.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+
+		expect(await box(explore(page))).toEqual(before);
+		const facts = await box(page.locator('main section dl'));
+		expect(before.y).toBeGreaterThanOrEqual(facts.y + facts.height);
 		await expect(page.getByText('Data sources')).toHaveCount(0);
 		await expect(explore(page)).toHaveCSS('border-radius', '999px');
 	});
 
-	test('reads lede, photograph, facts, then the action on a phone, at the sheet gutters', async ({
+	test('reads photograph, lede, facts, then the action on a phone, at the sheet gutters', async ({
 		page
 	}) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(PERMALINK);
 
+		const photo = await box(page.locator('main section figure').first());
 		const lede = await box(page.getByText(ACONCAGUA.summary, { exact: true }));
-		const photo = await box(page.locator('main section figure'));
 		const facts = await box(page.locator('main section dl'));
 		const button = await box(explore(page));
 
-		expect(photo.y).toBeGreaterThanOrEqual(lede.y + lede.height);
-		expect(facts.y).toBeGreaterThanOrEqual(photo.y + photo.height);
+		expect(lede.y).toBeGreaterThanOrEqual(photo.y + photo.height);
+		expect(facts.y).toBeGreaterThanOrEqual(lede.y + lede.height);
 		expect(button.y).toBeGreaterThanOrEqual(facts.y + facts.height);
 		expect(button.x).toBe(facts.x);
 		expect(button.width).toBeCloseTo(facts.width, 0);
@@ -88,7 +94,46 @@ test.describe('@nogl Explore another in the sheet', () => {
 		expect(order.explore).toBeGreaterThan(order.coordinates);
 	});
 
-	test('uses the copper action colours, with a dark disc around the arrow', async ({ page }) => {
+	test('is met by a keyboard in the order it is seen, also after the window changes', async ({
+		page,
+		request
+	}) => {
+		await useScenario(request, 'catalog');
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.goto(PERMALINK);
+		const coordinates = page.getByRole('link', { name: /Google Maps/ });
+		const nearest = page
+			.getByRole('region', { name: 'Nearby mountains' })
+			.getByRole('link')
+			.first();
+
+		for (const [width, height, stacked] of [
+			[1440, 900, false],
+			[390, 844, true],
+			[768, 1024, true],
+			[1280, 440, false],
+			[1440, 900, false]
+		] as const) {
+			await page.setViewportSize({ width, height });
+			const [first, second] = stacked ? [explore(page), nearest] : [nearest, explore(page)];
+
+			// The page hears of the new width a frame after the window does.
+			await expect(async () => {
+				await coordinates.focus();
+				await page.keyboard.press('Tab');
+				await expect(first, `${width}×${height}`).toBeFocused({ timeout: 500 });
+			}).toPass();
+
+			await page
+				.locator('#stage-details')
+				.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+			const above = await box(first);
+			const below = await box(second);
+			expect(above.y + above.height, `${width}×${height}`).toBeLessThanOrEqual(below.y);
+		}
+	});
+
+	test('uses the ochre action colours, with a dark disc around the arrow', async ({ page }) => {
 		await page.goto(PERMALINK);
 
 		const colours = await explore(page).evaluate((button) => {
@@ -103,10 +148,10 @@ test.describe('@nogl Explore another in the sheet', () => {
 		});
 
 		expect(colours).toEqual({
-			background: 'rgb(209, 138, 85)',
-			label: 'rgb(20, 12, 7)',
-			disc: 'rgb(17, 15, 14)',
-			arrow: 'rgb(223, 154, 102)',
+			background: 'rgb(224, 142, 71)',
+			label: 'rgb(26, 15, 6)',
+			disc: 'rgb(24, 23, 27)',
+			arrow: 'rgb(240, 162, 102)',
 			font: '18px'
 		});
 	});
@@ -117,7 +162,7 @@ test.describe('@nogl Explore another in the sheet', () => {
 
 		await explore(page).hover();
 
-		await expect(explore(page)).toHaveCSS('background-color', 'rgb(227, 161, 113)');
+		await expect(explore(page)).toHaveCSS('background-color', 'rgb(240, 162, 102)');
 		await expect
 			.poll(() =>
 				disc.evaluate((element) => new DOMMatrix(getComputedStyle(element).transform).m41)
@@ -131,12 +176,12 @@ test.describe('@nogl Explore another in the sheet', () => {
 
 		await explore(page).hover();
 
-		await expect(explore(page)).toHaveCSS('background-color', 'rgb(227, 161, 113)');
+		await expect(explore(page)).toHaveCSS('background-color', 'rgb(240, 162, 102)');
 		await expect(explore(page).locator('span[aria-hidden="true"]')).toHaveCSS('transform', 'none');
 		await expect(explore(page)).toHaveCSS('transition-duration', '0s');
 	});
 
-	test('shows a copper focus ring on keyboard focus', async ({ page }) => {
+	test('shows an ochre focus ring on keyboard focus', async ({ page }) => {
 		await page.goto(PERMALINK);
 
 		for (let presses = 0; presses < 30; presses += 1) {
@@ -149,7 +194,7 @@ test.describe('@nogl Explore another in the sheet', () => {
 			const style = getComputedStyle(button);
 			return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor };
 		});
-		expect(ring).toEqual({ style: 'solid', width: '2px', color: 'rgb(223, 154, 102)' });
+		expect(ring).toEqual({ style: 'solid', width: '2px', color: 'rgb(224, 142, 71)' });
 	});
 
 	test('shows its busy state, keeps its size and its sweep stops under reduced motion', async ({
@@ -164,7 +209,7 @@ test.describe('@nogl Explore another in the sheet', () => {
 
 		await expect(explore(page)).toHaveAttribute('aria-busy', 'true');
 		await expect(explore(page)).toHaveCSS('cursor', 'progress');
-		await expect(explore(page)).toHaveCSS('background-color', 'rgb(209, 138, 85)');
+		await expect(explore(page)).toHaveCSS('background-color', 'rgb(224, 142, 71)');
 		const sweep = await explore(page).evaluate((button) => {
 			const style = getComputedStyle(button, '::after');
 			return { animation: style.animationName, content: style.content };
@@ -193,7 +238,7 @@ test.describe('@nogl Explore another in the sheet', () => {
 		release();
 	});
 
-	test('shows a failure under the button with an icon, without moving the button', async ({
+	test('shows a failure beside the button with an icon, without moving the button', async ({
 		page,
 		request
 	}) => {
@@ -208,7 +253,7 @@ test.describe('@nogl Explore another in the sheet', () => {
 		await expect(alert).toHaveText('Another mountain could not be loaded. Try again.');
 		await expect(alert.locator('svg[aria-hidden="true"]')).toHaveCount(1);
 		const placed = await box(alert);
-		expect(placed.y).toBeGreaterThanOrEqual(before.y + before.height);
+		expect(placed.y + placed.height).toBeLessThanOrEqual(before.y);
 		expect(await box(explore(page))).toEqual(before);
 		await expect(explore(page)).toHaveAttribute('aria-busy', 'false');
 	});

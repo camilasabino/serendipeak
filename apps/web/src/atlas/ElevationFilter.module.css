@@ -13,9 +13,9 @@
 	gap: 0.75rem;
 	min-height: 2.75rem;
 	padding: 0 0.5rem;
-	border-radius: 6px;
+	border-radius: var(--sp-radius-s);
 	cursor: pointer;
-	font-size: 0.9375rem;
+	font-size: var(--sp-size-ui);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -47,7 +47,7 @@
 
 .count {
 	color: var(--sp-text-muted);
-	font-size: 0.8125rem;
+	font-size: var(--sp-size-caption);
 }
 
 .footer {
@@ -60,7 +60,7 @@
 	padding: 0 0.25rem 0 0.75rem;
 	border-top: 1px solid var(--sp-divider);
 	color: var(--sp-text-muted);
-	font-size: 0.8125rem;
+	font-size: var(--sp-size-caption);
 }
 
 .clear {
@@ -68,15 +68,15 @@
 	min-height: 2.75rem;
 	padding: 0 0.75rem;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--sp-radius-s);
 	background: transparent;
 	color: var(--sp-text);
 	cursor: pointer;
-	font: 500 0.875rem / 1 var(--sp-face-ui);
+	font: var(--sp-weight-medium) var(--sp-size-small) / 1 var(--sp-face-ui);
 }
 
 .clear:hover:not(:disabled) {
-	color: var(--sp-state-accent);
+	color: var(--sp-ochre);
 }
 
 .clear:focus-visible {

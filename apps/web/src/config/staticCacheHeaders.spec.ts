@@ -27,16 +27,20 @@ const policiesFor = (path: string) =>
 	rules.filter((rule) => matches(rule.source, path)).map(cacheControl);
 
 describe('static cache rules', () => {
-	it('keeps only the revisioned Cesium files for a year', () => {
+	it('keeps only revisioned files for a year', () => {
 		const immutable = rules.filter((rule) => cacheControl(rule) === IMMUTABLE_CACHE_CONTROL);
 
 		expect(IMMUTABLE_CACHE_CONTROL).toBe('public, max-age=31536000, immutable');
-		expect(immutable.map((rule) => rule.source)).toEqual([`${CESIUM}:path*`]);
+		expect(immutable.map((rule) => rule.source)).toEqual([
+			`${CESIUM}:path*`,
+			'/fonts/:path*',
+			'/relief/:path*'
+		]);
 		expect(policiesFor(`${CESIUM}Workers/decode.js`)).toEqual([IMMUTABLE_CACHE_CONTROL]);
 		expect(policiesFor('/cesium/Workers/decode.js')).toEqual([]);
 	});
 
-	it('gives every other published file a bounded policy', () => {
+	it('keeps a versioned folder for good and gives every other published file a bounded policy', () => {
 		const publicRoot = join(__dirname, '..', '..', 'public');
 		const published = readdirSync(publicRoot, { recursive: true, withFileTypes: true })
 			.filter((entry) => entry.isFile())
@@ -45,7 +49,12 @@ describe('static cache rules', () => {
 
 		expect(published.length).toBeGreaterThan(0);
 		for (const path of published) {
-			expect(policiesFor(path), path).toEqual([STABLE_NAME_CACHE_CONTROL]);
+			const versioned = /^\/(fonts|relief)\//.test(path);
+
+			if (versioned) expect(path).toMatch(/^\/(fonts|relief)\/v\d+\//);
+			expect(policiesFor(path), path).toEqual([
+				versioned ? IMMUTABLE_CACHE_CONTROL : STABLE_NAME_CACHE_CONTROL
+			]);
 		}
 	});
 

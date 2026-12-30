@@ -1,6 +1,6 @@
 import type { RandomMountainResult } from '../api/contract';
 import type { MountainApi } from '../api/MountainApi';
-import { prefetchPrimaryImage, type ImagePreloader } from '../media/preload';
+import { prefetchDrawing, prefetchPrimaryImage, type ImagePreloader } from '../media/preload';
 import type { Transition, TransitionCoordinator } from '../stage/TransitionCoordinator';
 import { mountainHref } from './navigate';
 import type { ExploreFailure } from './exploreCopy';
@@ -119,7 +119,10 @@ export class Explorer {
 		}
 
 		const { mountain } = result;
-		this.warm(() => prefetchPrimaryImage(preloader, mountain.primaryImage));
+		this.warm(() => {
+			prefetchPrimaryImage(preloader, mountain.primaryImage);
+			prefetchDrawing(preloader, mountain.slug);
+		});
 
 		const transition = coordinator.begin(mountain.slug);
 		run.transition = transition;

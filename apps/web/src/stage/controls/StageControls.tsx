@@ -8,6 +8,7 @@ import type { StageFullscreen } from '../useStageFullscreen';
 import { Compass } from './Compass';
 import { FullscreenControl } from './FullscreenControl';
 import { MarkerVisibilityControl } from './MarkerVisibilityControl';
+import { MoreControls } from './MoreControls';
 import { MountainOrbitControl } from './MountainOrbitControl';
 import { NavigationHelp } from './NavigationHelp';
 import { ResetControl } from './ResetControl';
@@ -15,9 +16,11 @@ import { RotationControl } from './RotationControl';
 import { ScaleBar } from './ScaleBar';
 import styles from './StageControls.module.css';
 import { TooltipSuppressionProvider } from './Tooltip';
+import { useCompactControls } from './useCompactControls';
 import { ZoomControls } from './ZoomControls';
 
 // Each control group carries `data-stage-obstacle`, so surfaces laid over the stage keep clear of it.
+// `data-view-controls` marks the ones whose buttons may move the view.
 
 /** The reader's switch for the markers the globe draws, which the help explains and this controls. */
 export interface MarkerToggle {
@@ -62,6 +65,7 @@ export function StageControls({
 	onAtlas = false
 }: StageControlsProps) {
 	const [helpOpen, setHelpOpen] = useState(false);
+	const compact = useCompactControls();
 	const { state, headingDegrees, scale, rotation, mountainOrbit } = snapshot;
 	const controls = stageControlsFor(state, snapshot);
 	const orbit = onToggleMountainOrbit !== undefined && mountainOrbit !== 'off';
@@ -106,39 +110,45 @@ export function StageControls({
 	if (!controls.visible) {
 		return null;
 	}
+	const help = <NavigationHelp context={helpContext} onOpenChange={changeHelpOpen} />;
 
 	return (
 		<TooltipSuppressionProvider value={helpOpen}>
 			<Compass headingDegrees={headingDegrees} />
 			<ScaleBar reading={scale} />
-			<div className={styles.navigation}>
+			<div className={styles.navigation} data-view-controls="">
 				<ZoomControls enabled={controls.zoomEnabled} onZoom={onZoom} />
-				<NavigationHelp context={helpContext} onOpenChange={changeHelpOpen} />
+				{!compact && help}
 			</div>
 			<div
 				className={pointInfo ? `${styles.toolbar} ${styles.wrapping}` : styles.toolbar}
 				data-stage-obstacle=""
+				data-view-controls=""
+				data-compact={compact ? '' : undefined}
 			>
 				<ResetControl enabled={controls.resetEnabled} onReset={onReset} />
-				{rotation !== 'off' && (
-					<RotationControl rotating={rotation === 'rotating'} onToggle={onToggleRotation} />
-				)}
-				{onToggleMountainOrbit && mountainOrbit !== 'off' && (
-					<MountainOrbitControl state={mountainOrbit} onToggle={onToggleMountainOrbit} />
-				)}
-				{markerToggle && (
-					<MarkerVisibilityControl shown={markerToggle.shown} onToggle={markerToggle.onToggle} />
-				)}
-				{pointInfo && (
-					<InspectControl
-						active={pointInfo.active}
-						onToggle={pointInfo.onToggle}
-						buttonRef={pointInfo.buttonRef}
-					/>
-				)}
-				{fullscreen.supported && (
-					<FullscreenControl active={fullscreen.active} onToggle={fullscreen.toggle} />
-				)}
+				<MoreControls folded={compact}>
+					{compact && help}
+					{rotation !== 'off' && (
+						<RotationControl rotating={rotation === 'rotating'} onToggle={onToggleRotation} />
+					)}
+					{onToggleMountainOrbit && mountainOrbit !== 'off' && (
+						<MountainOrbitControl state={mountainOrbit} onToggle={onToggleMountainOrbit} />
+					)}
+					{markerToggle && (
+						<MarkerVisibilityControl shown={markerToggle.shown} onToggle={markerToggle.onToggle} />
+					)}
+					{pointInfo && (
+						<InspectControl
+							active={pointInfo.active}
+							onToggle={pointInfo.onToggle}
+							buttonRef={pointInfo.buttonRef}
+						/>
+					)}
+					{fullscreen.supported && (
+						<FullscreenControl active={fullscreen.active} onToggle={fullscreen.toggle} />
+					)}
+				</MoreControls>
 			</div>
 		</TooltipSuppressionProvider>
 	);

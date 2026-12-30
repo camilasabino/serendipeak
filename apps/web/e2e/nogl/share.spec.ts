@@ -107,22 +107,18 @@ test.describe('@nogl Share and Copy link', () => {
 		expect(share.y + share.height).toBeLessThanOrEqual(head.y + head.height);
 	});
 
-	test('draws a boundary the control needs and a tooltip that appears on keyboard focus', async ({
-		page
-	}) => {
+	test('fills the control and shows a tooltip on keyboard focus', async ({ page }) => {
 		await page.goto(PERMALINK);
 
-		const border = await copyButton(page).evaluate((button) => {
+		const shape = await copyButton(page).evaluate((button) => {
 			const style = getComputedStyle(button);
 			return {
-				width: style.borderTopWidth,
-				color: style.borderTopColor,
+				fill: style.backgroundColor,
 				radius: style.borderRadius
 			};
 		});
-		expect(border.width).toBe('1px');
-		expect(border.radius).toBe('50%');
-		expect(border.color).not.toBe('rgba(0, 0, 0, 0)');
+		expect(shape.radius).toBe('999px');
+		expect(shape.fill).not.toBe('rgba(0, 0, 0, 0)');
 
 		const tip = copyButton(page).locator('span[aria-hidden="true"]');
 		await expect(tip).toHaveCSS('opacity', '0');
@@ -404,6 +400,8 @@ test.describe('@nogl Share and Copy link', () => {
 			copyButton(page),
 			page.getByRole('button', { name: /^Explore another/ })
 		];
+		// Pressing a control below the fold scrolls to it first, which is not the feedback's doing.
+		await copyButton(page).scrollIntoViewIfNeeded();
 		const before = await Promise.all(targets.map(box));
 
 		await copyButton(page).click();

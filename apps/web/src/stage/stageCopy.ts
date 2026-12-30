@@ -23,6 +23,8 @@ export interface StageCopy {
 	navigationHelp: string;
 	closeNavigationHelp: string;
 	guideSections: string;
+	moreControls: string;
+	fewerControls: string;
 	/** Each tooltip says what pressing the button does now, so it follows the state its name follows. */
 	tooltips: {
 		unavailable: string;
@@ -76,6 +78,8 @@ export const STAGE_COPY: Catalog<StageCopy> = {
 		navigationHelp: 'How to navigate',
 		closeNavigationHelp: 'Close navigation help',
 		guideSections: 'Guide sections',
+		moreControls: 'More controls',
+		fewerControls: 'Fewer controls',
 		tooltips: {
 			unavailable: 'Available once the view settles',
 			zoomIn: 'Zoom in — Move closer',
@@ -132,6 +136,8 @@ export const STAGE_COPY: Catalog<StageCopy> = {
 		navigationHelp: 'Cómo navegar',
 		closeNavigationHelp: 'Cerrar la ayuda de navegación',
 		guideSections: 'Secciones de la guía',
+		moreControls: 'Más controles',
+		fewerControls: 'Menos controles',
 		tooltips: {
 			unavailable: 'Disponible cuando la vista se detenga',
 			zoomIn: 'Acercar la vista',

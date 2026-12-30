@@ -39,9 +39,11 @@ interface SetupOptions {
 	// The surface the centre ray meets, or undefined when it meets none.
 	pick?: (ray: cesium.Ray) => cesium.Cartesian3 | undefined;
 	heightAt?: (cartographic: cesium.Cartographic) => number;
+	/** The direction of the middle of the reader's view, where a sheet moves it aside. */
+	middle?: cesium.Cartesian3;
 }
 
-function setup({ groundHeight = 0, pose, pick, heightAt }: SetupOptions = {}) {
+function setup({ groundHeight = 0, pose, pick, heightAt, middle }: SetupOptions = {}) {
 	const listeners = new Set<() => void>();
 	const views: SetView[] = [];
 	const camera = {
@@ -86,7 +88,10 @@ function setup({ groundHeight = 0, pose, pick, heightAt }: SetupOptions = {}) {
 	const flight = new ViewerCameraFlight(
 		cesium as unknown as CesiumModule,
 		viewer as never,
-		{} as never,
+		{
+			centreDirection: (result: cesium.Cartesian3) =>
+				Cartesian3.clone(middle ?? camera.directionWC, result)
+		} as never,
 		() => ({ width: 1000, height: 600 })
 	);
 	const frame = () => [...listeners].forEach((listener) => listener());
@@ -143,6 +148,27 @@ describe('ViewerCameraFlight.zoom', () => {
 		expect(distances).toEqual([...distances].sort((a, b) => a - b));
 		const focusDistance = Cartesian3.distance(START, GROUND);
 		expect(distances.at(-1)).toBeCloseTo(focusDistance, 0);
+	});
+
+	it("dollies toward the middle of the reader's view without turning the camera", () => {
+		const right = Cartesian3.cross(DIRECTION, UP, new Cartesian3());
+		const middle = Cartesian3.normalize(
+			Cartesian3.add(
+				DIRECTION,
+				Cartesian3.multiplyByScalar(right, -0.3, new Cartesian3()),
+				new Cartesian3()
+			),
+			new Cartesian3()
+		);
+		const { flight, views } = setup({ middle });
+
+		flight.zoom('in', 0);
+
+		const travelled = Cartesian3.subtract(views[0]!.destination, START, new Cartesian3());
+		expect(Cartesian3.equalsEpsilon(Cartesian3.normalize(travelled, travelled), middle, 1e-9)).toBe(
+			true
+		);
+		expect(Cartesian3.equalsEpsilon(views[0]!.orientation.direction, DIRECTION, 1e-12)).toBe(true);
 	});
 
 	// A software renderer can finish only a handful of frames inside the flight; whatever frames

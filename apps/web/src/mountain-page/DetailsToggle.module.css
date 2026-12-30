@@ -6,20 +6,11 @@
 @media (min-width: 56rem) {
 	.dock {
 		position: absolute;
-		/* Centred on the edge, but never above the toolbar's column of buttons (five of them, about
-		   17rem tall from the top), which reaches under the tab's target on a short stage. */
-		top: max(50%, 19rem);
-		right: 0;
 		display: block;
 		transform: translateY(-50%);
 		pointer-events: auto;
-	}
-}
-
-/* On a very short stage the toolbar lies in a row along the top, and the edge is free. */
-@media (min-width: 56rem) and (max-height: 32rem) {
-	.dock {
 		top: 50%;
+		right: var(--stage-cover, 0px);
 	}
 }
 
@@ -35,7 +26,7 @@
 	padding: 0;
 	border: 0;
 	background: transparent;
-	color: var(--sp-chip-text);
+	color: var(--sp-text);
 	cursor: pointer;
 }
 
@@ -45,37 +36,35 @@
 	align-items: center;
 	justify-content: center;
 	width: 1.5rem;
-	border: 1px solid var(--sp-chip-rule);
+	border: 1px solid transparent;
 	border-right: 0;
-	border-radius: 0.5rem 0 0 0.5rem;
 	background: var(--sp-chip);
-	box-shadow: 0 2px 8px -2px rgb(0 0 0 / 50%);
 	transition:
 		border-color var(--sp-duration-short),
 		background-color var(--sp-duration-short),
 		color var(--sp-duration-short);
+	border-radius: var(--sp-radius-m) 0 0 var(--sp-radius-m);
+	box-shadow: none;
 }
 
 .toggle:hover .tab {
-	border-color: var(--sp-state-accent);
+	border-color: var(--sp-ochre);
 	background: var(--sp-surface-base);
 }
 
 .toggle:active .tab {
-	border-color: var(--sp-state-accent);
+	border-color: var(--sp-ochre);
 	background: var(--sp-surface-raised);
-	color: var(--sp-state-accent);
+	color: var(--sp-ochre);
 }
 
-/* Snow ring set off by basalt, as on the stage's buttons, so it reads over any terrain or map. */
 .toggle:focus-visible {
 	outline: none;
 }
 
 .toggle:focus-visible .tab {
-	outline: 2px solid var(--sp-snow);
-	outline-offset: 2px;
-	box-shadow: 0 0 0 5px var(--sp-surface-base);
+	outline: 2px solid currentColor;
+	outline-offset: -5px;
 }
 
 .tab svg {

@@ -15,7 +15,7 @@
 }
 
 .map .canvas :global(.maplibregl-canvas:focus-visible) {
-	outline: 2px solid var(--sp-focus);
+	outline: 2px solid var(--sp-snow);
 	outline-offset: -4px;
 }
 
@@ -32,15 +32,15 @@
 	gap: 0 var(--sp-space-3);
 }
 
-/* The way back is the quieter action, so Try again keeps the copper. */
+/* The way back is the quieter action, so Try again keeps the ochre. */
 .exit {
-	border: 1px solid var(--sp-divider-control);
+	border: 1px solid var(--sp-divider-strong);
 	background: transparent;
 	color: var(--sp-text);
 }
 
 .exit:hover {
-	border-color: var(--sp-state-accent);
+	border-color: var(--sp-ochre);
 	background: var(--sp-surface-raised);
 }
 
@@ -51,17 +51,18 @@
 	max-width: calc(100% - 7.5rem);
 }
 
+/* Under the scale's smallest reading size, so the providers' credit keeps to one line on a phone. */
 .map .canvas :global(.maplibregl-ctrl-attrib) {
-	border-radius: 6px 0 0;
+	border-radius: var(--sp-radius-s) 0 0;
 	background: var(--sp-chip);
-	color: var(--sp-chip-text);
+	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
 	font-size: 0.75rem;
 	line-height: 1.4;
 }
 
 .map .canvas :global(.maplibregl-ctrl-attrib a) {
-	color: var(--sp-chip-text);
+	color: var(--sp-text);
 }
 
 .map .canvas :global(.maplibregl-ctrl-attrib a:focus-visible) {
@@ -73,7 +74,7 @@
 	background: color-mix(in srgb, var(--sp-basalt) 72%, transparent);
 	color: var(--sp-snow);
 	font-family: var(--sp-face-ui);
-	font-size: 1rem;
+	font-size: var(--sp-size-body);
 }
 
 /* The provider's legend, dressed as the stage's own chrome: a round button of the stage's size in the
@@ -82,11 +83,11 @@
 .map .canvas :global(.maplibre-legend-control) {
 	--legend-control-font-family: var(--sp-face-ui);
 	--legend-control-toggle-size: 2.75rem;
-	--legend-control-radius: 6px;
-	--legend-control-radius-sm: 4px;
+	--legend-control-radius: 1.25rem;
+	--legend-control-radius-sm: 0.75rem;
 	--legend-control-color-fg-strong: var(--sp-text);
 	--legend-control-color-fg-muted: var(--sp-text-muted);
-	--legend-control-color-primary: var(--sp-copper);
+	--legend-control-color-primary: var(--sp-ochre);
 	--legend-control-border-color: var(--sp-divider-strong);
 	--legend-control-rule: var(--sp-divider);
 	--legend-control-scrollbar-thumb: var(--sp-divider-strong);
@@ -97,11 +98,11 @@
 	--legend-control-swatch-height: 1.25rem;
 	--legend-control-space-3: 0.75rem;
 	--legend-control-toggle-bg: var(--sp-chip);
-	--legend-control-toggle-color: var(--sp-chip-text);
-	--legend-control-toggle-bg-active: var(--sp-surface-raised);
-	--legend-control-toggle-color-active: var(--sp-copper);
-	--legend-control-map: 0 2px 8px -2px rgb(0 0 0 / 50%);
-	--legend-control-shadow: 0 2px 8px -2px rgb(0 0 0 / 50%);
+	--legend-control-toggle-color: var(--sp-text);
+	--legend-control-toggle-bg-active: var(--sp-ochre);
+	--legend-control-toggle-color-active: var(--sp-ochre-ink);
+	--legend-control-map: none;
+	--legend-control-shadow: var(--sp-shadow-popover);
 
 	--legend-inset-left: 0.75rem;
 
@@ -133,8 +134,8 @@
 
 .map .canvas :global(.maplibre-legend-control-toggle:not(:empty)) {
 	box-sizing: border-box;
-	border: 1px solid var(--sp-chip-rule);
-	border-radius: 50%;
+	border: 1px solid transparent;
+	border-radius: var(--sp-radius-full);
 	transition:
 		border-color var(--sp-duration-short),
 		background-color var(--sp-duration-short);
@@ -145,24 +146,23 @@
 	.canvas
 	:global(.maplibre-legend-control-with-toggle:not(.maplibre-legend-control-collapsed))
 	:global(.maplibre-legend-control-toggle:not(:empty)) {
-	border-color: var(--sp-state-accent);
+	border-color: var(--sp-ochre);
 	transform: none;
 }
 
 .map .canvas :global(.maplibre-legend-control-toggle button) {
-	border-radius: 50%;
+	border-radius: var(--sp-radius-full);
 }
 
 .map .canvas :global(.maplibre-legend-control-toggle button:focus-visible) {
-	outline: 2px solid var(--sp-snow);
-	outline-offset: 2px;
-	box-shadow: 0 0 0 5px var(--sp-surface-base);
+	outline: 2px solid currentColor;
+	outline-offset: -5px;
 }
 
 .map .canvas :global(.maplibre-legend-control-panel) {
 	max-width: calc(100cqw - 1.5rem);
-	border: 1px solid var(--sp-divider-strong);
-	box-shadow: 0 1rem 2rem rgb(0 0 0 / 45%);
+	border: 1px solid transparent;
+	box-shadow: var(--sp-shadow-popover);
 	color: var(--sp-text);
 }
 
@@ -178,8 +178,7 @@
 /* Headings are quiet labels over a hairline, left-aligned like the sheet's own. */
 .map .canvas :global(.maplibre-legend-control-group-name) {
 	margin: 0.625rem 0 0.125rem;
-	font-size: 0.6875rem;
-	letter-spacing: 0.08em;
+	font-size: var(--sp-size-caption);
 	text-align: left;
 }
 
@@ -228,7 +227,7 @@
 	margin: 0.125rem 0;
 	padding: 0.125rem 0.25rem;
 	overflow: hidden;
-	border-radius: 4px;
+	border-radius: var(--sp-radius-full);
 	background: color-mix(in srgb, var(--sp-snow) 10%, var(--sp-basalt-3));
 	justify-content: center;
 }
@@ -304,28 +303,20 @@
    it keeps the height up to the button's own bottom edge, and still leaves the logo and the credit
    alone, which lie below it. The mode switch is drawn over the map, so the list also stops under it. */
 @container (max-height: 20rem) {
-	.map .canvas :global(.maplibre-legend-control-with-toggle .maplibre-legend-control-panel) {
-		bottom: 0;
-		left: calc(var(--legend-control-toggle-size) + 0.5rem);
-		max-width: calc(100cqw - var(--legend-inset-left) - 4rem);
-	}
-
 	.map .canvas :global(.maplibre-legend-control-list) {
 		max-height: calc(100cqh - 10rem) !important;
 	}
 }
 
-/* One column against the right edge, as tall as the stage can spare: the last 4rem stay free for the
-   provider's credit, which runs under it and wraps to three lines on a phone. A stage too short for
+/* As tall as the stage can spare above the legend's button and the scale, in the same corner. A stage too short for
    every button flows the rest into a second column beside the first, so the pair of tools stays
-   together and nothing reaches the credit. Where the stage is short but wide, the toolbar runs as a
+   together and nothing reaches them. Where the stage is short but wide, the toolbar runs as a
    row across the top instead, as the stage's own controls do. `.map` raises the selector's weight
    over the shared toolbar's viewport-based layout. */
-.map .toolbar {
-	flex-direction: column;
-	flex-wrap: wrap-reverse;
+.map .toolbar:not([data-compact]) {
 	align-content: flex-start;
-	max-height: calc(100cqh - 4.6rem);
+	flex-wrap: wrap;
+	max-height: calc(100cqh - var(--stage-top) - 16.5rem);
 }
 
 /* Measure distance and Inspect location share one slot of the toolbar: they are two modes of the
@@ -333,13 +324,41 @@
 .tools {
 	display: flex;
 	flex-direction: inherit;
-	gap: 0.5rem;
+}
+
+/* The panel opens beside its button, never over the tools. */
+.map
+	.canvas
+	:global(
+		.maplibregl-ctrl-bottom-left .maplibre-legend-control-with-toggle .maplibre-legend-control-panel
+	) {
+	bottom: 0;
+	left: calc(var(--legend-control-toggle-size) + 0.5rem);
+	max-width: calc(100cqw - var(--legend-inset-left) - 4rem);
 }
 
 @container (max-height: 26.85rem) and (min-width: 28rem) {
-	.map .toolbar {
+	.map .toolbar:not([data-compact]) {
+		top: 0.6rem;
+		left: 3.75rem;
 		flex-direction: row;
-		flex-wrap: nowrap;
 		max-height: none;
+		border-radius: var(--sp-radius-xl);
+	}
+}
+
+/* Clear of the north mark in the corner across. */
+.map [data-measurement-panel],
+.map [data-inspection-panel] {
+	--corner-room: 2.35rem;
+}
+
+@container (max-height: 25.45rem) and (max-width: 27.99rem) {
+	.map [data-measurement-panel],
+	.map [data-inspection-panel] {
+		/* Above the provider's credit. */
+		max-height: calc(100cqh - 6.25rem);
+		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 }

@@ -30,14 +30,18 @@ function cameraAt(
 	return { positionWC: position, directionWC: direction, upWC: up, rightWC: right, frustum };
 }
 
-function samplerFor(camera: ReturnType<typeof cameraAt>, destroyed = false) {
+function samplerFor(
+	camera: ReturnType<typeof cameraAt>,
+	destroyed = false,
+	centreX?: () => number
+) {
 	const viewer = {
 		isDestroyed: () => destroyed,
 		camera,
 		scene: { canvas: { clientWidth: STAGE.width, clientHeight: STAGE.height } }
 	};
 
-	return new ViewSampler(cesium as unknown as CesiumModule, viewer as unknown as Viewer);
+	return new ViewSampler(cesium as unknown as CesiumModule, viewer as unknown as Viewer, centreX);
 }
 
 function perspective(): cesium.PerspectiveFrustum {
@@ -395,5 +399,38 @@ describe('ViewSampler.placeAt', () => {
 
 	it('reads nothing over the sky, rather than the ellipsoid', () => {
 		expect(samplerOver(undefined).sampler.placeAt(120, 80)).toBeUndefined();
+	});
+});
+
+describe('ViewSampler beside a floating sheet', () => {
+	const CENTRE = -0.35;
+	const beside = (camera: ReturnType<typeof cameraAt>) => samplerFor(camera, false, () => CENTRE);
+
+	it("faces the bearing in the middle of the reader's view", () => {
+		const camera = cameraAt(40, -10, perspective());
+		const middle = new cesium.Cartesian3();
+
+		beside(camera).centreDirection(middle);
+
+		const ahead = Cartesian3.add(
+			camera.positionWC,
+			Cartesian3.multiplyByScalar(middle, 1_000, new Cartesian3()),
+			new Cartesian3()
+		);
+		expect(cesiumWindowPosition(camera, ahead).x).toBeCloseTo((STAGE.width / 2) * (1 + CENTRE), 3);
+		expect(beside(camera).viewHeading()).toBeLessThan(samplerFor(camera).viewHeading() - 5);
+	});
+
+	it("goes back to the canvas's own bearing as the view turns straight down", () => {
+		const camera = cameraAt(40, -89.9, perspective());
+
+		expect(beside(camera).viewHeading()).toBeCloseTo(samplerFor(camera).viewHeading(), 6);
+	});
+
+	it('changes nothing while no sheet covers the stage', () => {
+		const camera = cameraAt(40, -30, perspective());
+		const direction = samplerFor(camera).centreDirection(new Cartesian3());
+
+		expect(Cartesian3.equals(direction, camera.directionWC)).toBe(true);
 	});
 });

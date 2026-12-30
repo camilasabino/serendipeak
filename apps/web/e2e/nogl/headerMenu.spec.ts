@@ -210,11 +210,12 @@ test.describe('@nogl Header with enlarged text', () => {
 				if (path !== ATLAS_PATH) {
 					expect(await horizontalOverflowOf(page), `${path} overflow`).toBe(0);
 				}
-				const brand = await page
+				const symbol = await page
 					.getByRole('banner')
 					.getByRole('link', { name: 'SerendiPeak home' })
+					.locator('[data-brand="symbol"]')
 					.boundingBox();
-				expect(brand?.width, `${path} brand`).toBeGreaterThan(40);
+				expect(symbol?.width, `${path} symbol`).toBeGreaterThan(1.5 * text);
 
 				await menuButton(page).click();
 				for (const name of ['Today', 'Atlas', 'About']) {

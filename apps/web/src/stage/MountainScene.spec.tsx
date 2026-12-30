@@ -34,11 +34,11 @@ function render(state?: SceneState): string {
 }
 
 describe('MountainScene markup', () => {
-	it('renders one empty viewport for the engine to own', () => {
+	it('renders one empty viewport for the engine to own, and the area left clear over it', () => {
 		const html = render();
 
-		expect(html.match(/<div/g)).toHaveLength(3);
-		expect(html).toMatch(/<div[^>]*><div[^>]*><\/div>/);
+		expect(html.match(/<div/g)).toHaveLength(4);
+		expect(html).toMatch(/<div[^>]*><div[^>]*><\/div><div[^>]*><\/div>/);
 		expect(html).toMatch(/<div role="status"><\/div><\/div>$/);
 	});
 

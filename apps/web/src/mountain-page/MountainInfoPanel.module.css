@@ -1,45 +1,41 @@
+/* Name first, then height, set large, over the mountain's own engraving. */
 .masthead {
 	container-type: inline-size;
-	margin-top: 2.25rem;
+	position: relative;
+	isolation: isolate;
+	margin: 0 calc(-1 * var(--sheet-gutter));
+	padding: 6.75rem var(--sheet-gutter) 0;
 }
 
 .name {
 	margin: 0;
-	font: 400 clamp(2.5rem, 13cqi, 3.375rem) / 1.04 var(--sp-face-display);
 	color: var(--sp-text);
 	text-wrap: balance;
 	overflow-wrap: break-word;
+	font: var(--sp-weight-display) semi-expanded clamp(2.25rem, 12.4cqi, 3.125rem) / 1
+		var(--sp-face-display);
+	letter-spacing: var(--sp-tracking-display);
 }
 
 .figure {
 	position: relative;
 	display: flex;
 	align-items: baseline;
-	gap: 0.45rem;
-	margin: 0.9rem 0 0;
+	gap: var(--sp-space-1);
+	margin: var(--sp-space-2h) 0 0;
 	line-height: 1;
-	color: var(--sp-text);
 }
 
-.glyph {
-	flex: none;
-	align-self: center;
-	width: 1rem;
-	height: 0.93rem;
-	color: var(--sp-text-accent);
-	transform: translateY(-0.04em);
-}
-
-.num {
-	font: 600 2.375rem / 1 var(--sp-face-ui);
-	font-stretch: var(--sp-stretch-figure);
-	letter-spacing: -0.02em;
-	font-variant-numeric: lining-nums tabular-nums;
+.num,
+.unit {
+	color: var(--sp-text-figure);
+	font: var(--sp-weight-figure) var(--sp-size-figure) / 1 var(--sp-face-ui);
+	font-variant-numeric: tabular-nums;
+	letter-spacing: var(--sp-tracking-figure);
 }
 
 .unit {
-	font: 500 0.9375rem / 1 var(--sp-face-ui);
-	color: var(--sp-text-muted);
+	font-size: var(--sp-size-heading);
 }
 
 .hidden {
@@ -52,12 +48,9 @@
 }
 
 .place {
-	margin: 0.8rem 0 0;
-	font: 600 0.75rem / 1.5 var(--sp-face-ui);
-	font-stretch: var(--sp-stretch-caps);
-	letter-spacing: 0.14em;
-	text-transform: uppercase;
-	color: var(--sp-text-accent);
+	margin: var(--sp-space-2) 0 0;
+	font: var(--sp-weight-medium) var(--sp-size-body) / 1.5 var(--sp-face-ui);
+	color: var(--sp-text-muted);
 }
 
 .part {
@@ -66,32 +59,30 @@
 }
 
 .separator {
-	padding: 0 0.35em 0 0.5em;
-	color: color-mix(in srgb, var(--sp-copper) 50%, transparent);
+	padding: 0 0.3em 0 0.35em;
+	color: var(--sp-snow-muted);
 }
 
 /* A plain note, quieter than the lede it precedes: the texts are still worth reading. */
 .untranslated {
 	margin: 1.25rem 0 0;
-	font: 400 0.875rem / 1.45 var(--sp-face-ui);
+	font: var(--sp-weight-regular) var(--sp-size-small) / 1.45 var(--sp-face-ui);
 	color: var(--sp-text-muted);
 }
 
 .lede {
-	margin: 1.5rem 0 0;
-	font: 400 1.25rem / 1.4 var(--sp-face-ui);
-	letter-spacing: -0.005em;
+	margin: var(--sp-space-5) 0 0;
 	color: var(--sp-text);
+	font: var(--sp-weight-regular) var(--sp-size-heading) / 1.32 var(--sp-face-read);
+	letter-spacing: -0.012em;
 }
 
-/* Prose after the facts: no rule, label or figure, so it reads as the text of the page and not
-   as one more fact, and quieter than the lede above them. */
 .description {
 	max-width: 36rem;
-	margin: 2rem 0 0;
-	font: 400 1rem / 1.62 var(--sp-face-ui);
+	margin: var(--sp-space-6) 0 0;
 	color: var(--sp-text);
 	overflow-wrap: break-word;
+	font: var(--sp-weight-regular) var(--sp-size-read) / 1.6 var(--sp-face-read);
 }
 
 .description p {
@@ -113,8 +104,8 @@
 	padding: 0;
 	border: 0;
 	background: none;
-	font: 600 0.875rem / 1.45 var(--sp-face-ui);
-	color: var(--sp-text-accent);
+	font: var(--sp-weight-strong) var(--sp-size-ui) / 1.45 var(--sp-face-ui);
+	color: var(--sp-ochre-light);
 	cursor: pointer;
 }
 
@@ -148,42 +139,44 @@
 }
 
 .action {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
 	margin: 1.75rem 0 0;
 }
 
+/* The page turns from the mountain's story to its geography, which the profile measures. */
+.geography {
+	margin-top: var(--sp-space-6);
+}
+
+/* Hairlines part the rows, and a long value takes as many lines as it needs under its first word. */
 .facts {
-	margin: 2.25rem 0 0;
-	border-top: 2px solid var(--sp-divider-accent);
+	margin: var(--sp-space-4h) 0 0;
 }
 
 .fact {
 	display: grid;
-	grid-template-columns: minmax(5.75rem, 34%) minmax(0, 1fr);
-	column-gap: var(--sp-space-4);
 	align-items: baseline;
-	padding: 0.7rem 0;
-	border-bottom: 1px solid var(--sp-divider);
-}
-
-.fact:last-child {
-	border-bottom-color: var(--sp-divider-strong);
+	grid-template-columns: 6.25rem minmax(0, 1fr);
+	column-gap: var(--sp-space-4);
+	padding: var(--sp-space-3) 0;
+	border-top: 1px solid var(--sp-divider);
 }
 
 .fact dt {
-	font: 600 0.6875rem / 1.5 var(--sp-face-ui);
-	font-stretch: var(--sp-stretch-caps);
-	letter-spacing: 0.13em;
-	text-transform: uppercase;
+	font: var(--sp-weight-medium) var(--sp-size-ui) / 1.4 var(--sp-face-ui);
 	color: var(--sp-text-muted);
 }
 
 .fact dd {
 	min-width: 0;
 	margin: 0;
-	font: 400 0.9375rem / 1.4 var(--sp-face-ui);
+	font: var(--sp-weight-figure) var(--sp-size-body) / 1.4 var(--sp-face-ui);
 	font-variant-numeric: lining-nums tabular-nums;
 	color: var(--sp-text);
 	overflow-wrap: break-word;
+	text-wrap: pretty;
 }
 
 .fact a {
@@ -200,43 +193,43 @@
 }
 
 .name:focus-visible {
-	outline: 2px solid var(--sp-focus);
+	outline: 2px solid var(--sp-focus-ring);
 	outline-offset: 0.25rem;
 }
 
-/* On a phone the masthead is its own grid row above the stage, and the section reads lede,
-   photograph, facts, action. Both are items of the page's grid because the sheet around them is
-   display: contents; see StageLayout.module.css. */
+/* Thirteen wide letters, the longest word of any name here, take 7.9 times their size. */
+.name[data-long-word] {
+	font-size: min(clamp(2.25rem, 12.4cqi, 3.125rem), (100cqi - 2 * var(--sheet-gutter)) / 7.9);
+}
+
+/* Beside the sheet the day's name is already set over the terrain; focus still brings the heading back. */
+@media (min-width: 56rem) {
+	:global(main[data-signed-stage]) .masthead:not(:focus-within) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+}
+
+/* On a phone the masthead is its own grid row under the stage, and the section follows. Both are items
+   of the page's grid because the sheet around them is display: contents; see StageLayout.module.css. */
 @media (max-width: 55.99rem) {
 	.masthead {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		column-gap: 0.875rem;
-		row-gap: 0.35rem;
-		grid-row: 1;
-		margin-top: 0;
-		padding: var(--sp-space-4) var(--sheet-gutter) 0.9rem;
-		border-bottom: 1px solid var(--sp-basalt);
-	}
-
-	.name {
-		flex: 0 0 100%;
-		margin-bottom: 0.25rem;
-		font-size: clamp(2.125rem, 10cqi, 2.625rem);
-	}
-
-	.figure,
-	.place {
+		grid-row: 2;
 		margin: 0;
-	}
-
-	.num {
-		font-size: 1.875rem;
+		padding: 1.1rem var(--sheet-gutter);
 	}
 
 	.place {
-		font-size: 0.6875rem;
+		margin-top: var(--sp-space-1h);
+	}
+
+	.figure {
+		margin-top: var(--sp-space-2);
 	}
 
 	.body {
@@ -249,6 +242,170 @@
 	.lede {
 		order: -2;
 		margin-top: var(--sp-space-4);
-		font-size: 1.125rem;
+		font-size: var(--sp-size-read-lede);
+	}
+
+	/* The way onwards comes right after the facts here, where nothing keeps it in view. */
+	.related {
+		order: 1;
+	}
+
+	.name,
+	.name[data-long-word] {
+		padding-right: var(--share-room, 6.5rem);
+		font-size: min(
+			clamp(2.25rem, 12.4cqi, 3.125rem),
+			(100cqi - 2 * var(--sheet-gutter)) / var(--name-ems)
+		);
+	}
+
+	.num {
+		font-size: 1.875rem;
+	}
+
+	.unit {
+		font-size: var(--sp-size-heading-s);
+	}
+}
+
+/* A phone on its side has height for one line: the name, with its figure and place beside it. */
+@media (max-width: 55.99rem) and (max-height: 32rem) {
+	.masthead {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 var(--sp-space-4);
+		padding: var(--sp-space-3) calc(var(--sheet-gutter) + var(--share-room, 6.5rem))
+			var(--sp-space-3) var(--sheet-gutter);
+	}
+
+	.name,
+	.name[data-long-word] {
+		padding-right: 0;
+		font-size: min(1.75rem, 100cqi / var(--name-ems));
+	}
+
+	.figure,
+	.place {
+		margin-top: 0;
+	}
+
+	.num {
+		font-size: var(--sp-size-heading-l);
+	}
+}
+
+/* In the narrow sheet, and on the smallest phones, the first column gives its spare room to the value. */
+@media (max-width: 24rem), (min-width: 56rem) and (max-width: 80rem) {
+	.fact {
+		grid-template-columns: 5.875rem minmax(0, 1fr);
+		column-gap: var(--sp-space-2h);
+	}
+
+	.fact dd {
+		font-size: var(--sp-size-ui);
+	}
+}
+
+/* The section's parts join the sheet's own column, so its last row can be the way onwards. */
+@media (min-width: 56rem) {
+	.body {
+		display: contents;
+	}
+
+	/* Without a photograph the day's page starts on its text, clear of the sharing buttons. */
+	:global(main[data-signed-stage]) .body:not(:has(> figure)) > :first-child {
+		margin-top: 4.25rem;
+	}
+
+	/* Where the note opens the day's sheet, it keeps to the row of the sharing buttons and out of
+	   their way: the two of them and the space between take 5.875rem. */
+	:global(main[data-signed-stage]) .body > .untranslated:first-child {
+		display: grid;
+		align-content: center;
+		min-height: 2.75rem;
+		margin: var(--sp-space-2) 0;
+		padding-right: 6.5rem;
+	}
+
+	.body > * {
+		flex: none;
+	}
+}
+
+/* On a tablet the photograph stands beside the text, so a tall one does not take the whole screen. */
+@media (min-width: 40rem) and (max-width: 55.99rem) {
+	.body {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		grid-template-rows: auto auto auto 1fr;
+		column-gap: 1.75rem;
+	}
+
+	.body > * {
+		grid-column: 2;
+		min-width: 0;
+	}
+
+	.body > figure {
+		grid-column: 1;
+		grid-row: 1 / span 4;
+	}
+
+	.body > .action,
+	.body > .related {
+		grid-column: 1 / -1;
+	}
+
+	.body > .lede {
+		order: 0;
+		margin-top: var(--sp-space-4h);
+	}
+
+	.body:not(:has(> figure)) > * {
+		grid-column: 1 / -1;
+	}
+}
+
+/* The next mountain is always one press away and the page passes behind it. The edge shows only while
+   there is more to read below. */
+@media (min-width: 56rem) and (min-height: 30rem) {
+	.action {
+		position: sticky;
+		z-index: 1;
+		bottom: 0;
+		/* Upwards, so the message of a failed press does not move the button from under the pointer. */
+		flex-direction: column-reverse;
+		order: 1;
+		margin: auto calc(-1 * var(--sheet-gutter)) 0;
+		padding: var(--sp-space-3) var(--sp-space-3h) var(--sp-space-3h);
+		background: var(--sp-basalt-1);
+	}
+
+	.action::before {
+		content: '';
+		position: absolute;
+		inset: -2rem 0 100%;
+		border-bottom: 1px solid var(--sp-basalt-3);
+		background: linear-gradient(
+			transparent,
+			color-mix(in srgb, var(--sp-basalt-1) 85%, transparent)
+		);
+		pointer-events: none;
+	}
+}
+
+@supports (animation-timeline: scroll()) {
+	@media (min-width: 56rem) and (min-height: 30rem) and (prefers-reduced-motion: no-preference) {
+		.action::before {
+			animation: settle linear both;
+			animation-timeline: --card;
+			animation-range: calc(100% - 4rem) 100%;
+		}
+		@keyframes settle {
+			to {
+				opacity: 0;
+			}
+		}
 	}
 }

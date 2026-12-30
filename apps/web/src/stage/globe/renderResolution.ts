@@ -13,11 +13,3 @@ export function renderPixelRatio(devicePixelRatio: number): number {
 
 	return Math.round(Math.min(devicePixelRatio, MAX_RENDER_PIXEL_RATIO) * 100) / 100;
 }
-
-/**
- * A CSS font shorthand with every pixel length multiplied by `ratio`. Cesium draws label text
- * in drawing-buffer pixels, so a label that should measure 13 CSS px must be asked for at `13 * ratio`.
- */
-export function scaleFontPixels(font: string, ratio: number): string {
-	return font.replace(/(\d+(?:\.\d+)?)px/g, (_, size: string) => `${Number(size) * ratio}px`);
-}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mercator, overviewCamera, worldPixels } from '../../src/atlas/map/atlasMapFraming';
 import { fixture, resetStub, serveMountain, useScenario } from '../ssr/support';
 
 interface Named {
@@ -184,8 +185,8 @@ test.describe('@nogl the stage view', () => {
 		expect(watched.pageErrors).toEqual([]);
 	});
 
-	test('starts in 3D on a direct link and on a reload', async ({ page }) => {
-		await watch(page);
+	test('starts in 3D on a direct link, and keeps the map through a reload', async ({ page }) => {
+		const watched = await watch(page);
 		await open(page, ACONCAGUA);
 		await expectTerrain(page, ACONCAGUA);
 
@@ -194,7 +195,41 @@ test.describe('@nogl the stage view', () => {
 		await expectTopo(page, BARE_PEAK);
 		await page.reload();
 
+		await expectTopo(page, BARE_PEAK);
+		// A hydration that did not match the server's markup is reported here.
+		expect(watched.pageErrors).toEqual([]);
+
+		await open(page, BARE_PEAK);
 		await expectTerrain(page, BARE_PEAK);
+	});
+
+	test('turns the loader to the map on a reload, before the app has run', async ({ page }) => {
+		await watch(page);
+		await open(page, ACONCAGUA);
+		await topoButton(page).click();
+		await expectTopo(page, ACONCAGUA);
+		await page.route(/\/_next\/static\/.*\.js$/, (route) => route.abort());
+
+		await page.reload();
+
+		await expect(page.locator('[data-stage-loader]')).toHaveAttribute('data-view', 'topo');
+		await expect(page.locator('html')).toHaveAttribute('data-stage-mode', 'topo');
+	});
+
+	test('leaves no script behind, and creates none on the way from another page', async ({
+		page
+	}) => {
+		const watched = await watch(page);
+		await page.goto('/about');
+		await followHeaderLink(page, 'Today');
+		await expectTerrain(page, DAILY);
+		await expect(page.locator('main script')).toHaveCount(0);
+
+		await page.reload();
+		await expectTerrain(page, DAILY);
+		await expect(page.locator('main script')).toHaveCount(0);
+
+		expect(watched.pageErrors).toEqual([]);
 	});
 });
 
@@ -281,9 +316,47 @@ test.describe('@nogl a fresh visit', () => {
 		await topoButton(page).click();
 		await expectAtlas(page, 'Topo');
 
-		await page.reload();
+		await page.goto('/atlas');
 		await expectAtlas(page, 'Globe');
 		await open(page, ACONCAGUA);
 		await expectTerrain(page, ACONCAGUA);
 	});
+});
+
+test.describe('@nogl the atlas map’s loader', () => {
+	// The server's markup, held as it arrives: the drawing is placed by the stylesheet alone.
+	test.use({ javaScriptEnabled: false });
+
+	for (const [width, height] of [
+		[390, 844],
+		[768, 1024],
+		[1440, 900],
+		[1920, 1080]
+	] as const) {
+		test(`draws the world where the map opens on it at ${width}x${height}`, async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			await page.goto('/atlas');
+			const { sheet, map } = await page.evaluate(() => {
+				const loader = document.querySelector<HTMLElement>('[data-stage-loader]')!;
+				loader.dataset.view = 'topo';
+				const top = getComputedStyle(loader).getPropertyValue('--stage-map-top');
+				const stage = loader.getBoundingClientRect();
+				const drawn = loader.querySelector('[data-subject="sheet"]')!.getBoundingClientRect();
+				const under = parseFloat(top) * (top.endsWith('rem') ? 16 : 1);
+
+				return {
+					sheet: { x: drawn.x, y: drawn.y, width: drawn.width },
+					map: { x: stage.x, y: stage.y + under, width: stage.width, height: stage.height - under }
+				};
+			});
+			const camera = overviewCamera(map);
+			const world = worldPixels(camera.zoom);
+
+			expect(Math.abs(sheet.width - world)).toBeLessThan(2);
+			expect(Math.abs(sheet.x - (map.x + (map.width - world) / 2))).toBeLessThan(2);
+			expect(
+				Math.abs(sheet.y - (map.y + map.height / 2 - mercator(camera).y * world))
+			).toBeLessThan(2);
+		});
+	}
 });

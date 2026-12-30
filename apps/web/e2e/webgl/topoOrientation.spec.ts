@@ -8,6 +8,7 @@ import {
 	expectReadyStage,
 	liveViewers,
 	test,
+	unfoldControls,
 	type StageProbe
 } from './support/stage';
 
@@ -231,6 +232,7 @@ test.describe('@webgl @lifecycle topographic orientation and scale', () => {
 		}) => {
 			await page.setViewportSize(viewport.size);
 			await openTopo(page, probe, ACONCAGUA.slug);
+			await unfoldControls(page);
 
 			const frame = await boxOf(region(page));
 			const scale = await boxOf(scaleGroup(page));

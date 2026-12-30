@@ -84,6 +84,7 @@ export function CameraEditor({ request, studioBaseUrl }: CameraEditorProps) {
 							observer={coordinator}
 							controllerRef={controller}
 							fullscreen={fullscreen}
+							surface="camera-editor"
 						/>
 					</StageBoundary>
 				</StageShell>

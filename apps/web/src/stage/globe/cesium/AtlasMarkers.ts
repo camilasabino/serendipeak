@@ -1,9 +1,7 @@
 import type {
 	Cartesian2,
 	Cartesian3,
-	Color,
 	CustomDataSource,
-	DistanceDisplayCondition,
 	EllipsoidalOccluder,
 	Entity,
 	NearFarScalar,
@@ -23,16 +21,9 @@ import {
 	type AtlasMarker,
 	type ScreenBox
 } from '../atlasMarkers';
-import {
-	LABEL_DECLUTTER,
-	declutterLabels,
-	labelBox,
-	type LabelCandidate,
-	type LabelSize
-} from '../labelDeclutter';
+import { LABEL_DECLUTTER, declutterLabels, type LabelCandidate } from '../labelDeclutter';
 import {
 	CONTROL_GUTTER_REM,
-	MARKER_LABEL_PLATE,
 	pillFootprint,
 	renderRatio,
 	rootFontPixels,
@@ -41,7 +32,6 @@ import {
 	type SummitSprite
 } from '../marker';
 import type { HitTarget } from '../markerHits';
-import { scaleFontPixels } from '../renderResolution';
 import type { CesiumModule } from './CesiumModule';
 
 export const ATLAS_LAYER_NAME = 'atlas';
@@ -52,10 +42,10 @@ export interface AtlasMarkersOptions {
 	listen(onChange: () => void): () => void;
 	/** Canvas position of a world point in CSS pixels from the top left, if it projects at all. */
 	project(position: Cartesian3, result: Cartesian2): Cartesian2 | undefined;
-	/** The size of a label's text in CSS pixels, set in `font`, as Cesium will draw it. */
-	measureText(text: string, font: string): LabelSize;
-	/** The dot and the pill the atlas draws with. */
+	/** The dot, the name plate and the pill the atlas draws with. */
 	sprites: AtlasSpriteSource;
+	/** What the labels must not run under: the stage's controls and panels. */
+	reserved?(): readonly ScreenBox[];
 	/** After every visibility pass, and when the layer is hidden: what can be hit has changed. */
 	refreshed?(): void;
 }
@@ -73,9 +63,19 @@ interface MarkerEntry {
 	labelOpacity: number;
 	labelShown: boolean;
 	labelBox: ScreenBox | undefined;
-	text: LabelSize | undefined;
+	plate: NamePlate;
 	/** What the picker reads; its position and label follow the last visibility pass. */
 	target: HitTarget;
+}
+
+/** The plate that names a marker, drawn when the name first comes within its distance. */
+interface NamePlate {
+	entity: Entity;
+	sprite: SummitSprite | undefined;
+	/** The pixel density the plate was last asked for, so each density asks once. */
+	askedRatio: number | undefined;
+	/** Bumped on every request, so a plate drawn late for an old name or density is dropped. */
+	generation: number;
 }
 
 /** The one preview pill: its entity is made when first needed and kept, with the layer. */
@@ -89,28 +89,8 @@ interface Preview {
 	offset: { x: number; y: number } | undefined;
 }
 
-/**
- * The label text as the stage's pixel density asks for it. Cesium measures a label in CSS pixels
- * but rasterizes its glyphs at the font size it is given, so a sharp label is drawn at `ratio` times
- * the size and scaled back down by the same factor: it lands at the same CSS size with one texel per
- * device pixel. The outline and the plate's padding are measured in the same enlarged space, so
- * they grow with the font; the offset is measured after scaling and is left alone.
- */
-interface LabelDensity {
-	font: string;
-	outlineWidth: number;
-	platePadding: Cartesian2;
-	scale: number;
-}
-
 interface SharedStyle {
-	outline: Color;
-	text: Color;
-	plate: Color;
 	pointScale: NearFarScalar;
-	pointFade: NearFarScalar;
-	labelDistance: DistanceDisplayCondition;
-	labelOffset: Cartesian2;
 }
 
 /**
@@ -130,7 +110,6 @@ export class AtlasMarkers {
 	private readonly visibleTargets: HitTarget[] = [];
 	private readonly occluder: EllipsoidalOccluder;
 	private readonly style: SharedStyle;
-	private density: LabelDensity;
 	private readonly toMarker: Cartesian3;
 	private readonly window: Cartesian2;
 	private stopListening: (() => void) | undefined;
@@ -151,55 +130,35 @@ export class AtlasMarkers {
 		private readonly viewer: Viewer,
 		private readonly options: AtlasMarkersOptions
 	) {
-		const { Cartesian2, Cartesian3, Color, DistanceDisplayCondition, NearFarScalar } = cesium;
+		const { Cartesian2, Cartesian3, NearFarScalar } = cesium;
 		const style = ATLAS_MARKER_STYLE;
 
 		this.occluder = new cesium.EllipsoidalOccluder(viewer.scene.globe.ellipsoid);
 		this.toMarker = new Cartesian3();
 		this.window = new Cartesian2();
 		this.style = {
-			outline: Color.fromCssColorString(style.outlineColor).withAlpha(style.outlineAlpha),
-			text: Color.fromCssColorString(style.labelColor),
-			plate: Color.fromCssColorString(MARKER_LABEL_PLATE.color).withAlpha(MARKER_LABEL_PLATE.alpha),
 			pointScale: new NearFarScalar(
 				style.pointNearMeters,
 				1,
 				style.pointFarMeters,
 				style.pointFarScale
-			),
-			pointFade: new NearFarScalar(
-				style.pointOpaqueMeters,
-				1,
-				style.pointFadedMeters,
-				style.pointFarAlpha
-			),
-			labelDistance: new DistanceDisplayCondition(0, style.labelMaxMeters),
-			labelOffset: new Cartesian2(0, -style.labelOffsetPixels)
+			)
 		};
-		this.density = this.labelDensity();
 	}
 
 	/**
-	 * Redraws every dot, label and the preview for the stage's current pixel density, after it
-	 * changed: what was drawn for the old one would be stretched or squeezed by the browser.
+	 * Redraws every dot, name plate and the preview for the stage's current pixel density, after it
+	 * changed: what was drawn for the old one would be stretched or squeezed by the browser. The
+	 * plates are asked for again by the pass, as their names come within distance.
 	 */
 	redrawForDensity(): void {
 		if (this.released || this.viewer.isDestroyed()) {
 			return;
 		}
 
-		const { ConstantProperty } = this.cesium;
-		this.density = this.labelDensity();
 		for (const entry of this.entries.values()) {
 			if (entry.marker.slug !== this.emphasized) {
 				this.setDot(entry.marker.slug, 'rest');
-			}
-			const { label } = entry.entity;
-			if (label) {
-				label.font = new ConstantProperty(this.density.font);
-				label.outlineWidth = new ConstantProperty(this.density.outlineWidth);
-				label.backgroundPadding = new ConstantProperty(this.density.platePadding);
-				label.scale = new ConstantProperty(this.density.scale);
 			}
 		}
 		this.setDot(this.emphasized, 'emphasized');
@@ -210,21 +169,6 @@ export class AtlasMarkers {
 		if (this.shown && !this.refreshing) {
 			this.refresh();
 		}
-	}
-
-	private labelDensity(): LabelDensity {
-		const style = ATLAS_MARKER_STYLE;
-		const ratio = renderRatio(this.viewer.scene.canvas);
-
-		return {
-			font: scaleFontPixels(style.labelFont, ratio),
-			outlineWidth: style.labelOutlinePixels * ratio,
-			platePadding: new this.cesium.Cartesian2(
-				MARKER_LABEL_PLATE.paddingPixels.x * ratio,
-				MARKER_LABEL_PLATE.paddingPixels.y * ratio
-			),
-			scale: 1 / ratio
-		};
 	}
 
 	/**
@@ -247,6 +191,14 @@ export class AtlasMarkers {
 		layer.show = true;
 		this.stopListening ??= this.options.listen(() => this.refresh());
 		this.refresh();
+	}
+
+	/** Lays the names out again where what they keep clear of changed with the view at rest. */
+	relayout(): void {
+		if (this.shown && !this.refreshing && !this.viewer.isDestroyed()) {
+			this.refresh();
+			this.viewer.scene.requestRender();
+		}
 	}
 
 	/** The markers on screen now, for hit testing; empty while the layer is hidden. */
@@ -545,6 +497,7 @@ export class AtlasMarkers {
 		try {
 			for (const slug of removed) {
 				entities.removeById(slug);
+				entities.removeById(plateId(slug));
 				this.entries.delete(slug);
 			}
 			if (removed.length > 0) {
@@ -566,7 +519,7 @@ export class AtlasMarkers {
 	}
 
 	private create(layer: CustomDataSource, marker: AtlasMarker): MarkerEntry {
-		const { HeightReference, LabelStyle, VerticalOrigin } = this.cesium;
+		const { HeightReference } = this.cesium;
 		const position = this.positionOf(marker);
 		const dot = this.options.sprites.dot('rest', renderRatio(this.viewer.scene.canvas));
 
@@ -581,26 +534,7 @@ export class AtlasMarkers {
 				width: dot.width,
 				height: dot.height,
 				scaleByDistance: this.style.pointScale,
-				translucencyByDistance: this.style.pointFade,
 				heightReference: HeightReference.NONE
-			},
-			label: {
-				text: marker.name,
-				font: this.density.font,
-				scale: this.density.scale,
-				style: LabelStyle.FILL_AND_OUTLINE,
-				fillColor: this.style.text,
-				outlineColor: this.style.outline,
-				outlineWidth: this.density.outlineWidth,
-				showBackground: true,
-				backgroundColor: this.style.plate,
-				backgroundPadding: this.density.platePadding,
-				verticalOrigin: VerticalOrigin.BOTTOM,
-				pixelOffset: this.style.labelOffset,
-				translucencyByDistance: this.opacityOf(1),
-				distanceDisplayCondition: this.style.labelDistance,
-				heightReference: HeightReference.NONE,
-				show: false
 			}
 		});
 
@@ -614,31 +548,109 @@ export class AtlasMarkers {
 			labelOpacity: 1,
 			labelShown: false,
 			labelBox: undefined,
-			text: undefined,
+			plate: {
+				entity: this.plateFor(layer, marker, position),
+				sprite: undefined,
+				askedRatio: undefined,
+				generation: 0
+			},
 			target: targetOf(marker)
 		};
 	}
 
+	private plateFor(layer: CustomDataSource, marker: AtlasMarker, position: Cartesian3): Entity {
+		const { HeightReference, VerticalOrigin } = this.cesium;
+
+		return layer.entities.add({
+			id: plateId(marker.slug),
+			position,
+			show: false,
+			billboard: {
+				verticalOrigin: VerticalOrigin.BOTTOM,
+				translucencyByDistance: this.opacityOf(1),
+				heightReference: HeightReference.NONE,
+				// The visibility pass shows only what stands above the horizon, so terrain in front of the
+				// summit must not cut its name.
+				disableDepthTestDistance: Number.POSITIVE_INFINITY
+			}
+		});
+	}
+
+	// The plate's box on screen once it is drawn. Asking for the box is what draws it, so a name never
+	// within its distance costs no image.
+	private plateBox(entry: MarkerEntry): ScreenBox | undefined {
+		const { plate, target } = entry;
+		const ratio = renderRatio(this.viewer.scene.canvas);
+		if (plate.askedRatio !== ratio) {
+			plate.askedRatio = ratio;
+			this.requestPlate(entry, ratio);
+		}
+		if (!plate.sprite) {
+			return undefined;
+		}
+
+		const { width, height, bottomInset } = plate.sprite;
+		const half = width / 2 - bottomInset;
+		const bottom = target.y - PLATE_OFFSET_PIXELS;
+
+		return {
+			left: target.x - half,
+			right: target.x + half,
+			top: bottom - (height - 2 * bottomInset),
+			bottom
+		};
+	}
+
+	private requestPlate({ marker, plate }: MarkerEntry, ratio: number): void {
+		const generation = (plate.generation += 1);
+
+		this.options.sprites.namePlate(marker.name, ratio).then(
+			(sprite) => {
+				const { billboard } = plate.entity;
+				if (generation !== plate.generation || this.released || this.viewer.isDestroyed()) {
+					return;
+				}
+				const { Cartesian2, ConstantProperty } = this.cesium;
+				plate.sprite = sprite;
+				if (!billboard) {
+					return;
+				}
+				billboard.image = new ConstantProperty(sprite.image);
+				billboard.width = new ConstantProperty(sprite.width);
+				billboard.height = new ConstantProperty(sprite.height);
+				billboard.pixelOffset = new ConstantProperty(
+					new Cartesian2(0, sprite.bottomInset - PLATE_OFFSET_PIXELS)
+				);
+				if (this.shown && !this.refreshing) {
+					this.refresh();
+				}
+			},
+			() => {
+				// The list names every mountain in text, so a plate that cannot be drawn leaves its dot alone.
+			}
+		);
+	}
+
 	private update(entry: MarkerEntry, marker: AtlasMarker): void {
-		const { ConstantPositionProperty, ConstantProperty } = this.cesium;
+		const { ConstantPositionProperty } = this.cesium;
 		const position = this.positionOf(marker);
 
 		if (entry.marker.name !== marker.name) {
-			entry.text = undefined;
+			entry.plate.sprite = undefined;
+			entry.plate.askedRatio = undefined;
+			entry.plate.generation += 1;
 		}
 		entry.marker = marker;
 		entry.position = position;
 		entry.target = { ...targetOf(marker), x: entry.target.x, y: entry.target.y };
 		entry.entity.name = marker.name;
 		entry.entity.position = new ConstantPositionProperty(position);
-		if (entry.entity.label) {
-			entry.entity.label.text = new ConstantProperty(marker.name);
-		}
+		entry.plate.entity.position = new ConstantPositionProperty(position);
 	}
 
-	// A near/far pair holding one value at every distance, so the label is drawn at the opacity the
-	// pass chose for it: Cesium evaluates the pair on the GPU, and only the label's own pair changes,
-	// not its glyphs.
+	// A near/far pair holding one value at every distance, so the plate is drawn at the opacity the
+	// pass chose for it: Cesium evaluates the pair on the GPU, and only the plate's own pair changes,
+	// not its image.
 	private opacityOf(opacity: number): NearFarScalar {
 		return new this.cesium.NearFarScalar(0, opacity, ATLAS_MARKER_STYLE.labelMaxMeters, opacity);
 	}
@@ -647,19 +659,11 @@ export class AtlasMarkers {
 		return this.cesium.Cartesian3.fromDegrees(longitude, latitude, elevationMeters);
 	}
 
-	// Measured the first time the label could show, then kept: names rarely change.
-	private textOf(entry: MarkerEntry): LabelSize {
-		entry.text ??= this.options.measureText(entry.marker.name, ATLAS_MARKER_STYLE.labelFont);
-		return entry.text;
-	}
-
 	// O(n) per changed view: a dot product, a distance and a horizon test per marker, and a
 	// projection for the ones above the horizon; then decluttering over the labels in range,
 	// O(m log m + m·k) for m in range and k kept. Entities are only shown or hidden, never rebuilt.
 	//
-	// A label is switched on only within its distance and once decluttering keeps it: the distance
-	// condition alone hides it on the GPU, but Cesium still builds and updates every glyph of a
-	// shown label, which on a software renderer costs more than all the points together.
+	// A name is drawn and switched on only within its distance and once decluttering keeps it.
 	private refresh(): void {
 		if (!this.shown || this.viewer.isDestroyed()) {
 			return;
@@ -718,12 +722,10 @@ export class AtlasMarkers {
 			if (!inRange) {
 				continue;
 			}
-			entry.labelBox = labelBox({
-				x: window.x,
-				y: window.y,
-				text: this.textOf(entry),
-				offsetPixels: ATLAS_MARKER_STYLE.labelOffsetPixels
-			});
+			entry.labelBox = this.plateBox(entry);
+			if (!entry.labelBox) {
+				continue;
+			}
 			if (entry.marker.slug === this.emphasized) {
 				continue;
 			}
@@ -741,7 +743,10 @@ export class AtlasMarkers {
 		const preview = this.placePreview();
 		this.applyLabels(
 			labels.length > 0
-				? declutterLabels(labels, LABEL_DECLUTTER, preview ? [preview] : NO_BOXES)
+				? declutterLabels(labels, LABEL_DECLUTTER, [
+						...(preview ? [preview] : []),
+						...(this.options.reserved?.() ?? [])
+					])
 				: NO_LABELS
 		);
 	}
@@ -796,19 +801,16 @@ export class AtlasMarkers {
 			// emphasized it, and losing that area would end the emphasis and bring the label back, forever.
 			entry.target.label =
 				next || entry.marker.slug === this.emphasized ? entry.labelBox : undefined;
-			const label = entry.entity.label;
-			if (!label) {
-				continue;
-			}
+			const { entity: plate } = entry.plate;
 			// The opacity goes first, so a label coming back is never drawn once at its old value.
 			const opacity = next ? labelOpacityStep(entry.labelAlpha) : entry.labelOpacity;
 			if (opacity !== entry.labelOpacity) {
 				entry.labelOpacity = opacity;
-				label.translucencyByDistance = new ConstantProperty(this.opacityOf(opacity));
+				plate.billboard!.translucencyByDistance = new ConstantProperty(this.opacityOf(opacity));
 			}
 			if (entry.labelShown !== next) {
 				entry.labelShown = next;
-				label.show = new ConstantProperty(next);
+				plate.show = next;
 			}
 		}
 	}
@@ -816,7 +818,9 @@ export class AtlasMarkers {
 
 const MAX_SETTLING_PASSES = 3;
 const NO_LABELS: ReadonlySet<string> = new Set();
-const NO_BOXES: readonly ScreenBox[] = [];
+/** From the dot's centre to the plate's lower edge, as on the topographic map. */
+const PLATE_OFFSET_PIXELS = 9;
+const plateId = (slug: string) => `${slug} name`;
 
 function targetOf({ slug, name, elevationMeters }: AtlasMarker): HitTarget {
 	return { slug, name, elevationMeters, x: 0, y: 0, label: undefined };

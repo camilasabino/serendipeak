@@ -27,8 +27,8 @@ const stack = (token: string) =>
 
 // The web fonts' own metrics, as percentages of the em.
 const WEB_METRICS = {
-	Marcellus: { ascent: 97.41, descent: 27.98 },
-	Archivo: { ascent: 87.8, descent: 21 }
+	Archivo: { ascent: 87.8, descent: 21 },
+	Serif: { ascent: 103.6, descent: 33.5 }
 };
 
 describe('font fallbacks', () => {
@@ -39,20 +39,19 @@ describe('font fallbacks', () => {
 	it('stand right after the web font in each stack, ahead of the unadjusted families', () => {
 		const declared = [...new Set(faces.map((face) => face.family))];
 
-		for (const [token, web, prefix] of [
-			['--sp-face-display', 'Marcellus', 'Marcellus Fallback'],
-			['--sp-face-ui', 'Archivo Variable', 'Archivo Fallback']
+		for (const [token, web, families] of [
+			['--sp-face-ui', 'Archivo SP', ['Archivo Fallback']],
+			['--sp-face-display', 'Archivo SP', ['Archivo Wide Fallback']],
+			['--sp-face-read', 'SP Serif', ['Serif Fallback Georgia', 'Serif Fallback Noto']]
 		] as const) {
-			const families = declared.filter((family) => family.startsWith(prefix));
-
-			expect(families.length).toBeGreaterThan(0);
+			expect(declared).toEqual(expect.arrayContaining([...families]));
 			expect(stack(token).slice(0, families.length + 1)).toEqual([web, ...families]);
 		}
 	});
 
 	it('keep the web font line box whatever the width scaling', () => {
 		for (const face of faces) {
-			const web = WEB_METRICS[face.family.startsWith('Marcellus') ? 'Marcellus' : 'Archivo'];
+			const web = WEB_METRICS[face.family.startsWith('Serif') ? 'Serif' : 'Archivo'];
 
 			expect(face.source).toMatch(/^local\(/);
 			expect((face.ascent * face.sizeAdjust) / 100).toBeCloseTo(web.ascent, 1);

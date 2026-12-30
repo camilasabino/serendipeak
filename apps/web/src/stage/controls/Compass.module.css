@@ -1,52 +1,16 @@
+/* On the axis of the terrain the sheet leaves free, as the summit is, and between the column of
+   controls and the mode switch. */
 .compass {
 	position: absolute;
 	z-index: 1;
-	right: 0.6rem;
-	bottom: 2.35rem;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 0.3rem;
-	max-width: calc(100% - 1.2rem);
-	pointer-events: none;
-	color: var(--sp-chip-text);
+	top: var(--stage-top);
+	left: calc((100% - var(--stage-cover, 0px)) / 2);
+	width: min(16.5rem, 100% - var(--stage-cover, 0px) - 19rem);
+	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
-	font-size: 0.75rem;
 	line-height: 1;
-}
-
-/* The dial stays put and the rose turns inside it, so the ring and the shadow do not swing with
-   the heading. */
-.dial {
-	display: grid;
-	place-items: center;
-	width: 3.25rem;
-	height: 3.25rem;
-	border-radius: 50%;
-	background: var(--sp-chip);
-	box-shadow:
-		inset 0 0 0 1.5px color-mix(in srgb, var(--sp-snow) 22%, transparent),
-		0 2px 8px -2px rgb(0 0 0 / 50%);
-}
-
-.rose {
-	width: 2.5rem;
-	height: 2.5rem;
-	overflow: visible;
-}
-
-.ticks {
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 1;
-}
-
-.north {
-	fill: var(--sp-copper);
-}
-
-.south {
-	fill: var(--sp-snow);
+	pointer-events: none;
+	transform: translateX(-50%);
 }
 
 .spoken {
@@ -61,33 +25,151 @@
 	border: 0;
 }
 
+/* As tall as every other control. The bearing the view faces never moves; the rest slides behind. */
+.capsule {
+	position: relative;
+	width: 100%;
+	height: var(--sp-measure-control);
+	overflow: hidden;
+	border-radius: var(--sp-radius-full);
+	background: var(--sp-chip);
+}
+
+/* It fades out at the ends and leaves a clear window for the reading. */
+.tape {
+	--window: linear-gradient(
+		90deg,
+		transparent 2%,
+		black 14% calc(50% - 38px),
+		transparent calc(50% - 34px) calc(50% + 34px),
+		black calc(50% + 38px) 86%,
+		transparent 98%
+	);
+
+	display: block;
+	width: 100%;
+	height: 100%;
+	fill: var(--sp-text-muted);
+	font: var(--sp-weight-medium) 13px var(--sp-face-ui);
+	text-anchor: middle;
+	-webkit-mask-image: var(--window);
+	mask-image: var(--window);
+}
+
+.tape path {
+	stroke: var(--sp-text-muted);
+	stroke-width: 1.25;
+}
+
+.point {
+	fill: var(--sp-text);
+	font-size: var(--sp-size-ui);
+	font-weight: var(--sp-weight-heading);
+}
+
 .readout {
-	margin: 0;
-	padding: 0.3rem 0.6rem;
-	border-radius: 999px;
-	background: var(--sp-surface-base);
-	color: var(--sp-chip-text);
-	font-weight: 600;
-	font-stretch: var(--sp-stretch-label);
-	letter-spacing: 0.04em;
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-content: center;
+	font-size: var(--sp-size-body);
+	font-weight: var(--sp-weight-heading);
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.readout::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: calc(50% - 6px);
+	width: 12px;
+	height: 7px;
+	background: var(--sp-map-mark);
+	clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.dial {
+	position: relative;
+	display: none;
+	place-content: center;
+	justify-items: center;
+	width: var(--sp-measure-control);
+	height: var(--sp-measure-control);
+	border-radius: var(--sp-radius-full);
+	background: var(--sp-chip);
+	font-variant-numeric: tabular-nums;
+}
+
+.dial svg {
+	position: absolute;
+	inset: 0;
+}
+
+.faced {
+	font-size: var(--sp-size-caption);
+	font-weight: var(--sp-weight-heading);
+}
+
+.degrees {
+	margin-top: var(--sp-space-half);
+	color: var(--sp-text-muted);
+	font-size: var(--sp-size-micro);
+	font-weight: var(--sp-weight-figure);
+}
+
+.ticks {
+	fill: none;
+	stroke: var(--sp-text-muted);
+	stroke-width: 1.25;
+	opacity: 0.7;
+}
+
+.north {
+	fill: var(--sp-map-mark);
 }
 
 @media (max-width: 56rem) {
 	.compass {
-		right: 0.4rem;
-		bottom: calc(2.75rem + 12px);
-		flex-direction: row;
-		gap: 0.35rem;
+		right: var(--stage-switch, 8.35rem);
+		left: 3.85rem;
+		width: auto;
+		max-width: 16.5rem;
+		margin-inline: auto;
+		transform: none;
+	}
+}
+
+/* A phone, upright or on its side, has no room for a tape: a dial as wide as a button. */
+@media (max-width: 40rem), (max-height: 32rem) and (max-width: 56rem) {
+	.compass {
+		right: auto;
+		left: calc((100% - var(--stage-cover, 0px)) / 2);
+		width: var(--sp-measure-control);
+		margin: 0;
+		transform: translateX(-50%);
+	}
+
+	.capsule {
+		display: none;
 	}
 
 	.dial {
-		width: 2.75rem;
-		height: 2.75rem;
+		display: grid;
 	}
+}
 
-	.rose {
-		width: 2.125rem;
-		height: 2.125rem;
+/* The smallest phones, with the browser's toolbars out, leave a narrow gap between the toolbar's row
+   and the mode switch. */
+@media (max-width: 21.5rem) and (max-height: 32rem) {
+	.compass {
+		left: calc(50% + 0.75rem);
+	}
+}
+
+/* A drawing on a ground of its own: a contrast theme would change one and not the other. */
+@media (forced-colors: active) {
+	.compass {
+		forced-color-adjust: none;
 	}
 }

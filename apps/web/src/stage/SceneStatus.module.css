@@ -13,17 +13,17 @@
 	color: var(--sp-text);
 }
 
-/* Over live imagery, so the surface is the chip and both lines are full snow: the chip is only 80 %
-   opaque and muted text falls to about 4.5:1 on pure white terrain. Top edge: the bottom edge holds
+/* Over live imagery, so the surface is the chip and both lines are full snow: the terrain shows
+   through the chip and muted text would lose contrast on white. Top edge: the bottom edge holds
    Cesium's attribution, which must stay unobscured. The inline padding clears the 2.75rem toolbar
    buttons and their 0.6rem inset, on both sides to stay centred. */
 .polite {
 	inset: 0 0 auto;
 	padding: var(--sp-space-3) calc(2.75rem + 1.2rem);
-	border-bottom: 1px solid var(--sp-chip-rule);
+	border-bottom: 1px solid transparent;
 	background: var(--sp-chip);
-	color: var(--sp-chip-text);
-	font-size: var(--sp-text-ui);
+	color: var(--sp-text);
+	font-size: var(--sp-size-small);
 }
 
 .notice p {
@@ -33,13 +33,13 @@
 /* A failure leaves no imagery to read against, so the message can take the display face. */
 .notice:not(.polite) > p:first-child {
 	font-family: var(--sp-face-display);
-	font-size: 1.375rem;
+	font-size: var(--sp-size-heading);
 	line-height: 1.25;
 	text-wrap: balance;
 }
 
 .hint {
-	font-size: var(--sp-text-ui);
+	font-size: var(--sp-size-small);
 	color: var(--sp-text-muted);
 }
 
@@ -56,10 +56,10 @@
 	padding: 0 1.25rem;
 	min-height: 2.75rem;
 	border: 0;
-	border-radius: 999px;
+	border-radius: var(--sp-radius-full);
 	background: var(--sp-action);
 	color: var(--sp-on-action);
-	font: 600 0.9375rem / 1 var(--sp-face-ui);
+	font: var(--sp-weight-strong) var(--sp-size-ui) / 1 var(--sp-face-ui);
 	cursor: pointer;
 	pointer-events: auto;
 	transition: background-color var(--sp-duration-short);
@@ -70,8 +70,8 @@
 }
 
 .retry:focus-visible {
-	outline: 2px solid var(--sp-focus-ring);
-	outline-offset: 3px;
+	outline: 2px solid currentColor;
+	outline-offset: -5px;
 }
 
 @media (prefers-reduced-motion: reduce) {

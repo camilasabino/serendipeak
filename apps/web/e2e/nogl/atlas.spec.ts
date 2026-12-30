@@ -230,7 +230,7 @@ test.describe('@nogl Atlas navigation', () => {
 		const page = await context.newPage();
 
 		await page.goto('/atlas');
-		const loader = page.locator('[data-stage] [role="status"]', { hasText: 'Preparing the atlas' });
+		const loader = page.locator('[data-stage-loader]', { hasText: 'Preparing the atlas' });
 		const background = await loader.evaluate(
 			(element) => getComputedStyle(element).backgroundColor
 		);

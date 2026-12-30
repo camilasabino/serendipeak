@@ -1,5 +1,122 @@
+/* The visual system's tokens: palette, then the roles that name what each colour is for, then scales.
+   The map labels drawn on a canvas read the same values from mapLabels.ts, and mapLabels.spec.ts
+   compares the two. */
 :root {
 	color-scheme: dark;
+
+	/* color */
+	--sp-basalt: #18171b;
+	--sp-basalt-1: #232127;
+	--sp-basalt-2: #322e34;
+	--sp-basalt-3: #433d45;
+	--sp-snow: #f1e9e2;
+	--sp-snow-muted: #b8aca6;
+	--sp-ochre: #e08e47;
+	--sp-ochre-light: #f0a266;
+	--sp-ochre-ink: #1a0f06;
+	--sp-ice: #9cbbed;
+	--sp-map-mark: #ff7a3d;
+
+	/* role */
+	--sp-surface-base: var(--sp-basalt);
+	--sp-surface-sheet: var(--sp-basalt-1);
+	--sp-surface-sheet-floating: color-mix(in srgb, var(--sp-basalt-1) 97%, transparent);
+	--sp-surface-raised: var(--sp-basalt-2);
+	--sp-surface-raised-hover: var(--sp-basalt-3);
+	--sp-chip: color-mix(in srgb, var(--sp-basalt) 88%, transparent);
+	--sp-text: var(--sp-snow);
+	--sp-text-muted: var(--sp-snow-muted);
+	--sp-text-figure: var(--sp-ochre-light);
+	--sp-link: var(--sp-ice);
+	--sp-link-rule: color-mix(in srgb, var(--sp-ice) 55%, transparent);
+	--sp-action: var(--sp-ochre);
+	--sp-action-hover: var(--sp-ochre-light);
+	--sp-on-action: var(--sp-ochre-ink);
+	--sp-focus-ring: var(--sp-ochre);
+	--sp-state-hover: color-mix(in srgb, var(--sp-snow) 8%, transparent);
+	--sp-state-current: color-mix(in srgb, var(--sp-snow) 14%, transparent);
+	--sp-selection: color-mix(in srgb, var(--sp-ochre) 35%, transparent);
+	--sp-divider: color-mix(in srgb, var(--sp-snow) 13%, transparent);
+	--sp-divider-strong: color-mix(in srgb, var(--sp-snow) 40%, transparent);
+
+	/* font */
+	--sp-face-ui: 'Archivo SP', 'Archivo Fallback', 'Helvetica Neue', Arial, sans-serif;
+	--sp-face-display: 'Archivo SP', 'Archivo Wide Fallback', 'Helvetica Neue', Arial, sans-serif;
+	--sp-face-read: 'SP Serif', 'Serif Fallback Georgia', 'Serif Fallback Noto', Georgia, serif;
+	--sp-stretch-display: 112.5%;
+
+	/* size */
+	--sp-size-micro: 0.6875rem;
+	--sp-size-caption: 0.8125rem;
+	--sp-size-small: 0.875rem;
+	--sp-size-ui: 0.9375rem;
+	--sp-size-body: 1rem;
+	--sp-size-lead: 1.125rem;
+	--sp-size-heading-s: 1.25rem;
+	--sp-size-heading: 1.375rem;
+	--sp-size-heading-l: 1.625rem;
+	--sp-size-figure: 2rem;
+	--sp-size-read-note: 1rem;
+	--sp-size-read: 1.0625rem;
+	--sp-size-read-lead: 1.1875rem;
+	--sp-size-read-lede: 1.3125rem;
+
+	/* weight */
+	--sp-weight-regular: 400;
+	--sp-weight-medium: 500;
+	--sp-weight-figure: 560;
+	--sp-weight-display: 580;
+	--sp-weight-strong: 600;
+	--sp-weight-heading: 650;
+
+	/* tracking */
+	--sp-tracking-display-xl: -0.04em;
+	--sp-tracking-display: -0.032em;
+	--sp-tracking-figure: -0.02em;
+
+	/* space */
+	--sp-space-half: 0.125rem;
+	--sp-space-1: 0.25rem;
+	--sp-space-1h: 0.375rem;
+	--sp-space-2: 0.5rem;
+	--sp-space-2h: 0.625rem;
+	--sp-space-3: 0.75rem;
+	--sp-space-3h: 0.875rem;
+	--sp-space-4: 1rem;
+	--sp-space-4h: 1.25rem;
+	--sp-space-5: 1.5rem;
+	--sp-space-6: 2rem;
+
+	/* radius */
+	--sp-radius-s: 0.75rem;
+	--sp-radius-m: 1rem;
+	--sp-radius-l: 1.25rem;
+	--sp-radius-xl: 1.5rem;
+	--sp-radius-full: 999px;
+
+	/* shadow */
+	--sp-shadow-sheet: 0 1.5rem 3.5rem rgb(0 0 0 / 45%);
+	--sp-shadow-popover: 0 0.75rem 1.75rem rgb(0 0 0 / 50%);
+	--sp-shadow-mark: 0 1px 5px 1px rgb(0 0 0 / 45%);
+
+	/* motion */
+	--sp-duration-away: 120ms;
+	--sp-duration-short: 160ms;
+	--sp-duration-medium: 240ms;
+	--sp-duration-back: 320ms;
+	--sp-duration-engrave: 3200ms;
+	--sp-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+	--sp-ease-engrave: cubic-bezier(0.3, 0, 0.2, 1);
+
+	/* measure */
+	--sp-measure-control: 2.75rem;
+	--sp-measure-header: 3.5rem;
+	--sp-measure-sheet: 400px;
+	--sp-measure-sheet-narrow: 320px;
+	--sp-measure-cover: 420px;
+	--sp-measure-gutter: 1.375rem;
+
+	/* The camera editor keeps the palette it was built with: it is a tool, not a page. */
 	--sp-stage: #0b1219;
 	--sp-glacier: #2a78a8;
 	--sp-glacier-dark: #1d5f8a;
@@ -12,78 +129,13 @@
 	--sp-accent-hover: var(--sp-glacier-dark);
 	--sp-link-on-stage: var(--sp-glacier-light);
 	--sp-link-on-stage-hover: var(--sp-paper-bright);
-	--sp-focus: var(--sp-paper-bright);
-	--sp-font-display: 'Spectral', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-	--sp-font-ui: 'Instrument Sans', 'Avenir Next', 'Segoe UI', sans-serif;
-	--sp-text-body: 1rem;
-	--sp-text-ui: 0.875rem;
-	--sp-space-2: 0.5rem;
-	--sp-space-3: 0.75rem;
-	--sp-space-4: 1rem;
-	--sp-space-5: 1.5rem;
-	--sp-space-6: 2rem;
-	--sp-radius: 2px;
+}
 
-	/* The sheet beside the stage on a wide screen, open: a mountain's details or the atlas's catalog. */
-	--sp-details-width: clamp(21rem, 28vw, 28rem);
-
-	--sp-basalt: #110f0e;
-	--sp-basalt-1: #181514;
-	--sp-basalt-2: #211d1b;
-	--sp-basalt-3: #2b2623;
-	--sp-snow: #f3eee8;
-	--sp-snow-muted: #b3a99f;
-	--sp-copper: #df9a66;
-	--sp-copper-deep: #d18a55;
-	--sp-copper-light: #e3a171;
-	--sp-copper-ink: #140c07;
-	--sp-ice: #9fd2da;
-
-	--sp-surface-base: var(--sp-basalt);
-	--sp-surface-sheet: var(--sp-basalt-1);
-	--sp-surface-raised: var(--sp-basalt-2);
-	--sp-text: var(--sp-snow);
-	--sp-text-muted: var(--sp-snow-muted);
-	--sp-text-accent: var(--sp-copper);
-	--sp-link: var(--sp-ice);
-	--sp-link-rule: color-mix(in srgb, var(--sp-ice) 45%, transparent);
-	--sp-action: var(--sp-copper-deep);
-	--sp-action-hover: var(--sp-copper-light);
-	--sp-on-action: var(--sp-copper-ink);
-	--sp-state-accent: var(--sp-copper);
-	--sp-state-hover: color-mix(in srgb, var(--sp-snow) 8%, transparent);
-	--sp-selection: color-mix(in srgb, var(--sp-copper) 35%, transparent);
-	--sp-focus-ring: var(--sp-copper);
-	--sp-divider: color-mix(in srgb, var(--sp-snow) 10%, transparent);
-	--sp-divider-strong: color-mix(in srgb, var(--sp-snow) 30%, transparent);
-	--sp-divider-control: color-mix(in srgb, var(--sp-snow) 40%, transparent);
-	--sp-divider-chrome: color-mix(in srgb, var(--sp-snow) 9%, transparent);
-	--sp-divider-accent: var(--sp-copper);
-	--sp-photo-mat: var(--sp-basalt-3);
-	--sp-chip: color-mix(in srgb, var(--sp-basalt) 80%, transparent);
-	--sp-chip-rule: color-mix(in srgb, var(--sp-snow) 14%, transparent);
-	--sp-chip-text: var(--sp-snow);
-	--sp-geo-label: var(--sp-snow);
-	--sp-geo-elevation: var(--sp-copper);
-	--sp-geo-plate: var(--sp-basalt);
-	--sp-geo-plate-ring: color-mix(in srgb, var(--sp-snow) 16%, transparent);
-	--sp-contour: color-mix(in srgb, var(--sp-copper) 20%, transparent);
-	--sp-contour-index: color-mix(in srgb, var(--sp-copper) 34%, transparent);
-
-	/* Marcellus has a single weight and no tabular figures, so every figure is set in Archivo. */
-	--sp-face-display:
-		'Marcellus', 'Marcellus Fallback Optima', 'Marcellus Fallback Georgia',
-		'Marcellus Fallback Noto', 'Optima', 'Candara', serif;
-	--sp-face-ui: 'Archivo Variable', 'Archivo Fallback', 'Helvetica Neue', Arial, sans-serif;
-	--sp-stretch-label: 92%;
-	--sp-stretch-figure: 88%;
-	--sp-stretch-nav: 87.5%;
-	--sp-stretch-caps: 85%;
-
-	--sp-duration-short: 160ms;
-	--sp-duration-medium: 240ms;
-	--sp-duration-long: 420ms;
-	--sp-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+@media (min-width: 56rem) and (max-width: 80rem) {
+	:root {
+		--sp-measure-sheet: var(--sp-measure-sheet-narrow);
+		--sp-measure-cover: 340px;
+	}
 }
 
 body {
@@ -91,10 +143,15 @@ body {
 	background: var(--sp-surface-base);
 	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
-	font-size: var(--sp-text-body);
+	font-size: var(--sp-size-body);
 	font-synthesis: none;
 	line-height: 1.45;
 	-webkit-font-smoothing: antialiased;
+}
+
+/* An image that has not arrived shows its ground, not its alternative text. */
+img {
+	color: transparent;
 }
 
 ::selection {
@@ -105,6 +162,6 @@ body {
 a:focus-visible,
 button:focus-visible,
 summary:focus-visible {
-	outline: 2px solid var(--sp-focus);
+	outline: 2px solid var(--sp-focus-ring);
 	outline-offset: 2px;
 }

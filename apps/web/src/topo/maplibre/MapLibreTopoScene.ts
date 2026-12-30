@@ -40,6 +40,8 @@ import {
 	type ViewWatch
 } from './baseMap';
 import { BaseMapLabels } from './baseMapLabels';
+import { summitMarkElement } from '../../stage/globe/summitMark';
+import { runsUnder, stageBoxes, watchPanels } from '../../stage/stageBoxes';
 import { InspectionLayer } from './InspectionLayer';
 import { MapContextMenuTrigger } from './MapContextMenuTrigger';
 import { rewordMap } from './mapWording';
@@ -52,6 +54,7 @@ const ZOOM_STEP = 1;
 
 interface SummitElement {
 	root: HTMLElement;
+	pill: HTMLElement;
 	name: HTMLElement;
 	elevation: HTMLElement;
 }
@@ -65,15 +68,17 @@ function element(tag: string, className: string | undefined): HTMLElement {
 // Built with textContent only: a mountain's name never reaches the DOM as markup.
 function summitElement(): SummitElement {
 	const root = element('div', styles.summit);
+	root.dataset.summitSign = '';
 	root.setAttribute('role', 'img');
 	const pill = element('span', styles.pill);
+	pill.dataset.summitSign = '';
 	pill.setAttribute('aria-hidden', 'true');
 	const name = element('span', styles.name);
 	const elevation = element('span', styles.elevation);
 	pill.append(name, elevation);
-	root.append(pill);
+	root.append(pill, summitMarkElement());
 
-	return { root, name, elevation };
+	return { root, pill, name, elevation };
 }
 
 function labelSummit(marker: SummitElement, summit: TopoSummit, locale: Locale): void {
@@ -103,6 +108,8 @@ class MapLibreTopoScene implements TopoMapScene {
 	private locale: Locale;
 	private neighbours: readonly NearbyMountain[] = [];
 	private summitShown = true;
+	private pillAway = false;
+	private releasePanels: () => void = () => {};
 	private destroyed = false;
 	// Until the reader moves the map, it keeps the view they last asked for, the summit's or the
 	// summit with its surroundings, for whatever size the stage takes: the container can still be
@@ -313,6 +320,7 @@ class MapLibreTopoScene implements TopoMapScene {
 			return;
 		}
 		this.destroyed = true;
+		this.releasePanels();
 		this.view.dispose();
 		this.gestures.dispose();
 		this.picker.dispose();
@@ -384,31 +392,42 @@ class MapLibreTopoScene implements TopoMapScene {
 
 	// Placed from the summit's projection rather than from where the marker's element was last put,
 	// which MapLibre updates in its own move listener, possibly after the view change is heard. Only
-	// the pill's offset from the disc is measured, and both move together.
+	// the pill's offset from the mark is measured, and both move together.
 	private summitBoxes(): ScreenBox[] {
-		const { root } = this.markerElement;
-		const pill = root.firstElementChild;
+		const { root, pill } = this.markerElement;
 		const { x, y } = this.project(this.summit.latitude, this.summit.longitude);
-		const discRect = root.getBoundingClientRect();
-		const halfWidth = discRect.width / 2;
-		const halfHeight = discRect.height / 2;
-		const disc = {
+		const markRect = root.getBoundingClientRect();
+		const halfWidth = markRect.width / 2;
+		const halfHeight = markRect.height / 2;
+		const mark = {
 			left: x - halfWidth,
 			top: y - halfHeight,
 			right: x + halfWidth,
 			bottom: y + halfHeight
 		};
-		if (!(pill instanceof HTMLElement)) {
-			return [disc];
-		}
 		const pillRect = pill.getBoundingClientRect();
-		const left = disc.left + pillRect.left - discRect.left;
-		const top = disc.top + pillRect.top - discRect.top;
+		const left = mark.left + pillRect.left - markRect.left;
+		const top = mark.top + pillRect.top - markRect.top;
 
-		return [disc, { left, top, right: left + pillRect.width, bottom: top + pillRect.height }];
+		return [mark, { left, top, right: left + pillRect.width, bottom: top + pillRect.height }];
+	}
+
+	/** The sign gives way to the stage's controls and panels; the mark on the summit never does. */
+	private giveWay(): void {
+		const box = this.summitShown ? this.summitBoxes()[1] : undefined;
+		if (this.destroyed || !box) {
+			return;
+		}
+		const boxes = [...stageBoxes(this.map.getContainer()), ...cornerControlBoxes(this.map)];
+		const away = runsUnder(box, boxes, this.pillAway);
+		if (away !== this.pillAway) {
+			this.pillAway = away;
+			this.markerElement.pill.toggleAttribute('data-away', away);
+		}
 	}
 
 	private listen(events: TopoSceneEvents): void {
+		this.releasePanels = watchPanels(this.map.getContainer(), () => this.giveWay());
 		this.map.on('resize', () => {
 			this.scale.setMaxWidth(scaleMaxWidthPx(this.map.getContainer().clientWidth));
 			this.framing = undefined;
@@ -418,9 +437,13 @@ class MapLibreTopoScene implements TopoMapScene {
 			});
 			this.intent = intent;
 			if (target) this.map.jumpTo(facingNorth(target));
+			this.giveWay();
 			events.onViewChange();
 		});
-		this.map.on('move', () => events.onViewChange());
+		this.map.on('move', () => {
+			this.giveWay();
+			events.onViewChange();
+		});
 		// Only the reader's own gestures carry an original event; the buttons' easing does not.
 		this.map.on('movestart', (event) => {
 			if (event.originalEvent) this.intent = 'free';

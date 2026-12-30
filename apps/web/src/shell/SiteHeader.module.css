@@ -14,9 +14,8 @@
 	align-items: center;
 	gap: var(--header-gap);
 	box-sizing: border-box;
-	min-height: 3.5rem;
+	min-height: var(--sp-measure-header);
 	padding: 0 calc(var(--header-inset) + var(--language-reserve, 0rem)) 0 var(--header-inset);
-	border-bottom: 1px solid var(--sp-divider-chrome);
 	background: var(--sp-surface-base);
 	color: var(--sp-text);
 }
@@ -26,9 +25,9 @@
 	display: inline-flex;
 	flex: none;
 	align-items: center;
-	gap: 0.625rem;
+	gap: 0.55rem;
 	min-height: 2.75rem;
-	border-radius: 4px;
+	border-radius: var(--sp-radius-full);
 	color: var(--sp-text);
 	text-decoration: none;
 }
@@ -42,11 +41,11 @@
 
 .wordmark {
 	display: none;
-	height: 1.5rem;
+	font-size: 1.3125rem;
 }
 
 .symbol {
-	height: 2rem;
+	height: 1.625rem;
 }
 
 .nav {
@@ -84,16 +83,10 @@
 	min-height: 2.75rem;
 	padding: 0 0.6rem;
 	border: 0;
-	border-radius: 4px;
+	border-radius: var(--sp-radius-full);
 	background: transparent;
 	color: var(--sp-text);
-	font-family: var(--sp-face-ui);
-	font-size: 0.8125rem;
-	font-stretch: var(--sp-stretch-nav);
-	font-weight: 500;
-	letter-spacing: 0.07em;
-	line-height: 1;
-	text-transform: uppercase;
+	font: var(--sp-weight-medium) var(--sp-size-body) / 1 var(--sp-face-ui);
 	white-space: nowrap;
 	cursor: pointer;
 	transition: color var(--sp-duration-short) var(--sp-ease-out);
@@ -101,7 +94,7 @@
 
 .toggle:hover,
 .toggle[aria-expanded='true'] {
-	color: var(--sp-state-accent);
+	color: var(--sp-ochre);
 }
 
 .toggle:active {
@@ -131,10 +124,9 @@
 	width: min(20rem, 100%);
 	max-height: calc(100dvh - 3.5rem);
 	overflow-y: auto;
-	border-bottom: 1px solid var(--sp-divider-strong);
-	border-left: 1px solid var(--sp-divider-strong);
+	border-end-start-radius: var(--sp-radius-l);
 	background: var(--sp-surface-raised);
-	box-shadow: 0 1rem 2rem rgb(0 0 0 / 45%);
+	box-shadow: var(--sp-shadow-popover);
 }
 
 .panel[data-open] {
@@ -163,14 +155,8 @@
 	padding: 0 var(--sp-space-4);
 	border-top: 1px solid var(--sp-divider);
 	color: var(--sp-text);
-	font-family: var(--sp-face-ui);
-	font-size: 0.8125rem;
-	font-stretch: var(--sp-stretch-nav);
-	font-weight: 500;
-	letter-spacing: 0.12em;
-	line-height: 1;
+	font: var(--sp-weight-medium) var(--sp-size-body) / 1 var(--sp-face-ui);
 	text-decoration: none;
-	text-transform: uppercase;
 	white-space: nowrap;
 	transition: color var(--sp-duration-short) var(--sp-ease-out);
 }
@@ -179,9 +165,8 @@
 	border-top: 0;
 }
 
-.link:hover,
-.link[aria-current='page'] {
-	color: var(--sp-state-accent);
+.link:hover:not([aria-current='page']) {
+	color: var(--sp-ochre);
 }
 
 .link:active {
@@ -194,7 +179,7 @@
 	position: absolute;
 	inset-block: 0.75rem;
 	inset-inline-start: 0;
-	border-inline-start: 2px solid currentColor;
+	border-inline-start: 2px solid var(--sp-ochre);
 }
 
 /* The unit and language selectors are settings, not destinations: the panel sets them apart under
@@ -216,11 +201,8 @@
 .settingLabel {
 	color: var(--sp-text-muted);
 	font-family: var(--sp-face-ui);
-	font-size: 0.75rem;
-	font-stretch: var(--sp-stretch-caps);
-	font-weight: 500;
-	letter-spacing: 0.14em;
-	text-transform: uppercase;
+	font-weight: var(--sp-weight-medium);
+	font-size: var(--sp-size-ui);
 }
 
 /* Inset, because the header is flush with the viewport edge and the stage below it. */
@@ -242,18 +224,6 @@
 	.header {
 		--header-gap: 0.5rem;
 		--header-inset: var(--sp-space-4);
-	}
-
-	.brand {
-		gap: 0.75rem;
-	}
-
-	.wordmark {
-		height: 1.75rem;
-	}
-
-	.symbol {
-		height: 2.25rem;
 	}
 }
 
@@ -277,16 +247,27 @@
 	.link {
 		justify-content: center;
 		min-width: 2.75rem;
+		isolation: isolate;
 		min-height: 2.75rem;
-		padding: 0 0.4rem;
+		padding: 0 min(0.85rem, 2cqw);
 		border-top: 0;
-		letter-spacing: 0.07em;
+		border-radius: var(--sp-radius-full);
 	}
 
-	.link[aria-current='page']::after {
-		inset: auto 0.4rem 0.55rem;
-		border-inline-start: 0;
-		border-bottom: 1px solid currentColor;
+	.link:active {
+		background: none;
+	}
+
+	/* Drawn inside the link, which takes presses over the full 44 px. */
+	.link[aria-current='page']::after,
+	.link:active::after {
+		content: '';
+		position: absolute;
+		inset: 0.125rem 0;
+		z-index: -1;
+		border: 0;
+		border-radius: inherit;
+		background: var(--sp-state-current);
 	}
 
 	.setting {
@@ -317,22 +298,23 @@
 }
 
 @media (min-width: 56rem) {
-	@container site-header (min-width: 20rem) {
-		.link {
-			padding-inline: 0.5rem;
-			letter-spacing: 0.12em;
-		}
-
-		.link[aria-current='page']::after {
-			inset-inline: 0.5rem;
-		}
-	}
-
 	/* The full-size wordmark needs about 36 rem; narrower, the symbol stands alone. */
 	@container site-header (max-width: 36.95rem) {
 		.wordmark {
 			display: none;
 		}
+	}
+
+	/* The stage runs under it. The room for the gradient is below the row, so its controls stay where
+	   they are on the other pages. */
+	.header:has(~ main [data-stage]) {
+		min-height: 4rem;
+		padding-bottom: 0.5rem;
+		background: linear-gradient(
+			color-mix(in srgb, var(--sp-basalt) 92%, transparent),
+			color-mix(in srgb, var(--sp-basalt) 74%, transparent) 66%,
+			transparent
+		);
 	}
 }
 
@@ -344,5 +326,26 @@
 
 	.panel[data-open] {
 		animation: none;
+	}
+}
+
+@media (min-width: 40rem) {
+	.symbol {
+		height: 1.875rem;
+	}
+}
+
+/* A contrast theme drops fills and gradients: the header takes a ground of its own over the stage, and
+   the page one is on is underlined. */
+@media (forced-colors: active) {
+	.header,
+	.header:has(~ main [data-stage]) {
+		background: Canvas;
+	}
+
+	.link[aria-current='page'] {
+		text-decoration: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 0.35em;
 	}
 }

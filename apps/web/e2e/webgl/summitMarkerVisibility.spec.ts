@@ -13,11 +13,13 @@ import {
 	expectReadyStage,
 	framesPass,
 	liveViewers,
-	test
+	test,
+	unfoldControls
 } from './support/stage';
 
 const hide = (page: Page) => page.getByRole('button', { name: 'Hide mountain markers' });
 const show = (page: Page) => page.getByRole('button', { name: 'Show mountain markers' });
+const detailsToggle = (page: Page) => page.getByRole('button', { name: 'Mountain details' });
 const canvas = (page: Page) => page.locator('main canvas');
 const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
 const stage = (page: Page) => page.locator('main [data-stage]');
@@ -27,8 +29,8 @@ const continent = (page: Page, name: string) =>
 		.locator('summary, button')
 		.filter({ hasText: new RegExp(`^${name}`) });
 
-const summitDrawn = async (page: Page) => (await readSummit(page))?.disc !== undefined;
-const pillDrawn = async (page: Page) => (await readSummit(page))?.pill !== undefined;
+const summitDrawn = async (page: Page) => (await readSummit(page))?.mark !== undefined;
+const signDrawn = async (page: Page) => (await readSummit(page))?.plate !== undefined;
 
 async function probeViewer(page: Page) {
 	await page.waitForFunction(() => 'next' in window);
@@ -51,7 +53,7 @@ test.afterEach(async ({ request }) => {
 });
 
 test.describe('@webgl summit marker visibility', () => {
-	test('hides and restores the summit marker and pill without moving the camera, and keeps the map working', async ({
+	test('hides and restores the summit mark and sign without moving the camera, and keeps the map working', async ({
 		page
 	}) => {
 		await page.setViewportSize(DESKTOP);
@@ -59,11 +61,11 @@ test.describe('@webgl summit marker visibility', () => {
 		await expectReadyStage(page);
 		await probeViewer(page);
 		await cameraAtRest(page);
-		await expect.poll(() => pillDrawn(page)).toBe(true);
+		await expect.poll(() => signDrawn(page)).toBe(true);
 		await expect(hide(page)).toBeVisible();
 		await expect(show(page)).toHaveCount(0);
 
-		await test.step('hiding takes the disc and the pill away, camera and viewer untouched', async () => {
+		await test.step('hiding takes the mark and the sign away, camera and viewer untouched', async () => {
 			const before = await cameraReading(page);
 			expect(before).toBeDefined();
 
@@ -114,13 +116,13 @@ test.describe('@webgl summit marker visibility', () => {
 			await expectNoSummit(page);
 		});
 
-		await test.step('showing draws the same marker and pill again, with the camera where it was', async () => {
+		await test.step('showing draws the same mark and sign again, with the camera where it was', async () => {
 			const before = await cameraReading(page);
 
 			await show(page).click();
 
 			await expect(hide(page)).toBeVisible();
-			await expect.poll(() => pillDrawn(page)).toBe(true);
+			await expect.poll(() => signDrawn(page)).toBe(true);
 			const after = await cameraReading(page);
 			expect(after?.headingDegrees).toBeCloseTo(before!.headingDegrees, 6);
 			expect(after?.rangeMeters).toBeCloseTo(before!.rangeMeters, 3);
@@ -128,7 +130,7 @@ test.describe('@webgl summit marker visibility', () => {
 		});
 	});
 
-	test('draws the disc and pill on the phone layout, hides both, and keeps the toolbar inside the stage', async ({
+	test('draws the mark and sign on the phone layout, hides both, and keeps the toolbar inside the stage', async ({
 		page
 	}) => {
 		await page.setViewportSize({ width: 390, height: 844 });
@@ -136,12 +138,13 @@ test.describe('@webgl summit marker visibility', () => {
 		await expectReadyStage(page);
 		await probeViewer(page);
 		await expect.poll(() => summitDrawn(page)).toBe(true);
-		await expect.poll(() => pillDrawn(page)).toBe(true);
+		await expect.poll(() => signDrawn(page)).toBe(true);
 
+		await unfoldControls(page);
 		await hide(page).click();
 		await expect(show(page)).toBeVisible();
 		await expect.poll(() => summitDrawn(page)).toBe(false);
-		await expect.poll(() => pillDrawn(page)).toBe(false);
+		await expect.poll(() => signDrawn(page)).toBe(false);
 		await expectSameViewer(page);
 
 		const { buttons, bounds } = await page.evaluate(() => {
@@ -166,16 +169,18 @@ test.describe('@webgl summit marker visibility', () => {
 			expect(box.height).toBeCloseTo(44, 0);
 			expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 0.5);
 			expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height + 0.5);
-			if (index > 0) {
-				const above = buttons[index - 1]!;
-				expect(box.y).toBeGreaterThanOrEqual(above.y + above.height - 0.5);
+			for (const other of buttons.slice(0, index)) {
+				const apart =
+					Math.abs(box.x - other.x) >= box.width - 0.5 ||
+					Math.abs(box.y - other.y) >= box.height - 0.5;
+				expect(apart).toBe(true);
 			}
 		}
 
 		await show(page).click();
 		await expect(hide(page)).toBeVisible();
 		await expect.poll(() => summitDrawn(page)).toBe(true);
-		await expect.poll(() => pillDrawn(page)).toBe(true);
+		await expect.poll(() => signDrawn(page)).toBe(true);
 	});
 
 	test('keeps one preference from Today through the atlas, a mountain, Explore another and back', async ({
@@ -187,12 +192,16 @@ test.describe('@webgl summit marker visibility', () => {
 		await page.goto('/');
 		await expectReadyStage(page);
 		await probeViewer(page);
+		// The day's title shades the stage's foot, where the suite's flat terrain puts the summit. Both
+		// leave with the sheet.
+		await detailsToggle(page).click();
 		await expect.poll(() => summitDrawn(page)).toBe(true);
 
 		await test.step('hidden on Today', async () => {
 			await hide(page).click();
 			await expect(show(page)).toBeVisible();
 			await expect.poll(() => summitDrawn(page)).toBe(false);
+			await detailsToggle(page).click();
 		});
 
 		await test.step('still hidden on the atlas, which draws no markers', async () => {
@@ -230,6 +239,7 @@ test.describe('@webgl summit marker visibility', () => {
 			await expectNoSummit(page);
 
 			await show(page).click();
+			await detailsToggle(page).click();
 
 			await expect(hide(page)).toBeVisible();
 			await expect.poll(() => summitDrawn(page)).toBe(true);

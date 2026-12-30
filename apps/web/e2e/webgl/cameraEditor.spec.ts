@@ -168,10 +168,18 @@ test.describe('@webgl camera editor', () => {
 		page
 	}) => {
 		const reached = await interceptStudio(page);
+		const ionAssets: string[] = [];
+		page.on('request', (request) => {
+			const id = /\/v1\/assets\/(\d+)\/endpoint/.exec(request.url())?.[1];
+			if (id) ionAssets.push(id);
+		});
 		await page.goto(editorUrl(ACONCAGUA.camera));
 		await expectReadyStage(page);
 		await expectCanonicalPose(page, ACONCAGUA.camera);
 		await untilStill(page);
+
+		// Terrain and World Imagery, although this build configures Sentinel-2 for public pages.
+		expect([...ionAssets].sort()).toEqual(['1', '2']);
 
 		await test.step('opens on the stored camera, framed at the reference range, shown as it would be saved', async () => {
 			expectWithin((await cameraReading(page))!, ACONCAGUA.camera);

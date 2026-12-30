@@ -6,6 +6,20 @@ export const SENTINEL2_ASSET_ID = 3954;
 
 export const PRODUCTION_IMAGERY_MODE: ImageryMode = 'world';
 
+export type StageSurface = 'public' | 'camera-editor';
+
+export interface ImageryContext {
+	surface: StageSurface;
+	isDevelopment: boolean;
+	/** The host the page was served from, as `location.hostname` gives it. */
+	hostname: string;
+	configured?: string;
+}
+
+// Loopback, private network and mDNS names: a production build served there is only a preview.
+const LOCAL_HOSTNAME =
+	/^((.+\.)?localhost|.+\.local|\[::1\]|(127|10)(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})$/;
+
 export class InvalidImageryModeError extends Error {
 	constructor(value: string) {
 		super(
@@ -15,11 +29,21 @@ export class InvalidImageryModeError extends Error {
 	}
 }
 
-export function resolveImageryMode(isDevelopment: boolean, configured?: string): ImageryMode {
+export function resolveImageryMode({
+	surface,
+	isDevelopment,
+	hostname,
+	configured
+}: ImageryContext): ImageryMode {
+	// A camera is composed over the imagery readers see in production, wherever the editor runs.
+	if (surface === 'camera-editor') {
+		return PRODUCTION_IMAGERY_MODE;
+	}
+
 	const value = configured?.trim();
 
 	if (!value) {
-		return isDevelopment ? 'sentinel2' : PRODUCTION_IMAGERY_MODE;
+		return isDevelopment || LOCAL_HOSTNAME.test(hostname) ? 'sentinel2' : PRODUCTION_IMAGERY_MODE;
 	}
 
 	const mode = IMAGERY_MODES.find((candidate) => candidate === value);

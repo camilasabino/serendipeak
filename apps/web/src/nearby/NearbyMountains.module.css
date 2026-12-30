@@ -1,25 +1,24 @@
 .nearby {
-	margin: 2.5rem 0 0;
+	margin: var(--sp-space-6) 0 0;
 }
 
 .heading {
 	margin: 0;
-	font: 600 0.6875rem / 1.5 var(--sp-face-ui);
-	font-stretch: var(--sp-stretch-caps);
-	letter-spacing: 0.13em;
-	text-transform: uppercase;
-	color: var(--sp-text-muted);
+	font: var(--sp-weight-heading) var(--sp-size-lead) / 1.5 var(--sp-face-ui);
+	color: var(--sp-text);
 }
 
 .list {
 	margin: 0.5rem 0 0;
 	padding: 0;
 	list-style: none;
-	border-top: 1px solid var(--sp-divider-strong);
+	border: 0;
 }
 
 .list > li {
-	border-bottom: 1px solid var(--sp-divider);
+	position: relative;
+	border: 0;
+	padding-left: 1.75rem;
 }
 
 .link {
@@ -44,12 +43,12 @@
 }
 
 .name {
-	font: 500 1rem / 1.3 var(--sp-face-ui);
+	font: var(--sp-weight-heading) var(--sp-size-body) / 1.3 var(--sp-face-ui);
 	overflow-wrap: break-word;
 }
 
 .detail {
-	font: 400 0.8125rem / 1.4 var(--sp-face-ui);
+	font: var(--sp-weight-regular) var(--sp-size-caption) / 1.4 var(--sp-face-ui);
 	font-variant-numeric: lining-nums tabular-nums;
 	color: var(--sp-text-muted);
 	overflow-wrap: break-word;
@@ -58,10 +57,10 @@
 .distance {
 	position: relative;
 	flex: none;
-	font: 500 0.8125rem / 1.4 var(--sp-face-ui);
+	font: var(--sp-weight-medium) var(--sp-size-caption) / 1.4 var(--sp-face-ui);
 	font-variant-numeric: lining-nums tabular-nums;
-	color: var(--sp-text-accent);
 	white-space: nowrap;
+	color: var(--sp-text);
 }
 
 .hidden {
@@ -83,4 +82,46 @@
 .link:focus-visible {
 	outline: 2px solid var(--sp-focus-ring);
 	outline-offset: 2px;
+}
+
+/* Nearby mountains are the next stages of the same route: a node each, on one dotted line. */
+.list > li::before {
+	content: '';
+	position: absolute;
+	left: 0.45rem;
+	top: 1.45rem;
+	bottom: -1.05rem;
+	border-left: 3px dotted color-mix(in srgb, var(--sp-snow) 45%, transparent);
+}
+
+.list > li:first-child::before {
+	top: -0.4rem;
+}
+
+.list > li:last-child::before {
+	display: none;
+}
+
+.list > li:only-child::before {
+	display: block;
+	bottom: auto;
+	height: 1.45rem;
+}
+
+.list > li::after {
+	content: '';
+	position: absolute;
+	left: 0.05rem;
+	top: 1.05rem;
+	width: 0.5rem;
+	height: 0.5rem;
+	border: 3px solid var(--sp-ochre);
+	border-radius: var(--sp-radius-full);
+	background: var(--sp-basalt-1);
+}
+
+@media (min-width: 56rem) {
+	.nearby {
+		margin-bottom: var(--sp-space-4h);
+	}
 }

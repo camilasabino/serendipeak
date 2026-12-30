@@ -63,5 +63,8 @@ function detailOf(
 	system: UnitSystem,
 	locale: Locale
 ): string {
-	return `${place} · ${formatElevation(elevationMeters, system, locale)}`;
+	const elevation = formatElevation(elevationMeters, system, locale);
+
+	// A figure never parts from its unit at the end of a line.
+	return `${place} · ${elevation.replace(' ', '\u00a0')}`;
 }

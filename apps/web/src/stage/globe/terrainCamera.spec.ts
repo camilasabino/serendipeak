@@ -632,6 +632,24 @@ describe('poseForStage', () => {
 		expect(fallback.headingDegrees).toBe(0);
 		expect(fallback.source).toBe('fallback');
 	});
+
+	it('lowers a summit framed so high that its sign would run under the controls', () => {
+		const high = { ...pose, framingY: 0.7 };
+
+		const short = poseForStage(high, 844, 360, 54);
+		const signTop = ((1 - short.framingY) / 2) * 360 - 72;
+
+		expect(short.framingY).toBeLessThan(0.7);
+		expect(signTop).toBeCloseTo(54 + 12, 6);
+		expect(poseForStage(high, 1440, 1400, 54).framingY).toBe(0.7);
+		expect(poseForStage(high, 844, 360).framingY).toBe(0.7);
+	});
+
+	it('gives the curated framing back once the stage has room for it', () => {
+		const short = poseForStage({ ...pose, framingY: 0.7 }, 844, 360, 54);
+
+		expect(poseForStage(short, 1440, 1400, 54).framingY).toBe(0.7);
+	});
 });
 
 describe('editor reference stage', () => {

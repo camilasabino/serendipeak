@@ -19,21 +19,21 @@
 	width: max-content;
 	max-width: min(18rem, calc(100cqw - 1.5rem));
 	padding: 0.3rem 0.6rem;
-	border: 1px solid var(--sp-chip-rule);
-	border-radius: 4px;
+	border: 1px solid transparent;
 	background: var(--sp-surface-base);
 	color: var(--sp-snow);
 	font-family: var(--sp-face-ui);
-	font-size: var(--sp-text-ui);
+	font-size: var(--sp-size-small);
 	line-height: 1.35;
-	box-shadow: 0 2px 8px -2px rgb(0 0 0 / 50%);
 	pointer-events: none;
-	visibility: hidden;
+	/* Not visibility, which would leave it widening the page past the edge of a narrow window. */
+	display: none;
 	translate: var(--tooltip-shift-x, 0) calc(-50% + var(--tooltip-shift-y, 0px));
+	border-radius: var(--sp-radius-s);
 }
 
 .tooltip[data-visible='true'] {
-	visibility: visible;
+	display: block;
 }
 
 .tooltip[data-side='end'] {
@@ -41,7 +41,7 @@
 }
 
 .tooltip[data-side='start'] {
-	right: calc(100% + 0.5rem);
+	left: calc(100% + 0.5rem);
 }
 
 /* The toolbar lays out in a row on a short stage, where a tooltip beside a button would cover its
@@ -49,7 +49,6 @@
 @media (max-height: 32rem) {
 	.tooltip[data-side='start'] {
 		top: calc(100% + 0.5rem);
-		right: 0;
 		translate: var(--tooltip-shift-x, 0) var(--tooltip-shift-y, 0px);
 	}
 }

@@ -25,7 +25,7 @@
 }
 
 .search:focus-within .searchIcon {
-	stroke: var(--sp-text-accent);
+	stroke: var(--sp-ochre-light);
 }
 
 /* 16 px keeps iOS Safari from zooming the page when the field takes focus. */
@@ -38,7 +38,7 @@
 	outline: none;
 	background: transparent;
 	color: var(--sp-text);
-	font: 400 1rem / 1.2 var(--sp-face-ui);
+	font: var(--sp-weight-regular) var(--sp-size-body) / 1.2 var(--sp-face-ui);
 }
 
 .searchInput::placeholder {
@@ -65,10 +65,10 @@
 	box-sizing: border-box;
 	min-height: 2.75rem;
 	padding: 0.25rem 0.5rem;
-	border-radius: 6px;
 	cursor: pointer;
-	font-size: 0.9375rem;
+	font-size: var(--sp-size-ui);
 	line-height: 1.25;
+	border-radius: var(--sp-radius-s);
 }
 
 /* A pointer is precise enough for denser rows; touch keeps the full target. */
@@ -87,7 +87,7 @@
 	width: 1rem;
 	height: 1rem;
 	fill: none;
-	stroke: var(--sp-state-accent);
+	stroke: var(--sp-ochre);
 	stroke-width: 2;
 	stroke-linecap: round;
 	stroke-linejoin: round;
@@ -115,11 +115,11 @@
 
 /* Within a tree, the roots are the headings the descendants hang from. */
 .list[data-tree] .option[data-depth='0'] .optionName {
-	font-weight: 600;
+	font-weight: var(--sp-weight-strong);
 }
 
 .option[aria-selected='true'] .optionName {
-	color: var(--sp-text-accent);
+	color: var(--sp-ochre-light);
 }
 
 /* One hairline per level above the option, so depth reads without counting the indent. */
@@ -139,14 +139,14 @@
 
 .optionTrail {
 	color: var(--sp-text-muted);
-	font-size: 0.75rem;
+	font-size: var(--sp-size-caption);
 }
 
 .optionCount {
 	flex: none;
 	min-width: 1.5ch;
 	color: var(--sp-text-muted);
-	font-size: 0.8125rem;
+	font-size: var(--sp-size-caption);
 	font-variant-numeric: tabular-nums;
 	text-align: right;
 }
@@ -155,6 +155,6 @@
 	margin: 0;
 	padding: 0.75rem 1rem 1rem;
 	color: var(--sp-text-muted);
-	font-size: 0.875rem;
+	font-size: var(--sp-size-small);
 	line-height: 1.4;
 }

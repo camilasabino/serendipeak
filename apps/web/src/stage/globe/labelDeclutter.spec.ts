@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScreenBox } from './atlasMarkers';
-import { LABEL_DECLUTTER, declutterLabels, labelBox, type LabelCandidate } from './labelDeclutter';
-import { MARKER_LABEL_PLATE } from './marker';
+import { LABEL_DECLUTTER, declutterLabels, type LabelCandidate } from './labelDeclutter';
 
 function box(left: number, top: number, width = 80, height = 20): ScreenBox {
 	return { left, top, right: left + width, bottom: top + height };
@@ -18,19 +17,6 @@ function label(
 }
 
 const sorted = (shown: Set<string>) => [...shown].sort();
-
-describe('label plate', () => {
-	it('centres the plate over the marker, its bottom edge raised by the offset', () => {
-		const { paddingPixels } = MARKER_LABEL_PLATE;
-
-		expect(labelBox({ x: 200, y: 100, text: { width: 60, height: 13 }, offsetPixels: 7 })).toEqual({
-			left: 200 - 30 - paddingPixels.x,
-			right: 200 + 30 + paddingPixels.x,
-			top: 93 - 13 - paddingPixels.y * 2,
-			bottom: 93
-		});
-	});
-});
 
 describe('label declutter', () => {
 	it('shows every label when none overlap', () => {

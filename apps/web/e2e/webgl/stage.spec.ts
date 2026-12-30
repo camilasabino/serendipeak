@@ -72,7 +72,7 @@ test.describe('@webgl @lifecycle stage boot', () => {
 		expect(await liveViewers(page)).toEqual({ canvases: 1, viewers: 1 });
 		expect(await probe.contextsCreated()).toBe(1);
 		expect(await probe.contextsLive()).toBe(1);
-		expect(await probe.stageObservers()).toEqual({ observed: STRICT_MODE ? 2 : 1, live: 1 });
+		expect(await probe.stageObservers()).toEqual({ observed: STRICT_MODE ? 4 : 2, live: 1 });
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(ACONCAGUA.name);
 		expect(await atlasLayer(page)).toMatchObject({ shown: false, layers: 0, entities: 0 });
 

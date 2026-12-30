@@ -6,6 +6,7 @@ import {
 	expect,
 	expectReadyStage,
 	test,
+	unfoldControls,
 	type StageProbe
 } from './support/stage';
 
@@ -223,6 +224,7 @@ test.describe('@webgl @lifecycle one-finger map interaction on touch screens', (
 		});
 
 		await test.step('the control hands one finger to the map', async () => {
+			await unfoldControls(page);
 			await region(page).getByRole('button', { name: 'Move the map with one finger' }).click();
 			await expect(
 				region(page).getByRole('button', { name: 'Scroll the page with one finger' })
@@ -232,6 +234,7 @@ test.describe('@webgl @lifecycle one-finger map interaction on touch screens', (
 		});
 
 		await test.step('and takes it back', async () => {
+			await unfoldControls(page);
 			await region(page).getByRole('button', { name: 'Scroll the page with one finger' }).click();
 			const before = await summit(page);
 			await swipe(page, start, 120);

@@ -10,6 +10,7 @@ import type { AtlasMarker } from './globe/atlasMarkers';
 import type { AtlasView } from './globe/atlasView';
 import type { SceneTarget } from './globe/camera';
 import type { CameraReading } from './globe/cameraReading';
+import type { StageSurface } from './globe/imagery';
 import type { MarkerActivation } from './globe/markerActivation';
 import type { ResetResult } from './globe/mountainCamera';
 import type { SightedSummit, SummitSightings } from './globe/summitSighting';
@@ -21,6 +22,7 @@ import type { PresentationObserver } from './SceneSession';
 import type { SceneStore } from './SceneStore';
 import { SceneStatus } from './SceneStatus';
 import { useStage } from './useStage';
+import type { SceneFactory } from './StageBinding';
 import type { StageFullscreen } from './useStageFullscreen';
 
 // Next inlines NEXT_PUBLIC_* only for literal reads, so each variable is named here.
@@ -29,10 +31,14 @@ const CESIUM_CONFIG = readCesiumConfig({
 	NEXT_PUBLIC_CESIUM_IMAGERY_MODE: process.env.NEXT_PUBLIC_CESIUM_IMAGERY_MODE
 });
 const ION_TOKEN = CESIUM_CONFIG.ionToken ?? undefined;
-const SCENE_FACTORY = cesiumSceneFactory({
+const STAGE_CONFIG = {
 	isDevelopment: process.env.NODE_ENV === 'development',
 	imageryMode: CESIUM_CONFIG.imageryMode
-});
+};
+const SCENE_FACTORIES: Record<StageSurface, SceneFactory> = {
+	public: cesiumSceneFactory({ ...STAGE_CONFIG, surface: 'public' }),
+	'camera-editor': cesiumSceneFactory({ ...STAGE_CONFIG, surface: 'camera-editor' })
+};
 
 /** What a surface laid over the stage may ask of the scene, without owning it. */
 export interface StageController {
@@ -72,6 +78,11 @@ interface MountainSceneProps {
 	onMarkerActivate?: (activation: MarkerActivation) => void;
 	/** The stage changed shape, so a point on the globe no longer marks the same place. */
 	onStageResize?: () => void;
+	/**
+	 * The camera editor presents the mountain exactly as its camera is stored, because it saves what
+	 * it shows, and over production imagery. Public pages make room for what floats over the stage.
+	 */
+	surface?: StageSurface;
 	/** Laid over the globe inside the stage, so it stays with the globe in fullscreen. */
 	children?: ReactNode;
 }
@@ -93,6 +104,7 @@ export default function MountainScene({
 	controllerRef,
 	onMarkerActivate,
 	onStageResize,
+	surface = 'public',
 	children
 }: MountainSceneProps) {
 	const unitSystem = useUnitSystem();
@@ -109,6 +121,7 @@ export default function MountainScene({
 	useEffect(() => ground.setSubject(inspected), [ground, inspected]);
 	const {
 		viewportRef,
+		clearAreaRef,
 		snapshot,
 		resetView,
 		zoomView,
@@ -120,7 +133,7 @@ export default function MountainScene({
 	} = useStage({
 		store,
 		ionToken: ION_TOKEN,
-		sceneFactory: SCENE_FACTORY,
+		sceneFactory: SCENE_FACTORIES[surface],
 		target,
 		atlas,
 		markers,
@@ -154,6 +167,9 @@ export default function MountainScene({
 	return (
 		<div className={styles.scene}>
 			<div ref={viewportRef} className={styles.viewport} />
+			{surface === 'public' && (
+				<div ref={clearAreaRef} className={styles.clearArea} data-stage-clear="" />
+			)}
 			<StageControls
 				snapshot={snapshot}
 				onReset={resetView}

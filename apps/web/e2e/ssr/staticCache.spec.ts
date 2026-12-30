@@ -11,7 +11,9 @@ for (const path of [
 	`${baseUrl}Widgets/widgets.css`,
 	`${baseUrl}Workers/createVerticesFromHeightmap.js`,
 	`${baseUrl}Assets/approximateTerrainHeights.json`,
-	`${baseUrl}Assets/Textures/SkyBox/tycho2t3_80_px.webp`
+	`${baseUrl}Assets/Textures/SkyBox/tycho2t3_80_px.webp`,
+	'/fonts/v1/archivo-latin.woff2',
+	'/relief/v1/plan/k2.avif'
 ]) {
 	test(`${path} is cached as immutable`, async ({ request }) => {
 		const response = await request.get(path);
@@ -25,8 +27,8 @@ for (const path of [
 for (const path of [
 	'/brand/serendipeak-mark.png',
 	'/about/camila-glacier-trail-540.webp',
-	'/favicon.ico',
-	'/favicon.svg'
+	'/brand/pass-favicon.svg',
+	'/favicon.ico'
 ]) {
 	test(`${path} is reused for a day`, async ({ request }) => {
 		const response = await request.get(path);

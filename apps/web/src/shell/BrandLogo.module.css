@@ -1,0 +1,36 @@
+/* Snow for the higher summit and the first half of the name, ochre for the lower one and the second.
+   Always on basalt: on a light ground the snow half disappears. */
+.symbol {
+	display: block;
+	aspect-ratio: 565 / 485;
+}
+
+.snow {
+	fill: var(--sp-snow);
+}
+
+.ochre {
+	fill: var(--sp-ochre);
+}
+
+.wordmark {
+	color: var(--sp-snow);
+	font-family: var(--sp-face-display);
+	font-weight: 620;
+	font-stretch: var(--sp-stretch-display);
+	line-height: 1;
+	letter-spacing: var(--sp-tracking-figure);
+	white-space: nowrap;
+}
+
+.peak {
+	color: var(--sp-ochre);
+}
+
+/* A contrast theme paints the ground in the reader's colours, so the mark takes their text colour. */
+@media (forced-colors: active) {
+	.snow,
+	.ochre {
+		fill: CanvasText;
+	}
+}

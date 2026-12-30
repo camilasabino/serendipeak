@@ -2,10 +2,15 @@
    the globe. Only the marks take pointer events: the globe stays draggable everywhere else. */
 .layer {
 	position: absolute;
-	z-index: 0;
 	inset: 0;
 	overflow: hidden;
 	pointer-events: none;
+	z-index: 1;
+}
+
+/* The list of the globe's sources lies beneath this layer, and has to be read whole. */
+:global([data-stage]:has(.cesium-credit-expand-link[aria-expanded='true'])) .layer {
+	opacity: 0;
 }
 
 /* One link, placed from script, whose box is the mark itself: the chip while the summit is off
@@ -18,7 +23,7 @@
 	display: block;
 	width: 0;
 	height: 0;
-	color: var(--sp-chip-text);
+	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
 	line-height: 1.15;
 	text-decoration: none;
@@ -59,14 +64,14 @@
 	width: max-content;
 	min-height: 2rem;
 	padding: 0.35rem 0.7rem 0.35rem 0.6rem;
-	border: 1px solid var(--sp-chip-rule);
-	border-radius: 999px;
+	border: 1px solid transparent;
 	background: var(--sp-chip);
-	box-shadow: 0 2px 8px -2px rgb(0 0 0 / 50%);
 	pointer-events: auto;
 	transition:
 		border-color var(--sp-duration-short),
 		background-color var(--sp-duration-short);
+	border-radius: var(--sp-radius-full);
+	box-shadow: none;
 }
 
 /* Reaches the press area to 44 px tall without making the chip heavier. An absolute box starts at
@@ -84,7 +89,7 @@
 	text-align: right;
 }
 
-/* In view the mark is a quieter sibling of the presented summit's: a ring, not its copper disc, and
+/* In view the mark is a quieter sibling of the presented summit's: a ring, not its solid triangle, and
    a single-line label in the stage's chip colours. Both stand from the summit's own place, the
    centre of the press area, and the label is offset from there by script. */
 .summit {
@@ -97,13 +102,15 @@
 	top: 50%;
 	left: 50%;
 	box-sizing: border-box;
-	width: 0.75rem;
-	height: 0.75rem;
-	margin: -0.375rem 0 0 -0.375rem;
-	border: 1.5px solid var(--sp-snow);
-	border-radius: 50%;
-	background: rgb(17 15 14 / 70%);
-	box-shadow: 0 0 0 1px rgb(17 15 14 / 85%);
+	border-radius: var(--sp-radius-full);
+	width: 0.875rem;
+	height: 0.875rem;
+	margin: -0.4375rem 0 0 -0.4375rem;
+	border: 2.5px solid var(--sp-snow);
+	background: var(--sp-basalt);
+	box-shadow:
+		0 0 0 1.5px var(--sp-basalt),
+		var(--sp-shadow-mark);
 }
 
 /* The press area is the disc's, out to the 44 px a finger needs: the link's own box. */
@@ -122,14 +129,14 @@
 	width: max-content;
 	min-height: 2rem;
 	padding: 0.35rem 0.7rem;
-	border: 1px solid var(--sp-chip-rule);
-	border-radius: 999px;
+	border: 1px solid transparent;
 	background: var(--sp-chip);
-	box-shadow: 0 2px 8px -2px rgb(0 0 0 / 50%);
 	white-space: nowrap;
 	transition:
 		border-color var(--sp-duration-short),
 		background-color var(--sp-duration-short);
+	border-radius: var(--sp-radius-full);
+	box-shadow: none;
 }
 
 .mark[data-label='none'] .label {
@@ -145,25 +152,30 @@
 
 .mark:hover .chip,
 .mark:hover .label {
-	border-color: var(--sp-state-accent);
+	border-color: var(--sp-ochre);
 	background: var(--sp-surface-base);
 }
 
 .mark:hover .disc {
-	border-color: var(--sp-state-accent);
+	border-color: var(--sp-ochre);
 }
 
-/* As on the stage buttons: a snow ring set off by basalt, legible over snow and forest alike. */
+/* On a plate the ring is inside it, as on every stage control. The bare disc has no room for one: its
+   ring goes around, on basalt of its own. */
 .mark:focus-visible {
 	outline: none;
 }
 
 .mark:focus-visible .chip,
-.mark:focus-visible .label,
+.mark:focus-visible .label {
+	outline: 2px solid currentColor;
+	outline-offset: -5px;
+}
+
 .mark:focus-visible .disc {
 	outline: 2px solid var(--sp-snow);
 	outline-offset: 2px;
-	box-shadow: 0 0 0 5px var(--sp-surface-base);
+	box-shadow: 0 0 0 5px var(--sp-basalt);
 }
 
 .arrow {
@@ -172,10 +184,10 @@
 	width: 1rem;
 	height: 1rem;
 	fill: none;
-	stroke: var(--sp-copper);
-	stroke-width: 1.75;
+	stroke: var(--sp-ochre);
 	stroke-linecap: round;
 	stroke-linejoin: round;
+	stroke-width: 2.4;
 }
 
 .text {
@@ -188,40 +200,38 @@
 .name {
 	max-width: 9rem;
 	overflow: hidden;
-	font-family: var(--sp-face-display);
-	font-size: 0.8125rem;
-	letter-spacing: 0.015em;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-.label .name {
-	font-size: 0.75rem;
+	font-size: var(--sp-size-ui);
+	font-weight: var(--sp-weight-strong);
 }
 
 .elevation {
-	color: var(--sp-geo-elevation);
-	font-size: 0.6875rem;
-	font-weight: 600;
-	font-stretch: var(--sp-stretch-figure);
 	font-variant-numeric: tabular-nums;
-	letter-spacing: 0.03em;
 	white-space: nowrap;
+	font-size: var(--sp-size-small);
+	font-weight: var(--sp-weight-medium);
+	color: var(--sp-snow-muted);
 }
 
-/* A phone stage keeps labels short and stacks a chip's name over its elevation, so two marks can share an edge between its controls. */
+/* On a phone only the presented mountain states its height: a neighbour is one line, an arrow and its
+   whole name. Two in a row keep 44 px between them, so their press areas meet and never overlap. */
 @container (max-width: 479.98px) {
 	.name {
-		max-width: 6.5rem;
+		max-width: 10rem;
+		font-size: var(--sp-size-small);
 	}
 
 	.chip {
-		min-height: 2.75rem;
+		min-height: 2.375rem;
 	}
 
-	.chip .text {
-		flex-direction: column;
-		gap: 0;
+	.elevation {
+		display: none;
+	}
+
+	.chip::after {
+		inset: -4px 0;
 	}
 }
 
@@ -229,5 +239,20 @@
 	.chip,
 	.label {
 		transition: none;
+	}
+}
+
+@media (max-width: 56rem) and (max-height: 32rem) {
+	.elevation {
+		display: none;
+	}
+	.name {
+		font-size: var(--sp-size-small);
+	}
+	.chip {
+		min-height: 2.375rem;
+	}
+	.chip::after {
+		inset: -4px 0;
 	}
 }

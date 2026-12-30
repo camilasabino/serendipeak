@@ -4,38 +4,79 @@ import {
 	SENTINEL2_ASSET_ID,
 	createBaseLayer,
 	imageryStatus,
+	type ImageryContext,
 	resolveImageryMode
 } from './imagery';
 
 describe('resolveImageryMode', () => {
+	function resolve(context: Partial<ImageryContext> = {}) {
+		return resolveImageryMode({
+			surface: 'public',
+			isDevelopment: false,
+			hostname: 'serendipeak.com',
+			...context
+		});
+	}
+
 	it('defaults to Sentinel-2 in development', () => {
-		expect(resolveImageryMode(true)).toBe('sentinel2');
-		expect(resolveImageryMode(true, '')).toBe('sentinel2');
-		expect(resolveImageryMode(true, '   ')).toBe('sentinel2');
+		expect(resolve({ isDevelopment: true })).toBe('sentinel2');
+		expect(resolve({ isDevelopment: true, configured: '' })).toBe('sentinel2');
+		expect(resolve({ isDevelopment: true, configured: '   ' })).toBe('sentinel2');
 	});
 
-	it('defaults to World Imagery in production', () => {
-		expect(resolveImageryMode(false)).toBe('world');
-		expect(resolveImageryMode(false, '')).toBe('world');
+	it.each(['serendipeak.com', 'web.up.railway.app', '172.32.0.1', '8.8.8.8', '10.example.com'])(
+		'defaults to World Imagery on the deployed host %s',
+		(hostname) => {
+			expect(resolve({ hostname })).toBe('world');
+			expect(resolve({ hostname, configured: '' })).toBe('world');
+		}
+	);
+
+	it.each([
+		'localhost',
+		'app.localhost',
+		'127.0.0.1',
+		'[::1]',
+		'10.0.0.5',
+		'172.16.0.1',
+		'172.31.255.1',
+		'192.168.0.10',
+		'my-mac.local'
+	])('defaults to Sentinel-2 on a production build previewed on %s', (hostname) => {
+		expect(resolve({ hostname })).toBe('sentinel2');
 	});
 
-	it.each(['sentinel2', 'world', 'none'] as const)('honors an explicit %s override', (mode) => {
-		expect(resolveImageryMode(true, mode)).toBe(mode);
-		expect(resolveImageryMode(false, mode)).toBe(mode);
-	});
+	it.each(['sentinel2', 'world', 'none'] as const)(
+		'honors an explicit %s override on public pages',
+		(mode) => {
+			expect(resolve({ isDevelopment: true, configured: mode })).toBe(mode);
+			expect(resolve({ hostname: 'localhost', configured: mode })).toBe(mode);
+			expect(resolve({ configured: mode })).toBe(mode);
+		}
+	);
+
+	it.each([undefined, 'sentinel2', 'none', 'bing'])(
+		'uses World Imagery in the camera editor whatever is configured: %s',
+		(configured) => {
+			const context = { surface: 'camera-editor', configured } as const;
+
+			expect(resolve({ ...context, isDevelopment: true, hostname: 'localhost' })).toBe('world');
+			expect(resolve(context)).toBe('world');
+		}
+	);
 
 	it('trims the configured value', () => {
-		expect(resolveImageryMode(true, ' world ')).toBe('world');
+		expect(resolve({ isDevelopment: true, configured: ' world ' })).toBe('world');
 	});
 
-	it.each(['bing', 'World', 'sentinel-2', 'true'])('rejects the invalid value %s', (value) => {
-		expect(() => resolveImageryMode(true, value)).toThrow(InvalidImageryModeError);
-		expect(() => resolveImageryMode(false, value)).toThrow(InvalidImageryModeError);
+	it.each(['bing', 'World', 'sentinel-2', 'true'])('rejects the invalid value %s', (configured) => {
+		expect(() => resolve({ isDevelopment: true, configured })).toThrow(InvalidImageryModeError);
+		expect(() => resolve({ configured })).toThrow(InvalidImageryModeError);
 	});
 
 	it('names the accepted values in the error', () => {
-		expect(() => resolveImageryMode(true, 'bing')).toThrow(/sentinel2, world, none/);
-		expect(() => resolveImageryMode(true, 'bing')).toThrow(/^NEXT_PUBLIC_CESIUM_IMAGERY_MODE /);
+		expect(() => resolve({ configured: 'bing' })).toThrow(/sentinel2, world, none/);
+		expect(() => resolve({ configured: 'bing' })).toThrow(/^NEXT_PUBLIC_CESIUM_IMAGERY_MODE /);
 	});
 });
 

@@ -12,6 +12,7 @@ import {
 	liveViewers,
 	OLYMPUS,
 	test,
+	unfoldControls,
 	type AtlasLayerReading
 } from './support/stage';
 
@@ -76,9 +77,9 @@ test.describe('@webgl atlas marker visibility', () => {
 		await expect(hide(page)).toBeVisible();
 		await expect(show(page)).toHaveCount(0);
 
-		// Everest, Kangchenjunga, Ama Dablam and Machapuchare share one point at this height.
-		const crowded = (await layer(page)).markers.find(({ slug }) => slug === 'mount-everest');
-		expect(crowded?.visible, 'Everest drawn').toBe(true);
+		// Mont Blanc, the Matterhorn and the Eiger share one point at this height.
+		const crowded = (await layer(page)).markers.find(({ slug }) => slug === 'matterhorn');
+		expect(crowded?.visible, 'the Matterhorn drawn').toBe(true);
 		const box = (await canvas(page).boundingBox())!;
 		const pair = { x: box.x + crowded!.window!.x, y: box.y + crowded!.window!.y };
 
@@ -233,6 +234,9 @@ test.describe('@webgl atlas marker visibility', () => {
 			await useScenario(request, 'catalog');
 			await page.goto('/atlas');
 			await expectReadyStage(page);
+			if (width < 896) {
+				await unfoldControls(page);
+			}
 			await expect(page.getByRole('button', { name: 'Pause globe rotation' })).toBeVisible();
 
 			const { buttons, compass, scene } = await page.evaluate(() => {
@@ -241,7 +245,9 @@ test.describe('@webgl atlas marker visibility', () => {
 					return { left, top, right, bottom };
 				};
 				const root = document.querySelector('main [data-stage]')!;
-				const readout = [...root.querySelectorAll('p')].find((p) => p.getAttribute('aria-hidden'))!;
+				const spoken = [...root.querySelectorAll('p')].find((p) =>
+					p.textContent?.startsWith('Compass.')
+				)!;
 				const visible = [...root.querySelectorAll('button')].filter(
 					(button) => button.offsetParent !== null
 				);
@@ -250,7 +256,7 @@ test.describe('@webgl atlas marker visibility', () => {
 				);
 				return {
 					buttons: toolbar.map((button) => rect(button)),
-					compass: rect(readout.parentElement!),
+					compass: rect(spoken.parentElement!),
 					scene: rect(visible[0]!.offsetParent!)
 				};
 			});
@@ -312,13 +318,16 @@ test.describe('@webgl atlas marker visibility', () => {
 					expect(box!.x + box!.width).toBeLessThanOrEqual(stage.x + stage.width + 0.5);
 					expect(box!.y).toBeGreaterThanOrEqual(stage.y - 0.5);
 					expect(box!.y + box!.height).toBeLessThanOrEqual(stage.y + stage.height + 0.5);
-					if (index > 0) {
-						const above = boxes[index - 1]!;
-						expect(box!.y).toBeGreaterThanOrEqual(above.y + above.height);
+					for (const other of boxes.slice(0, index)) {
+						const apart =
+							Math.abs(box!.x - other!.x) >= box!.width - 0.5 ||
+							Math.abs(box!.y - other!.y) >= box!.height - 0.5;
+						expect(apart, names[index]).toBe(true);
 					}
 				}
 			};
 
+			await unfoldControls(page);
 			await expectToolbar(['Reset view', 'Hide mountain markers', 'Enter fullscreen']);
 			await hide(page).click();
 			await expect(show(page)).toBeVisible();
@@ -326,6 +335,8 @@ test.describe('@webgl atlas marker visibility', () => {
 
 			await page.getByRole('button', { name: 'Enter fullscreen' }).click();
 			await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+			// Entering folds the group, whose controls would otherwise cover the map just enlarged.
+			await unfoldControls(page);
 			await expectToolbar(['Reset view', 'Show mountain markers', 'Exit fullscreen']);
 			expect(await layer(page)).toMatchObject({ shown: false });
 

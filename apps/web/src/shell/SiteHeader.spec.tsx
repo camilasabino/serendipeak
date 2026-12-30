@@ -91,7 +91,8 @@ describe('SiteHeader menu', () => {
 		const html = render();
 
 		expect(html).toMatch(/<a[^>]*aria-label="SerendiPeak home"/);
-		expect(html.match(/<img[^>]*alt=""/g)).toHaveLength(2);
+		expect(html).toMatch(/<svg[^>]*aria-hidden="true"[^>]*data-brand="symbol"/);
+		expect(html).toMatch(/<span[^>]*data-brand="wordmark"[^>]*translate="no"/);
 	});
 });
 

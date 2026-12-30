@@ -1497,7 +1497,7 @@ describe('SceneSession entering and leaving the atlas', () => {
 		expect(scene.overviews).toHaveLength(1);
 	});
 
-	it('ends a reveal still in progress and flies to the overview instead', async () => {
+	it('turns a reveal still in progress into the overview’s, covered until its globe is drawn', async () => {
 		const { session, factory, store } = setup();
 		session.setTarget(ACONCAGUA);
 		const scene = factory.resolve(0, { holdShow: true });
@@ -1506,8 +1506,12 @@ describe('SceneSession entering and leaving the atlas', () => {
 
 		enterAtlas(session);
 
-		expect(store.getSnapshot().state).toEqual({ status: 'ready' });
-		expect(scene.overviews).toEqual([{ look: OVERVIEW, animate: true }]);
+		expect(store.getSnapshot()).toMatchObject({ state: { status: 'loading' }, free: false });
+		expect(scene.overviews).toEqual([{ look: OVERVIEW, animate: false }]);
+
+		await flush();
+
+		expect(store.getSnapshot()).toMatchObject({ state: { status: 'ready' }, free: true });
 	});
 
 	it('leaves the atlas by stopping the orbit and presenting the next mountain', async () => {

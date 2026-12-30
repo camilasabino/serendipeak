@@ -13,20 +13,12 @@
 	pointer-events: auto;
 }
 
-/* On a stage both short and narrow the toolbar takes a second column and the card, narrowed beside
-   it, is taller than the room left. It then scrolls within itself and stops above the credits. */
+/* On a stage both short and narrow the card is taller than the room left. It then scrolls within itself
+   and stops above the credits. */
 @container (max-height: 22rem) and (max-width: 27.99rem) {
 	.layer > [data-inspection-panel] {
 		max-height: calc(100cqh - 3.85rem - 2.35rem);
 		overflow-y: auto;
 		overscroll-behavior: contain;
-	}
-}
-
-/* From this height the globe's few buttons keep one column, unlike the map's, so the card has no
-   second one to give width up to. */
-@container (min-height: 23rem) {
-	.layer > [data-inspection-panel] {
-		--toolbar-reach: 0rem;
 	}
 }

@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
 import { resetStub, useScenario as selectScenario } from '../ssr/support';
-import { ACONCAGUA, DESKTOP, expect, expectReadyStage, test } from './support/stage';
+import {
+	ACONCAGUA,
+	DESKTOP,
+	expect,
+	expectReadyStage,
+	test,
+	unfoldControls
+} from './support/stage';
 
 const stage = (page: Page) => page.locator('[data-stage]');
 const control = (page: Page, name: string) =>
@@ -219,12 +226,14 @@ test.describe('@webgl control tooltips near the edges', () => {
 		test(`stay inside the stage at ${size.width}×${size.height}`, async ({ page, request }) => {
 			await page.setViewportSize(size);
 			await openAtlas(page, request);
+			await unfoldControls(page);
 			const bounds = (await stage(page).boundingBox())!;
 			const names = await stage(page)
 				.getByRole('button')
 				.evaluateAll((buttons) =>
 					buttons
-						.filter((button) => !button.hasAttribute('disabled'))
+						// The mode switch says its own name and has no tooltip.
+						.filter((button) => !button.matches('[disabled], [aria-label]'))
 						.map((button) => button.textContent!.trim())
 				);
 
@@ -248,6 +257,7 @@ test.describe('@webgl control tooltips on touch', () => {
 
 	test('never open on a tap, which still activates the control', async ({ page, request }) => {
 		await openAtlas(page, request);
+		await unfoldControls(page);
 
 		await control(page, 'Hide mountain markers').tap();
 
@@ -395,6 +405,7 @@ test.describe('@webgl navigation guide tabs', () => {
 	test('stays scrollable on a short landscape stage', async ({ page, request }) => {
 		await page.setViewportSize({ width: 740, height: 360 });
 		await openAtlas(page, request);
+		await unfoldControls(page);
 		await control(page, 'How to navigate').click();
 		await tab(page, 'Touch').click();
 
@@ -406,6 +417,7 @@ test.describe('@webgl navigation guide tabs', () => {
 	test('keeps the guide inside the stage with text enlarged', async ({ page, request }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openAtlas(page, request);
+		await unfoldControls(page);
 		await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
 		await control(page, 'How to navigate').click();
 		await tab(page, 'Controls').click();
@@ -433,6 +445,7 @@ test.describe('@webgl navigation guide on touch', () => {
 
 	test('opens on the Touch tab', async ({ page, request }) => {
 		await openAtlas(page, request);
+		await unfoldControls(page);
 
 		await control(page, 'How to navigate').tap();
 

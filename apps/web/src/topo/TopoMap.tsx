@@ -17,13 +17,16 @@ import {
 	ZOOM_IN_GLYPH,
 	ZOOM_OUT_GLYPH
 } from '../stage/controls/controlGlyphs';
+import { focusStageControl } from '../stage/controls/focusStageControl';
 import { FullscreenControl } from '../stage/controls/FullscreenControl';
 import { MarkerVisibilityControl } from '../stage/controls/MarkerVisibilityControl';
+import { MoreControls } from '../stage/controls/MoreControls';
 import { NavigationHelp } from '../stage/controls/NavigationHelp';
 import buttonStyles from '../stage/controls/StageButton.module.css';
 import type { MarkerToggle } from '../stage/controls/StageControls';
 import controlStyles from '../stage/controls/StageControls.module.css';
 import { Tooltip, TooltipSuppressionProvider } from '../stage/controls/Tooltip';
+import { useCompactControls } from '../stage/controls/useCompactControls';
 import type { NavigationHelpContext } from '../stage/navigationGuide';
 import type { StageFullscreen } from '../stage/useStageFullscreen';
 import { useUnitSystem } from '../units/UnitPreferenceContext';
@@ -48,6 +51,7 @@ import { useTouchScrollsPage } from './pageScroll';
 import { TopoMapSession, type TopoMapStatus } from './TopoMapSession';
 import { TopoNearbyMarkers, type TopoMapView } from './TopoNearbyMarkers';
 import { TOPO_COPY } from './topoCopy';
+import { useReportMapLoading } from './useMapLoading';
 import { useCoordinateCopy } from '../inspection/useCoordinateCopy';
 
 export interface TopoMapProps {
@@ -97,6 +101,7 @@ export function TopoMap({
 	const [status, setStatus] = useState<TopoMapStatus>('loading');
 	const [attempt, setAttempt] = useState(0);
 	const [helpOpen, setHelpOpen] = useState(false);
+	const compact = useCompactControls();
 	const [oneFinger, setOneFinger] = useState(false);
 	const { notice: copyNotice, copyCoordinates } = useCoordinateCopy();
 	const measureButtonRef = useRef<HTMLButtonElement>(null);
@@ -217,9 +222,7 @@ export function TopoMap({
 		sessionRef.current?.setSummit(summit);
 	}, [summit]);
 
-	useLayoutEffect(() => {
-		onLoadingChange(status === 'loading');
-	}, [status, onLoadingChange]);
+	useReportMapLoading(status === 'loading', onLoadingChange);
 
 	useEffect(() => {
 		unitSystemRef.current = unitSystem;
@@ -319,7 +322,7 @@ export function TopoMap({
 	};
 	const doneMeasuring = () => {
 		sessionRef.current?.measurement.stop();
-		measureButtonRef.current?.focus();
+		focusStageControl(measureButtonRef.current);
 	};
 	const toggleInspecting = () => {
 		const tool = sessionRef.current?.inspection;
@@ -332,7 +335,7 @@ export function TopoMap({
 	};
 	const doneInspecting = () => {
 		sessionRef.current?.inspection.stop();
-		inspectButtonRef.current?.focus();
+		focusStageControl(inspectButtonRef.current);
 	};
 
 	const focusMap = () =>
@@ -360,6 +363,7 @@ export function TopoMap({
 		setAttempt((count) => count + 1);
 	};
 	const ready = status === 'ready';
+	const help = <NavigationHelp context={helpContext} onOpenChange={setHelpOpen} />;
 
 	return (
 		<div className={styles.map} role="region" aria-label={copy.regionLabel(summit.name)}>
@@ -391,9 +395,14 @@ export function TopoMap({
 									{ZOOM_OUT_GLYPH}
 								</MapButton>
 							</div>
-							<NavigationHelp context={helpContext} onOpenChange={setHelpOpen} />
+							{!compact && help}
 						</div>
-						<div className={`${controlStyles.toolbar} ${styles.toolbar}`} data-stage-obstacle="">
+						<div
+							className={`${controlStyles.toolbar} ${styles.toolbar}`}
+							data-stage-obstacle=""
+							data-view-controls=""
+							data-compact={compact ? '' : undefined}
+						>
 							<MapButton
 								label={copy.reset}
 								side="start"
@@ -401,40 +410,43 @@ export function TopoMap({
 							>
 								{RESET_GLYPH}
 							</MapButton>
-							{offersSurroundings && (
-								<MapButton
-									label={copy.surroundings}
-									side="start"
-									onPress={() => sessionRef.current?.viewSurroundings()}
-								>
-									{SURROUNDINGS_GLYPH}
-								</MapButton>
-							)}
-							<MarkerVisibilityControl
-								shown={markerToggle.shown}
-								onToggle={markerToggle.onToggle}
-							/>
-							<div role="group" aria-label={copy.toolsGroup} className={styles.tools}>
-								<MeasureControl
-									active={measuring}
-									onToggle={toggleMeasuring}
-									buttonRef={measureButtonRef}
+							<MoreControls folded={compact}>
+								{compact && help}
+								{offersSurroundings && (
+									<MapButton
+										label={copy.surroundings}
+										side="start"
+										onPress={() => sessionRef.current?.viewSurroundings()}
+									>
+										{SURROUNDINGS_GLYPH}
+									</MapButton>
+								)}
+								<MarkerVisibilityControl
+									shown={markerToggle.shown}
+									onToggle={markerToggle.onToggle}
 								/>
-								<InspectControl
-									active={inspecting}
-									onToggle={toggleInspecting}
-									buttonRef={inspectButtonRef}
-								/>
-							</div>
-							{offersOneFinger && (
-								<OneFingerControl
-									active={oneFinger}
-									onToggle={() => setOneFinger((active) => !active)}
-								/>
-							)}
-							{fullscreen.supported && (
-								<FullscreenControl active={fullscreen.active} onToggle={fullscreen.toggle} />
-							)}
+								<div role="group" aria-label={copy.toolsGroup} className={styles.tools}>
+									<MeasureControl
+										active={measuring}
+										onToggle={toggleMeasuring}
+										buttonRef={measureButtonRef}
+									/>
+									<InspectControl
+										active={inspecting}
+										onToggle={toggleInspecting}
+										buttonRef={inspectButtonRef}
+									/>
+								</div>
+								{offersOneFinger && (
+									<OneFingerControl
+										active={oneFinger}
+										onToggle={() => setOneFinger((active) => !active)}
+									/>
+								)}
+								{fullscreen.supported && (
+									<FullscreenControl active={fullscreen.active} onToggle={fullscreen.toggle} />
+								)}
+							</MoreControls>
 						</div>
 						<MeasurementPanel
 							state={measurement}

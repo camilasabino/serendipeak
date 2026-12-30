@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InvalidImageryModeError } from './globe/imagery';
 
 const create = vi.hoisted(() => vi.fn());
@@ -11,13 +11,24 @@ const ELEMENTS = {
 	viewport: { name: 'viewport' } as unknown as HTMLElement
 };
 
+function serveFrom(hostname: string) {
+	vi.stubGlobal('window', { location: { hostname } });
+}
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
 beforeEach(() => {
+	serveFrom('serendipeak.com');
 	create.mockReset();
 	create.mockResolvedValue({ name: 'scene' });
 });
 
-function createScene(config: Parameters<typeof cesiumSceneFactory>[0]) {
-	return cesiumSceneFactory(config)(ELEMENTS);
+type Config = Parameters<typeof cesiumSceneFactory>[0];
+
+function createScene(config: Omit<Config, 'surface'> & Partial<Pick<Config, 'surface'>>) {
+	return cesiumSceneFactory({ surface: 'public', ...config })(ELEMENTS);
 }
 
 describe('cesiumSceneFactory', () => {
@@ -46,6 +57,21 @@ describe('cesiumSceneFactory', () => {
 		);
 
 		expect(create.mock.calls[0]?.[1]).toMatchObject({ imageryMode: expected });
+	});
+
+	it.each([
+		['a public page on a local preview', 'public', 'localhost', 'sentinel2'],
+		['a public page in production', 'public', 'serendipeak.com', 'world'],
+		['the camera editor on a local preview', 'camera-editor', 'localhost', 'world']
+	] as const)('resolves %s from the host it is served from', async (_name, surface, host, mode) => {
+		serveFrom(host);
+
+		await createScene({ surface, isDevelopment: false, imageryMode: null })(
+			'ion-token',
+			new AbortController().signal
+		);
+
+		expect(create.mock.calls[0]?.[1]).toMatchObject({ imageryMode: mode });
 	});
 
 	it('rejects an invalid imagery mode before any scene is created', async () => {

@@ -31,6 +31,8 @@ export interface PlacementFrame {
 	height: number;
 	/** What indicators must keep clear of: the stage's controls, its credits, the summit marker. */
 	obstacles: readonly ScreenBox[];
+	/** What a pixel inward costs against one along the edge; 1 unless given. */
+	inwardCost?: number;
 }
 
 /** How far every indicator stays from the stage's edge. */
@@ -64,8 +66,9 @@ interface Candidate {
  * An indicator whose place overlaps a control, the credits or the summit marker is pushed inward
  * past it; one that would still overlap something, or an indicator placed before it, slides along
  * the edge to the nearest free place. The cost of a place is how far it moved, along the edge plus
- * inward, and the cheapest wins, earlier candidates breaking ties, so the result depends on the
- * input only. An indicator with no free place within reach is left out rather than overlap anything.
+ * inward, weighed by `inwardCost`, and the cheapest wins, earlier candidates breaking ties, so the
+ * result depends on the input only. An indicator with no free place within reach is left out rather
+ * than overlap anything.
  *
  * For n requests and m obstacles, each indicator tries O(edge / step) places, each checked against
  * the m obstacles and the indicators already placed: O(n · edge / step · (m + n)), a few thousand
@@ -101,7 +104,7 @@ export function placeIndicators(
 			continue;
 		}
 
-		const spot = bestSpot(request, exit, inner, obstacles, taken, pinned);
+		const spot = bestSpot(request, exit, inner, obstacles, taken, pinned, frame.inwardCost ?? 1);
 		if (!spot) {
 			continue;
 		}
@@ -144,7 +147,8 @@ function bestSpot(
 	inner: ScreenBox,
 	obstacles: readonly ScreenBox[],
 	taken: readonly ScreenBox[],
-	pinned: boolean
+	pinned: boolean,
+	inwardCost: number
 ): Candidate | undefined {
 	const vertical = edge === 'left' || edge === 'right';
 	const size = vertical ? request.height : request.width;
@@ -172,7 +176,7 @@ function bestSpot(
 
 			const candidate = spotAt(request, edge, offset, inner, obstacles, taken, maxPush);
 			if (candidate) {
-				const cost = Math.abs(offset - ideal) + candidate.push;
+				const cost = Math.abs(offset - ideal) + candidate.push * inwardCost;
 				if (!best || cost < best.cost) {
 					best = { left: candidate.left, top: candidate.top, cost };
 				}

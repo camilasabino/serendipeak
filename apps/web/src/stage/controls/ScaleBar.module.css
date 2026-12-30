@@ -12,26 +12,32 @@
 	flex-direction: column;
 	gap: 0.15rem;
 	padding: var(--chip-pad-top) var(--chip-pad-x) var(--chip-pad-bottom);
-	border-radius: 6px;
-	background: var(--sp-chip);
 	pointer-events: none;
-	color: var(--sp-chip-text);
+	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
-	font-size: 0.75rem;
-	letter-spacing: 0.03em;
+	font-size: var(--sp-size-small);
 	line-height: 1;
+	border-radius: var(--sp-radius-s);
+	background: var(--sp-chip);
 }
 
 /* Must match WRAPPED_CREDITS_STAGE_PX: below it the credits wrap onto a second line. */
-@container (max-width: 379.98px) {
+@container (max-width: 439.98px) {
 	.scale {
 		bottom: calc(var(--scale-bottom-narrow) - var(--chip-pad-bottom));
 	}
 }
 
+/* Must match WIDE_STAGE_PX. */
+@container (min-width: 896px) {
+	.scale {
+		left: calc(var(--scale-inset-wide) - var(--chip-pad-x));
+	}
+}
+
 .label {
 	margin: 0;
-	font-weight: 600;
+	font-weight: var(--sp-weight-strong);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -43,17 +49,18 @@
 .casing,
 .rule {
 	fill: none;
-	stroke-linejoin: miter;
+	stroke-linecap: round;
+	stroke-linejoin: round;
 }
 
 .casing {
 	stroke: var(--sp-surface-base);
-	stroke-width: 4;
+	stroke-width: 5;
 }
 
 .rule {
-	stroke: var(--sp-chip-text);
-	stroke-width: 2;
+	stroke: var(--sp-text);
+	stroke-width: 3;
 }
 
 .spoken {
@@ -66,4 +73,10 @@
 	clip: rect(0, 0, 0, 0);
 	white-space: nowrap;
 	border: 0;
+}
+
+@media (forced-colors: active) {
+	.scale {
+		forced-color-adjust: none;
+	}
 }

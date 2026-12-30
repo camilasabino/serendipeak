@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useCopy } from '../i18n/catalog';
 import { moveActiveOption } from '../search/activeOption';
 import { ATLAS_COPY } from './atlasCopy';
-import { ATLAS_SORTS, type AtlasSort } from './atlasSort';
+import { ATLAS_SORTS, DEFAULT_ATLAS_SORT, type AtlasSort } from './atlasSort';
 import controls from './AtlasControls.module.css';
 import choices from './ChoiceFilter.module.css';
 import { FilterPopup } from './FilterPopup';
@@ -45,6 +45,7 @@ export function SortMenu({ value, onChange }: SortMenuProps) {
 				aria-expanded={open}
 				aria-controls={open ? popupId : undefined}
 				aria-labelledby={`${labelId} ${valueId}`}
+				data-active={value !== DEFAULT_ATLAS_SORT || undefined}
 				onClick={() => setOpen(!open)}
 				onKeyDown={(event) => {
 					if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

@@ -385,16 +385,16 @@ describe('AtlasLook', () => {
 			const context = setup();
 			context.look.setActive(true);
 			const replacement = new FakeLayer();
-			replacement.saturation = 0.8;
+			replacement.saturation = 1.3;
 			context.collection[0] = replacement;
 
 			context.camera.positionCartographic.height = 4_000_000;
 			context.frame();
-			expect(replacement.saturation).toBeLessThan(0.8);
+			expect(replacement.saturation).toBeLessThan(1.3);
 
 			context.look.setActive(false);
 			context.finishFade();
-			expect(replacement.saturation).toBe(0.8);
+			expect(replacement.saturation).toBe(1.3);
 		});
 
 		it('survives a scene built without a sky, a skybox, a sun, a moon or a globe', () => {

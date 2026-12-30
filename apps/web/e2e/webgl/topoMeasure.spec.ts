@@ -8,6 +8,7 @@ import {
 	expectReadyStage,
 	framesPass,
 	test,
+	unfoldControls,
 	type StageProbe
 } from './support/stage';
 
@@ -1319,6 +1320,7 @@ test.describe('@webgl @lifecycle topographic measurement layout', () => {
 			test.setTimeout(120_000);
 			await page.setViewportSize({ width: viewport.width, height: viewport.height });
 			await open(page, probe, CERRO_TORRE, { stageReady: false });
+			await unfoldControls(page);
 			await measure(page).click();
 			await expect(card(page)).toBeVisible();
 
@@ -1440,6 +1442,7 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 		test.setTimeout(150_000);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await open(page, probe, CERRO_TORRE, { stageReady: false });
+		await unfoldControls(page);
 		await measure(page).click();
 		await expect(card(page)).toContainText('Select the first point');
 		const frame = await frameOf(page);
@@ -1505,6 +1508,7 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 		test.setTimeout(120_000);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await open(page, probe, CERRO_TORRE, { stageReady: false });
+		await unfoldControls(page);
 		await measure(page).click();
 		const frame = await frameOf(page);
 		const a = { x: frame.x + frame.width * 0.3, y: frame.y + frame.height * 0.7 };
@@ -1533,7 +1537,9 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 		test.setTimeout(120_000);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await open(page, probe, CERRO_TORRE, { stageReady: false });
+		await unfoldControls(page);
 		await measure(page).click();
+		await unfoldControls(page);
 		await region(page).getByRole('button', { name: 'Move the map with one finger' }).click();
 		const frame = await frameOf(page);
 		const start = { x: frame.x + frame.width * 0.7, y: frame.y + frame.height * 0.6 };
@@ -1546,6 +1552,7 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 
 		await page.touchscreen.tap(frame.x + frame.width * 0.4, frame.y + frame.height * 0.7);
 		await expect(prompt(page)).toContainText('Select the next point');
+		await unfoldControls(page);
 		await expect(
 			region(page).getByRole('button', { name: 'Scroll the page with one finger' })
 		).toBeVisible();
@@ -1555,6 +1562,7 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 		test.setTimeout(120_000);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await open(page, probe, CERRO_TORRE, { stageReady: false });
+		await unfoldControls(page);
 		await measure(page).click();
 		const frame = await frameOf(page);
 		const at = { x: frame.x + frame.width * 0.3, y: frame.y + frame.height * 0.7 };

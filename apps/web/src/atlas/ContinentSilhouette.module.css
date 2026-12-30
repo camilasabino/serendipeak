@@ -1,0 +1,25 @@
+.silhouette {
+	flex: none;
+	width: 2.5rem;
+	height: 2.5rem;
+	overflow: visible;
+	fill: color-mix(in srgb, var(--sp-ochre) 28%, transparent);
+	stroke: color-mix(in srgb, var(--sp-ochre) 85%, transparent);
+	stroke-width: 2.6;
+	stroke-linejoin: round;
+}
+
+/* The longest names already break in two on a narrow sheet. */
+@container (max-width: 20rem) {
+	.silhouette {
+		width: 2rem;
+		height: 2rem;
+	}
+}
+
+@media (forced-colors: active) {
+	.silhouette {
+		fill: none;
+		stroke: currentColor;
+	}
+}

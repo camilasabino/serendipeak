@@ -15,8 +15,7 @@ describe('StageShell', () => {
 	it('shows the loader over the scene while the scene is loading', () => {
 		const html = render(new SceneStore());
 
-		expect(html).toContain('role="status"');
-		expect(html.indexOf('scene')).toBeLessThan(html.indexOf('role="status"'));
+		expect(html).toContain('data-stage-loader');
 	});
 
 	it.each([
@@ -28,18 +27,13 @@ describe('StageShell', () => {
 
 		const html = render(store);
 
-		expect(html).not.toContain('role="status"');
+		expect(html).not.toContain('data-stage-loader');
 		expect(html).toContain('scene');
 	});
 
 	it('holds an edge control inside the stage, after the scene and kept out of its inert part', () => {
 		const html = renderToStaticMarkup(
-			<StageShell
-				store={new SceneStore()}
-				label="Loading"
-				terrainHidden
-				edge={<button>Edge</button>}
-			>
+			<StageShell store={new SceneStore()} label="Loading" view="topo" edge={<button>Edge</button>}>
 				<p>scene</p>
 			</StageShell>
 		);
@@ -76,7 +70,7 @@ describe('StageShell', () => {
 
 	it('keeps the hidden 3D stage mounted, but unseen, unreachable and silent', () => {
 		const html = renderToStaticMarkup(
-			<StageShell store={new SceneStore()} label="Revealing..." overlay={<p>map</p>} terrainHidden>
+			<StageShell store={new SceneStore()} label="Revealing..." overlay={<p>map</p>} view="topo">
 				<p>scene</p>
 			</StageShell>
 		);
@@ -85,6 +79,30 @@ describe('StageShell', () => {
 		expect(html).toMatch(
 			/<div[^>]*inert=""[^>]*aria-hidden="true"[^>]*data-hidden=""[^>]*><p>scene/
 		);
+	});
+
+	it('has one loader, over either view, that waits for the one the reader is on', () => {
+		const show = (view: 'terrain' | 'topo', ready: boolean, mapPending: boolean) => {
+			const store = new SceneStore();
+			if (ready) store.setState({ status: 'ready' });
+
+			return renderToStaticMarkup(
+				<StageShell
+					store={store}
+					label="Preparing..."
+					overlay={<p>map</p>}
+					view={view}
+					mapPending={mapPending}
+				/>
+			);
+		};
+
+		expect(show('terrain', false, false).match(/data-stage-loader/g)).toHaveLength(1);
+		expect(show('terrain', true, true)).not.toContain('data-stage-loader');
+		expect(show('topo', false, false)).not.toContain('data-stage-loader');
+		const html = show('topo', false, true);
+		expect(html.match(/data-stage-loader/g)).toHaveLength(1);
+		expect(html.indexOf('<p>map</p>')).toBeLessThan(html.indexOf('data-stage-loader'));
 	});
 
 	it('shows the 3D stage untouched unless told otherwise', () => {

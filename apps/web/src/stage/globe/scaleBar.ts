@@ -16,9 +16,14 @@ export interface ScaleReading {
 }
 
 const NARROW_STAGE_PX = 560;
-export const WRAPPED_CREDITS_STAGE_PX = 380;
-const BOTTOM_PX = 40;
-const WRAPPED_CREDITS_BOTTOM_PX = 58;
+// Reading an elevation adds a source to the credits, which wraps the line on wider phones too.
+export const WRAPPED_CREDITS_STAGE_PX = 440;
+const BOTTOM_PX = 46;
+const WRAPPED_CREDITS_BOTTOM_PX = 72;
+// In line with the column of controls, which stands further in beside a floating sheet (56rem).
+export const WIDE_STAGE_PX = 896;
+const INSET_PX = 17;
+const WIDE_INSET_PX = 23;
 const MIN_METERS = 1;
 // Bounds the span the bar could cover, not the length picked: a system whose round steps are
 // coarser (2,000 mi is 3,219 km) must not lose its bar over ground where the other still has one.
@@ -32,7 +37,7 @@ export function scaleSpecForStage(stageWidth: number): ScaleSpec {
 	const measured = stageWidth > 0;
 	return {
 		maxWidthPx: measured && stageWidth < NARROW_STAGE_PX ? 88 : 120,
-		insetPx: 12,
+		insetPx: measured && stageWidth < WIDE_STAGE_PX ? INSET_PX : WIDE_INSET_PX,
 		bottomPx:
 			measured && stageWidth < WRAPPED_CREDITS_STAGE_PX ? WRAPPED_CREDITS_BOTTOM_PX : BOTTOM_PX
 	};

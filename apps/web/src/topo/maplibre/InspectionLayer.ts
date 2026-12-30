@@ -13,7 +13,7 @@ const EMPTY: GeoJsonData = { type: 'FeatureCollection', features: [] };
 /**
  * The place being inspected, drawn as one runtime GeoJSON point above the style's own layers, which
  * the published style never learns of. It is the measurement's disc, dark with a pale ring, so the
- * two tools mark a place alike and neither can be taken for the copper summit. The point is a
+ * two tools mark a place alike and neither can be taken for the summit's mark. The point is a
  * geographic position, so the map keeps it on the ground through every move of the camera, and
  * draws it at whichever copy of the world is on screen.
  */

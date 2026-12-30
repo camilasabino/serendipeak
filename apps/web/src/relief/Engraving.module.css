@@ -1,0 +1,53 @@
+/* Lit from the north-west, its summit off to the right of the name, and gone before the first letter. */
+.engraving {
+	--fade: linear-gradient(black 26%, rgb(0 0 0 / 22%) 58%, transparent 90%);
+
+	position: absolute;
+	z-index: -1;
+	inset: 0 0 auto;
+	height: 12.5rem;
+	overflow: hidden;
+	background: var(--sp-surface-base);
+	-webkit-mask-image: var(--fade);
+	mask-image: var(--fade);
+}
+
+/* Drawn pale on black: screened, only the strokes remain. */
+.engraving img {
+	position: absolute;
+	top: 5.25rem;
+	left: 64%;
+	width: 36rem;
+	max-width: none;
+	height: 36rem;
+	mix-blend-mode: screen;
+	transform: translate(-50%, -50%);
+}
+
+/* On a phone it keeps to the right of the name, which starts at the top of the sheet. */
+@media (max-width: 55.99rem) {
+	.engraving {
+		--fade:
+			linear-gradient(100deg, transparent 30%, black 85%),
+			linear-gradient(black 20%, transparent 75%);
+
+		inset: 0 0 0 auto;
+		width: min(100%, 26rem);
+		height: auto;
+		-webkit-mask-composite: source-in;
+		mask-composite: intersect;
+	}
+
+	.engraving img {
+		top: 2rem;
+		left: 62%;
+		width: 32rem;
+		height: 32rem;
+	}
+}
+
+@media (forced-colors: active) {
+	.engraving {
+		display: none;
+	}
+}

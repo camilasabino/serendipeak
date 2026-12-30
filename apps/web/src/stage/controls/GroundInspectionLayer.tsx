@@ -10,6 +10,7 @@ import { MapContextMenu } from '../../inspection/MapContextMenu';
 import { useCoordinateCopy } from '../../inspection/useCoordinateCopy';
 import { useUnitSystem } from '../../units/UnitPreferenceContext';
 import type { GroundInspection } from '../GroundInspection';
+import { focusStageControl } from './focusStageControl';
 import styles from './GroundInspectionLayer.module.css';
 import buttonStyles from './StageButton.module.css';
 import { TooltipSuppressionProvider } from './Tooltip';
@@ -55,7 +56,7 @@ export function GroundInspectionLayer({
 		}
 	}, [inspecting, focusRequestRef]);
 
-	const focusButton = () => buttonRef.current?.focus({ preventScroll: true });
+	const focusButton = () => focusStageControl(buttonRef.current, { preventScroll: true });
 	const closeMenu = (restoreFocus: boolean) => {
 		tool.contextMenu.close();
 		if (restoreFocus) {
@@ -86,7 +87,7 @@ export function GroundInspectionLayer({
 					onMarkCenter={() => setMissed(tool.inspectCenter() ? undefined : inspection)}
 					onDone={() => {
 						tool.stop();
-						buttonRef.current?.focus();
+						focusStageControl(buttonRef.current);
 					}}
 				/>
 			</TooltipSuppressionProvider>

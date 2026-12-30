@@ -41,6 +41,7 @@ afterEach(() => {
 function setup(
 	options: {
 		ionToken?: string;
+		clearArea?: { offsetLeft: number; offsetTop: number; offsetWidth: number };
 		target?: SceneTarget;
 		atlas?: AtlasView;
 		markers?: readonly AtlasMarker[];
@@ -60,6 +61,7 @@ function setup(
 	const mount = () =>
 		new StageBinding({
 			viewport: viewport as unknown as HTMLElement,
+			clearArea: options.clearArea as HTMLElement | undefined,
 			store,
 			ionToken: 'ionToken' in options ? options.ionToken : 'ion-token',
 			createScene: factory.createScene,
@@ -565,6 +567,27 @@ describe('StageBinding resize', () => {
 			{ width: 800, height: 500 },
 			{ width: 800, height: 600 }
 		]);
+	});
+
+	it('says what the sheet and the controls take of the stage, without calling it a resize', async () => {
+		const onStageResize = vi.fn();
+		const clearArea = { offsetLeft: 0, offsetTop: 116, offsetWidth: 380 };
+		const { factory, mount } = setup({ clearArea, onStageResize });
+		mount();
+		const scene = factory.resolve(0);
+		await flush();
+		const observer = FakeResizeObserver.instances[0]!;
+		expect([...observer.observed]).toContain(clearArea);
+
+		clearArea.offsetWidth = 800;
+		observer.fire();
+		observer.fire();
+
+		expect(scene.stages).toEqual([
+			{ width: 800, height: 500, coverRight: 420, controlsBottom: 116 },
+			{ width: 800, height: 500, coverRight: 0, controlsBottom: 116 }
+		]);
+		expect(onStageResize).not.toHaveBeenCalled();
 	});
 
 	it('keeps the latest size while the scene is still being created', async () => {

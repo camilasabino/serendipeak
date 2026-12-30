@@ -25,6 +25,8 @@ class FakeSurface implements IndicatorSurface {
 	readonly writes: string[] = [];
 	counts: number[] = [];
 	controls: ScreenBox[] = [];
+	cover = 0;
+	title: ScreenBox[] = [];
 	focus: string | undefined;
 	sizeOf = new Map<string, MarkSizes>(SLUGS.map((slug) => [slug, SIZES]));
 
@@ -38,6 +40,14 @@ class FakeSurface implements IndicatorSurface {
 
 	rootFontPixels() {
 		return 16;
+	}
+
+	coverRight() {
+		return this.cover;
+	}
+
+	titleRoom() {
+		return this.title;
 	}
 
 	focused() {
@@ -175,14 +185,58 @@ describe('IndicatorLayout', () => {
 				right: shown.left + 120,
 				bottom: shown.top + 44
 			};
-			for (const obstacle of [...surface.controls, footprint]) {
-				expect(
-					box.left < obstacle.right &&
-						obstacle.left < box.right &&
-						box.top < obstacle.bottom &&
-						obstacle.top < box.bottom
-				).toBe(false);
+			for (const obstacle of [...surface.controls, ...footprint]) {
+				expect(overlapping(box, obstacle)).toBe(false);
 			}
+		});
+
+		it('ends the view where a floating sheet begins', () => {
+			const { surface, layout } = setup();
+			surface.cover = 300;
+
+			layout.update(reading(ahead(800, 300), ahead(500, 200)));
+
+			const chip = surface.shown.get('el-plata') as Extract<MarkPosition, { mode: 'edge' }>;
+			expect(chip).toMatchObject({ mode: 'edge', edge: 'right' });
+			expect(chip.left + 120).toBeLessThanOrEqual(STAGE.width - 300);
+			expect(surface.shown.get('ojos-del-salado')?.mode).toBe('summit');
+		});
+
+		it('leaves the title its room at the edge, though a summit may stand in it', () => {
+			const { surface, layout } = setup();
+			surface.title = [{ left: 600, top: 200, right: 960, bottom: 420 }];
+
+			layout.update(reading(ahead(1500, 300), ahead(700, 300)));
+
+			const chip = surface.shown.get('el-plata') as Extract<MarkPosition, { mode: 'edge' }>;
+			const box = {
+				left: chip.left,
+				top: chip.top,
+				right: chip.left + 120,
+				bottom: chip.top + 44
+			};
+			expect(overlapping(box, surface.title[0]!)).toBe(false);
+			expect(surface.shown.get('ojos-del-salado')).toMatchObject({ mode: 'summit', x: 700 });
+		});
+
+		it('clears a column of controls along the edge on a small stage, rather than inward', () => {
+			const { surface, layout } = setup();
+			surface.controls = [{ left: 326, top: 100, right: 390, bottom: 330 }];
+
+			layout.update(
+				readingOf(
+					[
+						{ slug: 'el-plata', sighting: ahead(900, 300) },
+						{ slug: 'ojos-del-salado', sighting: { kind: 'unknown' } }
+					],
+					ahead(195, 200),
+					{ width: 390, height: 600 }
+				)
+			);
+
+			const chip = surface.shown.get('el-plata') as Extract<MarkPosition, { mode: 'edge' }>;
+			expect(chip.left + 120).toBeGreaterThan(326);
+			expect(chip.top).toBeGreaterThanOrEqual(330);
 		});
 
 		it('gives the nearest mountain the place when two point the same way', () => {
@@ -327,12 +381,8 @@ describe('IndicatorLayout', () => {
 			if (label) {
 				const left = 336.1 + label.dx;
 				const top = 162.3 + label.dy;
-				expect(
-					left < footprint.right &&
-						footprint.left < left + 110 &&
-						top < footprint.bottom &&
-						footprint.top < top + 32
-				).toBe(false);
+				const box = { left, top, right: left + 110, bottom: top + 32 };
+				expect(footprint.some((part) => overlapping(box, part))).toBe(false);
 			} else {
 				expect(surface.hidden.get('kangchenjunga')).toBe('covered');
 			}
@@ -634,7 +684,7 @@ describe('IndicatorLayout', () => {
 			}));
 			const footprint = summitMarkerFootprint({ x: 720, y: 353 }, 1440, 16);
 			for (const [index, box] of boxes.entries()) {
-				expect(overlapping(box, footprint)).toBe(false);
+				expect(footprint.some((part) => overlapping(box, part))).toBe(false);
 				for (const other of boxes.slice(index + 1)) {
 					expect(overlapping(box, other)).toBe(false);
 				}

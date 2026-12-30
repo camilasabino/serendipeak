@@ -13,32 +13,36 @@ import {
 	SUMMIT_MARKER_STYLE,
 	renderRatio,
 	rootFontPixels,
-	presentedPillMaxContentWidth,
+	signBoxes,
+	signMaxContentWidth,
 	type SummitMarker,
 	type SummitMarkerDisplay,
 	type SummitSprite,
 	type SummitSpriteSource
 } from '../marker';
+import type { ScreenBox } from '../atlasMarkers';
+import { runsUnder } from '../../stageBoxes';
 import type { CesiumModule } from './CesiumModule';
+import { onGround } from './onGround';
 
 const SUMMIT_MARKER_ID = 'summit-marker';
 const SUMMIT_LABEL_ID = 'summit-label';
 
 /**
- * The summit on stage: a disc at the summit and a pill naming it just above, both billboards
- * clamped to the terrain and faded out by distance exactly as the point and label they replace.
- * The depth test is left as it was, so a ridge in front still hides them.
+ * The summit on stage: a mark at the summit and a sign naming it on a leader just above, both
+ * billboards clamped to the terrain and faded out by distance. The depth test is left as Cesium has
+ * it, so a ridge in front still hides them.
  *
- * The pill words the elevation in the unit system set on this display; changing it redraws the
- * pill in place, keeping the old one on stage until the new one is ready. The disc is untouched.
+ * The sign words the elevation in the unit system set on this display; changing it redraws the
+ * sign in place, keeping the old one on stage until the new one is ready. The mark is untouched.
  *
- * The disc appears at once. The pill appears when its faces are ready, and only if the same
- * summit is still showing by then. It is drawn at every viewport size; long names are truncated to
- * the stage width.
+ * The mark appears at once. The sign appears when its faces are ready, and only if the same
+ * summit is still showing by then. It is drawn at every viewport size; long names are set smaller,
+ * then truncated, to fit the stage's width.
  *
- * The reader may hide the summit marker. Hiding takes the disc and the pill off the stage but keeps
+ * The reader may hide the summit marker. Hiding takes the mark and the sign off the stage but keeps
  * the summit being presented, so showing it again, or a mountain presented while hidden, draws
- * the same disc and pill as if it had never been hidden. Nothing here touches the camera.
+ * them as if it had never been hidden. Nothing here touches the camera.
  */
 export class SummitMarkers implements SummitMarkerDisplay {
 	private readonly heightReference: HeightReference;
@@ -48,11 +52,16 @@ export class SummitMarkers implements SummitMarkerDisplay {
 	private units: UnitSystem = DEFAULT_UNIT_SYSTEM;
 	private locale: Locale = DEFAULT_LOCALE;
 	private visible = true;
+	/** The sign's plate as drawn, without the room its image keeps for the shadow. */
+	private plateWidth: number | undefined;
+	private signAway = false;
 
 	constructor(
 		private readonly cesium: CesiumModule,
 		private readonly viewer: Viewer,
-		private readonly sprites: SummitSpriteSource
+		private readonly sprites: SummitSpriteSource,
+		/** A sign just drawn may already stand under a control. */
+		private readonly signDrawn: () => void = () => {}
 	) {
 		this.heightReference = cesium.HeightReference.CLAMP_TO_TERRAIN;
 		this.distance = new cesium.DistanceDisplayCondition(0, SUMMIT_MARKER_STYLE.maxDistanceMeters);
@@ -68,8 +77,8 @@ export class SummitMarkers implements SummitMarkerDisplay {
 		);
 
 		this.current = { marker, position };
-		this.drawDisc(position);
-		this.syncPill();
+		this.drawMark(position);
+		this.syncSign();
 	}
 
 	/** Idempotent. Hidden, a summit is still presented; it is just not drawn. */
@@ -83,12 +92,12 @@ export class SummitMarkers implements SummitMarkerDisplay {
 			return;
 		}
 		if (next) {
-			this.drawDisc(this.current.position);
-			this.syncPill();
+			this.drawMark(this.current.position);
+			this.syncSign();
 			return;
 		}
 
-		// A pill still being drawn must not land on a stage that has been cleared.
+		// A sign still being drawn must not land on a stage that has been cleared.
 		this.generation += 1;
 		this.removeEntities();
 	}
@@ -98,7 +107,7 @@ export class SummitMarkers implements SummitMarkerDisplay {
 			return;
 		}
 		this.units = system;
-		this.redrawPill();
+		this.redrawSign();
 	}
 
 	setLocale(locale: Locale): void {
@@ -106,12 +115,44 @@ export class SummitMarkers implements SummitMarkerDisplay {
 			return;
 		}
 		this.locale = locale;
-		this.redrawPill();
+		this.redrawSign();
 	}
 
-	private redrawPill(): void {
+	/**
+	 * Hides the sign while it would run under any of `boxes`, the stage's controls and panels; the
+	 * mark on the summit never gives way. Returns what stays drawn, relative to the canvas.
+	 */
+	giveWay(boxes: readonly ScreenBox[]): ScreenBox[] {
+		if (!this.current || !this.visible || this.viewer.isDestroyed()) {
+			return [];
+		}
+		const { scene, entities } = this.viewer;
+		const at = this.cesium.SceneTransforms.worldToWindowCoordinates(
+			scene,
+			onGround(this.cesium, scene.globe, this.current.position)
+		);
+		if (!at) {
+			return [];
+		}
+		const { plate, stem, mark } = signBoxes(at, this.plateWidth ?? 0);
+		const sign = entities.getById(SUMMIT_LABEL_ID);
+		if (!sign || this.plateWidth === undefined) {
+			return [mark];
+		}
+
+		const away = runsUnder(plate, boxes, this.signAway);
+		if (away !== this.signAway) {
+			this.signAway = away;
+			sign.show = !away;
+			scene.requestRender();
+		}
+
+		return away ? [mark] : [plate, stem];
+	}
+
+	private redrawSign(): void {
 		if (this.visible && this.current && !this.viewer.isDestroyed()) {
-			this.drawPill(this.current);
+			this.drawSign(this.current);
 		}
 	}
 
@@ -123,24 +164,24 @@ export class SummitMarkers implements SummitMarkerDisplay {
 	}
 
 	/**
-	 * Redraws the disc and the pill for the stage's current pixel density, after it changed. The old
-	 * pill stays until the new one is ready, so nothing blinks.
+	 * Redraws the mark and the sign for the stage's current pixel density, after it changed. The old
+	 * sign stays until the new one is ready, so nothing blinks.
 	 */
 	redrawForDensity(): void {
 		if (!this.current || !this.visible || this.viewer.isDestroyed()) {
 			return;
 		}
 
-		this.drawDisc(this.current.position);
-		this.drawPill(this.current);
+		this.drawMark(this.current.position);
+		this.drawSign(this.current);
 	}
 
-	private drawDisc(position: Cartesian3): void {
+	private drawMark(position: Cartesian3): void {
 		if (!this.visible || this.viewer.isDestroyed()) {
 			return;
 		}
 
-		const sprite = this.sprites.disc(renderRatio(this.viewer.scene.canvas));
+		const sprite = this.sprites.mark(renderRatio(this.viewer.scene.canvas));
 		const shown = this.viewer.entities.getById(SUMMIT_MARKER_ID)?.billboard;
 		if (shown) {
 			this.setImage(shown, sprite);
@@ -176,7 +217,7 @@ export class SummitMarkers implements SummitMarkerDisplay {
 		}
 	}
 
-	private syncPill(): void {
+	private syncSign(): void {
 		this.generation += 1;
 		if (this.viewer.isDestroyed()) {
 			return;
@@ -187,16 +228,16 @@ export class SummitMarkers implements SummitMarkerDisplay {
 			return;
 		}
 
-		this.drawPill(this.current);
+		this.drawSign(this.current);
 	}
 
-	// Asks for the pill in the current unit; whichever request is newest is the only one that lands.
-	private drawPill({ marker, position }: { marker: SummitMarker; position: Cartesian3 }): void {
+	// Asks for the sign in the current unit; whichever request is newest is the only one that lands.
+	private drawSign({ marker, position }: { marker: SummitMarker; position: Cartesian3 }): void {
 		this.generation += 1;
 		const { canvas } = this.viewer.scene;
-		const maxContentWidth = presentedPillMaxContentWidth(canvas.clientWidth, rootFontPixels());
+		const maxContentWidth = signMaxContentWidth(canvas.clientWidth, rootFontPixels());
 
-		void this.showPill(
+		void this.showSign(
 			marker.name,
 			formatElevation(marker.elevationMeters, this.units, this.locale),
 			position,
@@ -206,7 +247,7 @@ export class SummitMarkers implements SummitMarkerDisplay {
 		);
 	}
 
-	private async showPill(
+	private async showSign(
 		name: string,
 		elevation: string,
 		position: Cartesian3,
@@ -216,15 +257,16 @@ export class SummitMarkers implements SummitMarkerDisplay {
 	): Promise<void> {
 		let sprite;
 		try {
-			sprite = await this.sprites.summitPill(name, elevation, ratio, maxContentWidth);
+			sprite = await this.sprites.sign(name, elevation, ratio, maxContentWidth);
 		} catch {
-			// The page names the mountain in text, so the stage keeps the disc alone rather than fail.
+			// The page names the mountain in text, so the stage keeps the mark alone rather than fail.
 			return;
 		}
 		if (generation !== this.generation || this.viewer.isDestroyed()) {
 			return;
 		}
 
+		this.plateWidth = sprite.width - 2 * sprite.bottomInset;
 		const { Cartesian2, VerticalOrigin } = this.cesium;
 		const offset: Cartesian2 = new Cartesian2(
 			0,
@@ -235,11 +277,13 @@ export class SummitMarkers implements SummitMarkerDisplay {
 		if (shown) {
 			this.setImage(shown, sprite);
 			shown.pixelOffset = new this.cesium.ConstantProperty(offset);
+			this.signDrawn();
 			return;
 		}
 
 		this.viewer.entities.add({
 			id: SUMMIT_LABEL_ID,
+			show: !this.signAway,
 			position,
 			billboard: {
 				image: sprite.image,
@@ -251,5 +295,6 @@ export class SummitMarkers implements SummitMarkerDisplay {
 				distanceDisplayCondition: this.distance
 			}
 		});
+		this.signDrawn();
 	}
 }
