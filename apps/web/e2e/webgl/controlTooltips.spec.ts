@@ -257,7 +257,8 @@ test.describe('@webgl control tooltips on touch', () => {
 
 	test('never open on a tap, which still activates the control', async ({ page, request }) => {
 		await openAtlas(page, request);
-		await unfoldControls(page);
+		await unfoldControls(page, 'tap');
+		await expect(shownTooltips(page)).toHaveCount(0);
 
 		await control(page, 'Hide mountain markers').tap();
 
@@ -387,6 +388,7 @@ test.describe('@webgl navigation guide tabs', () => {
 		}) => {
 			await page.setViewportSize(size);
 			await openAtlas(page, request);
+			await unfoldControls(page);
 			await control(page, 'How to navigate').click();
 
 			for (const name of ['Mouse', 'Touch', 'Controls']) {
@@ -445,7 +447,7 @@ test.describe('@webgl navigation guide on touch', () => {
 
 	test('opens on the Touch tab', async ({ page, request }) => {
 		await openAtlas(page, request);
-		await unfoldControls(page);
+		await unfoldControls(page, 'tap');
 
 		await control(page, 'How to navigate').tap();
 

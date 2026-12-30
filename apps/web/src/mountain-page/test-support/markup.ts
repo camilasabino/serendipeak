@@ -38,10 +38,14 @@ export function anchorsOf(html: string): Anchor[] {
 }
 
 // A live region has to exist before it has anything to say, so an empty one is not a defect.
-export function hasEmptyElement(html: string): boolean {
+export function emptyElementsOf(html: string): string[] {
 	const withoutGraphics = html
 		.replace(/<svg[\s\S]*?<\/svg>/g, '[graphic]')
 		.replace(/<(\w+)\s[^>]*aria-live="polite"[^>]*>\s*<\/\1>/g, '');
 
-	return /<(\w+)(?:\s[^>]*)?>\s*<\/\1>/.test(withoutGraphics);
+	return [...withoutGraphics.matchAll(/<(\w+)(?:\s[^>]*)?>\s*<\/\1>/g)].map(([element]) => element);
+}
+
+export function hasEmptyElement(html: string): boolean {
+	return emptyElementsOf(html).length > 0;
 }
