@@ -37,7 +37,7 @@
   <a href="https://app.codecov.io/gh/camilasabino/serendipeak/flags"><img alt="Cobertura web" src="https://img.shields.io/codecov/c/github/camilasabino/serendipeak/main?flag=web&label=Web" /></a>
 </p>
 
-![El Atlas de SerendiPeak: un globo 3D con marcadores de montañas y el selector Globo / Topo, junto a un panel con los controles de filtro y orden y la lista de continentes](docs/media/atlas.webp)
+![El Atlas de SerendiPeak: un globo 3D con marcadores de montañas y el selector 3D / Topo, junto a un panel con los controles de filtro y orden y la lista de continentes](docs/media/atlas.webp)
 
 ## Qué ofrece
 
@@ -46,14 +46,14 @@ Cada día el sitio destaca una montaña de un catálogo curado, como invitación
 - **Descubre la montaña del día.** Una selección diaria, elegida según la fecha UTC, común a todos los visitantes y conservada entre reinicios.
 - **Vuelve a los descubrimientos anteriores.** Cada montaña del día se conserva para siempre en un archivo cronológico en [/discoveries](https://serendipeak.com/discoveries), agrupado por mes y enlazado con la página de cada montaña.
 - **Explora otra montaña.** Un botón, presente en la página de hoy y en la de cada montaña, lleva a una montaña elegida al azar. La búsqueda, el Atlas y las montañas cercanas conducen a montañas concretas.
-- **Recorre el Atlas.** Todas las montañas publicadas están en [/atlas](https://serendipeak.com/atlas), sobre un globo 3D o, con el selector **Globo / Topo**, sobre un mapa topográfico que agrupa en un conteo las montañas demasiado próximas para distinguirlas. Explora por continente, cordillera y subcordillera, filtra por país, rango de altitud o cordillera, y ordena por nombre o altitud. La lista, el globo y el mapa muestran el mismo conjunto; al elegir un continente, país o cordillera también se encuadra, y el mapa conserva la vista mientras se visita una montaña y se regresa.
+- **Recorre el Atlas.** Todas las montañas publicadas están en [/atlas](https://serendipeak.com/atlas), sobre un globo 3D o, con el selector **3D / Topo**, sobre un mapa topográfico que agrupa en un conteo las montañas demasiado próximas para distinguirlas. Explora por continente, cordillera y subcordillera, filtra por país, rango de altitud o cordillera, y ordena por nombre o altitud. La lista, el globo y el mapa muestran el mismo conjunto; al elegir un continente, país o cordillera también se encuadra, y el mapa conserva la vista mientras se visita una montaña y se regresa.
 - **Busca por nombre.** Encuentra una montaña desde cualquier página, sin distinguir mayúsculas ni acentos. La búsqueda se puede manejar con el teclado y anuncia sus resultados.
 - **Explora el terreno en 3D.** Una escena de CesiumJS se abre en un punto de vista curado para cada montaña, con zoom, restablecimiento, pantalla completa, brújula, barra de escala y una órbita de 360° alrededor de la cumbre. Los marcadores se pueden ocultar, **Cómo navegar** explica el mouse, el tacto y los controles, y quienes prefieren reducir el movimiento obtienen desplazamientos directos en lugar de vuelos animados.
-- **Lee la topografía.** El selector **3D / Topo** cambia el terreno por un mapa interactivo centrado en la cumbre, con curvas de nivel, relieve sombreado, glaciares, elementos cartografiados y una leyenda. **Ver el entorno** encuadra la cumbre junto con los picos cercanos que resulta útil incluir, cuando los hay. La elección se mantiene entre las montañas y el Atlas, donde 3D equivale a Globo; una visita nueva comienza en 3D.
+- **Lee la topografía.** El selector **3D / Topo** cambia el terreno por un mapa interactivo centrado en la cumbre, con curvas de nivel, relieve sombreado, glaciares, elementos cartografiados y una leyenda. **Ver el entorno** encuadra la cumbre junto con los picos cercanos que resulta útil incluir, cuando los hay. La elección se mantiene entre las montañas y el Atlas, donde la vista 3D es un globo; una visita nueva comienza en 3D.
 - **Inspecciona un punto.** **Información del punto**, en el terreno o el mapa de una montaña, da las coordenadas WGS 84 de un lugar, con un botón para copiarlas, y una altitud aproximada del terreno procedente de Mapterhorn, que es una estimación y no la altitud publicada de la montaña. El clic derecho ofrece **Información de este punto** y **Copiar coordenadas**.
 - **Mide distancias.** En el mapa topográfico de una montaña, **Medir distancia** suma las líneas rectas entre los puntos marcados. Sirve únicamente para la orientación geográfica: el total no es una distancia a pie ni por sendero, nada se ajusta a los caminos, y SerendiPeak no ofrece rutas, navegación, archivos GPX ni recorridos guardados. No debe usarse para orientarse en el terreno.
 - **Sigue las montañas cercanas.** La página de una montaña termina con hasta tres otras montañas a menos de 1000 km de la cumbre, de la más cercana a la más lejana, con distancias aproximadas en línea recta. Las mismas vecinas se marcan en la escena 3D y en el mapa topográfico, y se señala su dirección cuando quedan fuera de la vista, de modo que una montaña lleva a la siguiente.
-- **Deja espacio para la vista.** En pantallas anchas, los detalles de la montaña o el panel del Atlas se pueden contraer, y el escenario también se puede ver en pantalla completa.
+- **Deja espacio para la vista.** En pantallas anchas, los detalles de la montaña o el panel del Atlas se pueden contraer, los detalles de la montaña también se pueden ampliar para leer, y el escenario se puede ver en pantalla completa.
 - **Elige las unidades.** Cambia entre sistema métrico e imperial desde el encabezado; las altitudes, los marcadores, las barras de escala y los rangos de altitud del Atlas se ajustan, y la elección se recuerda en el navegador.
 - **Comprende la geografía.** Consulta la altitud, las coordenadas, el continente, los países y la jerarquía de regiones de la montaña, con un resumen breve y, cuando existe, una descripción más extensa que se despliega en el mismo lugar.
 - **Mira la montaña más allá del mapa.** Observa una fotografía real con su autor, licencia y fuente.
@@ -61,13 +61,15 @@ Cada día el sitio destaca una montaña de un catálogo curado, como invitación
 
 ![Página de SerendiPeak sobre el K2: una escena de terreno 3D de la montaña con marcadores de picos vecinos y el selector 3D / Topo, junto a un panel con su altitud, región, fotografía y perfil](docs/media/mountain-view.webp)
 
+![Página de SerendiPeak sobre el Aconcagua con el panel de detalles ampliado: el terreno 3D de la cumbre junto a su fotografía, su perfil, el resumen y la descripción](docs/media/mountain-view-details.webp)
+
 La experiencia pública está abierta sin necesidad de una cuenta y se adapta a pantallas pequeñas:
 
 <p align="center">
   <img src="docs/media/mountain-view-mobile.webp" alt="SerendiPeak en una ventana de 390 px de ancho: la escena 3D del Fitz Roy con sus controles y el selector 3D / Topo, sobre el nombre, la altitud y la ubicación de la montaña" width="260" />
 </p>
 
-<sub>Créditos de las capturas de pantalla. Terreno: Cesium World Terrain (data available from the U.S. Geological Survey, © CGIAR-CSI, produced using Copernicus data and information funded by the European Union - EU-DEM layers, data available from Land Information New Zealand, data available from data.gov.uk, data courtesy Geoscience Australia). Imágenes: Cesium World Imagery (© 2026 Microsoft Corporation, © Mapbox, © Maxar, ©CNES (2026) Distribution Airbus DS, Earthstar Geographics SIO), ambos transmitidos a través de Cesium ion. Fotografía: K2 de Zacharie Grossen, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0). Dibujos del relieve y perfil: [Mapterhorn](https://mapterhorn.com/attribution). Créditos y condiciones en [docs/media/README.md](docs/media/README.md#credits-and-rights).</sub>
+<sub>Créditos de las capturas de pantalla. Terreno: Cesium World Terrain (data available from the U.S. Geological Survey, © CGIAR-CSI, produced using Copernicus data and information funded by the European Union - EU-DEM layers, data available from Land Information New Zealand, data available from data.gov.uk, data courtesy Geoscience Australia). Imágenes: Cesium World Imagery (© 2026 Microsoft Corporation, © Mapbox, © Maxar, ©CNES (2026) Distribution Airbus DS, Earthstar Geographics SIO), ambos transmitidos a través de Cesium ion. Fotografías: K2 de Zacharie Grossen, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0); Aconcagua de Jorge Díaz, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0). Dibujos del relieve y perfil: [Mapterhorn](https://mapterhorn.com/attribution). Créditos y condiciones en [docs/media/README.md](docs/media/README.md#credits-and-rights).</sub>
 
 ## Flujo de trabajo editorial
 
