@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { fixture, resetStub, stubRequests } from '../ssr/support';
 
 interface Named {
@@ -319,6 +319,27 @@ async function openMountainFromAtlas(page: Page, group: string, name: string) {
 	await expect(mountainHeading(page, name)).toBeVisible();
 }
 
+// Playwright can miss the first commit of a tab that a modified click opens, and then never announces
+// that tab. The browser lists it either way, so the other tabs of the context are read from there.
+async function watchOtherTabs(context: BrowserContext, page: Page) {
+	const { targetInfo: own } = await (
+		await context.newCDPSession(page)
+	).send('Target.getTargetInfo');
+	const browser = await context.browser()!.newBrowserCDPSession();
+
+	return async () => {
+		const { targetInfos } = await browser.send('Target.getTargets');
+		return targetInfos
+			.filter(
+				(target) =>
+					target.type === 'page' &&
+					target.browserContextId === own.browserContextId &&
+					target.targetId !== own.targetId
+			)
+			.map((target) => target.url);
+	};
+}
+
 test.describe('@nogl Atlas history', () => {
 	test('Atlas, Mountain, Back to atlas steps back: no second atlas entry, Back leaves the atlas', async ({
 		page
@@ -441,14 +462,12 @@ test.describe('@nogl Atlas history', () => {
 		await openAtlasFromHome(page);
 		await openMountainFromAtlas(page, 'Europe', OLYMPUS.name);
 
-		const [opened] = await Promise.all([
-			context.waitForEvent('page'),
-			backToAtlas(page).click({ modifiers: ['ControlOrMeta'] })
-		]);
+		const otherTabs = await watchOtherTabs(context, page);
 
+		await backToAtlas(page).click({ modifiers: ['ControlOrMeta'] });
+
+		await expect.poll(otherTabs).toEqual([expect.stringMatching(/\/atlas$/)]);
 		await expect(page).toHaveURL(new RegExp(`/mountains/${OLYMPUS.slug}$`));
-		await expect(opened).toHaveURL(/\/atlas$/);
-		await opened.close();
 	});
 
 	test('a reloaded mountain page offers no way back rather than guess what is below', async ({
