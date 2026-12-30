@@ -5,7 +5,7 @@
 	z-index: 1;
 	top: var(--stage-top);
 	left: calc((100% - var(--stage-cover, 0px)) / 2);
-	width: min(16.5rem, 100% - var(--stage-cover, 0px) - 19rem);
+	width: min(13.2rem, 100% - var(--stage-cover, 0px) - 19rem);
 	color: var(--sp-text);
 	font-family: var(--sp-face-ui);
 	line-height: 1;
@@ -134,7 +134,7 @@
 		right: var(--stage-switch, 8.35rem);
 		left: 3.85rem;
 		width: auto;
-		max-width: 16.5rem;
+		max-width: 13.2rem;
 		margin-inline: auto;
 		transform: none;
 	}
