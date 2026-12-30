@@ -183,7 +183,7 @@
 	div.card {
 		--panel-gap: var(--sp-space-1h);
 
-		width: 14.5rem;
+		width: 14rem;
 		padding: var(--sp-space-2h) var(--sp-space-3);
 	}
 

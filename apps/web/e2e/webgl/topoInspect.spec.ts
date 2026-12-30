@@ -346,15 +346,16 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 		page,
 		probe
 	}) => {
-		// The smallest desktop leaves the neighbour's chip no room beside the open card.
-		await page.setViewportSize({ width: 1280, height: 720 });
 		await openTopo(page, probe, MONT_BLANC);
 		await expect(region(page).locator('[data-nearby-slug]').first()).toBeAttached();
 		await inspect(page).click();
 		const middle = await middleOf(page);
 		await page.mouse.click(middle.x - 120, middle.y + 80);
+		await expect(inspectionCard(page)).toContainText('WGS 84');
 
-		await region(page).locator('[data-nearby-slug="matterhorn"]').first().click({ force: true });
+		const neighbour = region(page).locator('[data-nearby-slug="matterhorn"]').first();
+		await expect(neighbour).toBeVisible();
+		await neighbour.click({ force: true });
 		await expect(page).toHaveURL(/\/mountains\/matterhorn/);
 		const topo = page.getByRole('button', { name: 'Topo map' });
 		if ((await topo.getAttribute('aria-pressed')) !== 'true') {
@@ -364,6 +365,28 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 
 		await expect(inspect(page)).toHaveAttribute('aria-pressed', 'false');
 		await expect(inspectionCard(page)).toHaveCount(0);
+	});
+
+	test('a neighbour the card leaves no room is hidden until the card closes', async ({
+		page,
+		probe
+	}) => {
+		// Narrow enough for the card to reach over where the neighbour's chip sits.
+		await page.setViewportSize({ width: 900, height: 600 });
+		await openTopo(page, probe, MONT_BLANC);
+		const neighbour = region(page).locator('[data-nearby-slug="matterhorn"]').first();
+		await expect(neighbour).toBeVisible();
+
+		await inspect(page).click();
+		const middle = await middleOf(page);
+		await page.mouse.click(middle.x - 120, middle.y + 80);
+		await expect(neighbour).toHaveAttribute('data-hidden', 'no-room');
+		await expect(neighbour).toBeHidden();
+
+		await done(inspectionCard(page)).click();
+		await expect(inspectionCard(page)).toHaveCount(0);
+		await expect(neighbour).toBeVisible();
+		await expect(neighbour).not.toHaveAttribute('data-hidden');
 	});
 
 	test('returning to 3D takes the card, the marker and the map with it', async ({
