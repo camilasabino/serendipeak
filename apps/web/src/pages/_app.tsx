@@ -16,6 +16,7 @@ import { browserPreferenceStorage } from '../preferenceStorage';
 import '../shell/fontFallbacks.css';
 import '../shell/fonts.css';
 import '../shell/tokens.css';
+import '../shell/panelTransition.css';
 import { TransitionCoordinator } from '../stage/TransitionCoordinator';
 import { TransitionCoordinatorProvider } from '../stage/TransitionCoordinatorContext';
 import { UnitPreferenceProvider } from '../units/UnitPreferenceContext';

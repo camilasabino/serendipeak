@@ -346,6 +346,8 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 		page,
 		probe
 	}) => {
+		// The smallest desktop leaves the neighbour's chip no room beside the open card.
+		await page.setViewportSize({ width: 1280, height: 720 });
 		await openTopo(page, probe, MONT_BLANC);
 		await expect(region(page).locator('[data-nearby-slug]').first()).toBeAttached();
 		await inspect(page).click();

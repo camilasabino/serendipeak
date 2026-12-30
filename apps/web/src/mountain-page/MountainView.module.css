@@ -221,15 +221,15 @@
 
 /* On a phone, sharing sits on the photograph, so the name has the whole line; without one, beside the name. */
 @media (max-width: 39.99rem) {
-	.page:has(> section > figure) {
+	.page:has(> section > div > figure) {
 		--share-room: 0px;
 	}
 
-	.page:has(> section > figure) > section {
+	.page:has(> section > div > figure) > section {
 		grid-row: 3;
 	}
 
-	.page:has(> section > figure) .runhead {
+	.page:has(> section > div > figure) .runhead {
 		z-index: 1;
 		grid-row: 3;
 		align-self: start;
@@ -238,7 +238,7 @@
 		padding-top: 1.6rem;
 	}
 
-	.page:has(> section > figure) .runhead a {
+	.page:has(> section > div > figure) .runhead a {
 		padding: 0 var(--sp-space-4) 0 var(--sp-space-3);
 		border-radius: var(--sp-radius-full);
 		background: var(--sp-chip);

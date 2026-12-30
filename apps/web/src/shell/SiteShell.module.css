@@ -1,3 +1,11 @@
+/* Registered so that scripts read a length: a widened sheet's cover is a math expression, which an
+   unregistered custom property would hand back unresolved. */
+@property --stage-cover {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
+
 .shell {
 	display: flex;
 	flex-direction: column;
@@ -19,6 +27,13 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: auto minmax(0, 1fr) auto;
+	}
+
+	/* A widened sheet takes about half the window, and no less than its two columns need where the
+	   stage keeps room for its controls beside them. */
+	.split[data-details-width='expanded'] {
+		--sp-measure-cover: max(50vw, min(36rem, 100vw - 28rem));
+		--sp-measure-sheet: calc(var(--sp-measure-cover) - 1.25rem);
 	}
 
 	/* A closed sheet covers nothing. It keeps its width and its scroll offset

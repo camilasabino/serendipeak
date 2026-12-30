@@ -1,0 +1,48 @@
+/* The details sheet changing its width, or going and coming: see panelWidthChange.ts. The names
+   exist only while it does, so no other transition picks these elements up. */
+html[data-panel-transition] #stage-details {
+	view-transition-name: details-sheet;
+}
+
+html[data-panel-transition] [data-panel-edge] {
+	view-transition-name: details-edge;
+}
+
+html[data-panel-transition]::view-transition-group(*),
+html[data-panel-transition]::view-transition-old(*),
+html[data-panel-transition]::view-transition-new(*) {
+	animation-duration: var(--sp-duration-back);
+	animation-timing-function: var(--sp-ease-out);
+}
+
+/* The sheet is not stretched between its two widths: each picture keeps its size, and the edge that
+   moves uncovers it. */
+html[data-panel-transition]::view-transition-old(details-sheet),
+html[data-panel-transition]::view-transition-new(details-sheet) {
+	width: 100%;
+	height: 100%;
+	overflow: clip;
+	object-fit: none;
+	object-position: left top;
+}
+
+/* Closing and opening have only one of the two pictures: it leaves or arrives by the window's side. */
+html[data-panel-transition]::view-transition-old(details-sheet):only-child {
+	animation-name: panel-leave;
+}
+
+html[data-panel-transition]::view-transition-new(details-sheet):only-child {
+	animation-name: panel-arrive;
+}
+
+@keyframes panel-leave {
+	to {
+		transform: translateX(100%);
+	}
+}
+
+@keyframes panel-arrive {
+	from {
+		transform: translateX(100%);
+	}
+}

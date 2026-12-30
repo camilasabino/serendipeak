@@ -38,6 +38,8 @@
 	--sp-selection: color-mix(in srgb, var(--sp-ochre) 35%, transparent);
 	--sp-divider: color-mix(in srgb, var(--sp-snow) 13%, transparent);
 	--sp-divider-strong: color-mix(in srgb, var(--sp-snow) 40%, transparent);
+	/* The edge of a control that stands on open terrain. */
+	--sp-divider-edge: color-mix(in srgb, var(--sp-snow) 62%, transparent);
 
 	/* font */
 	--sp-face-ui: 'Archivo SP', 'Archivo Fallback', 'Helvetica Neue', Arial, sans-serif;
@@ -110,9 +112,13 @@
 
 	/* measure */
 	--sp-measure-control: 2.75rem;
+	/* The compass and the mode switch are drawn shorter than a button; what is pressed keeps 44 px. */
+	--sp-measure-instrument: 2.5rem;
 	--sp-measure-header: 3.5rem;
 	--sp-measure-sheet: 400px;
 	--sp-measure-sheet-narrow: 320px;
+	/* The sheet's own width, still known inside a page that has widened it. */
+	--sp-measure-sheet-usual: var(--sp-measure-sheet);
 	--sp-measure-cover: 420px;
 	--sp-measure-gutter: 1.375rem;
 
@@ -129,6 +135,13 @@
 	--sp-accent-hover: var(--sp-glacier-dark);
 	--sp-link-on-stage: var(--sp-glacier-light);
 	--sp-link-on-stage-hover: var(--sp-paper-bright);
+}
+
+/* A mouse needs less room than a finger. */
+@media (min-width: 56rem) and (pointer: fine) {
+	:root {
+		--sp-measure-instrument: 2.25rem;
+	}
 }
 
 @media (min-width: 56rem) and (max-width: 80rem) {

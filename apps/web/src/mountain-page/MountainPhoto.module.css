@@ -103,6 +103,23 @@
 	}
 }
 
+/* Beside the text, in a widened sheet, it is a framed column like any other. */
+@media (min-width: 56rem) {
+	@container (min-width: 32rem) {
+		:global([data-details-width='expanded'] main[data-signed-stage]) .photo {
+			margin: var(--sp-space-4h) 0 0;
+		}
+
+		:global([data-details-width='expanded'] main[data-signed-stage]) .frame {
+			border-radius: var(--sp-radius-m);
+		}
+
+		:global([data-details-width='expanded'] main[data-signed-stage]) .photo figcaption {
+			margin-inline: 0;
+		}
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.frame img,
 	.mark {

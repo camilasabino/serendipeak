@@ -107,15 +107,16 @@ test.describe('@nogl Explore another in the sheet', () => {
 			.getByRole('link')
 			.first();
 
-		for (const [width, height, stacked] of [
+		// Only on a phone does Explore come first: in two columns the nearby mountains close one of them.
+		for (const [width, height, exploreFirst] of [
 			[1440, 900, false],
 			[390, 844, true],
-			[768, 1024, true],
+			[768, 1024, false],
 			[1280, 440, false],
 			[1440, 900, false]
 		] as const) {
 			await page.setViewportSize({ width, height });
-			const [first, second] = stacked ? [explore(page), nearest] : [nearest, explore(page)];
+			const [first, second] = exploreFirst ? [explore(page), nearest] : [nearest, explore(page)];
 
 			// The page hears of the new width a frame after the window does.
 			await expect(async () => {

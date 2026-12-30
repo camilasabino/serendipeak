@@ -32,9 +32,9 @@ function accessibleNameOf({ attributes, text }: Anchor): string {
 
 // Search, the menu button the narrow header shows, and the two unit buttons.
 const HEADER_BUTTONS = ['Search mountains', 'Menu', 'm', 'ft'];
-// The stage's switch between the 3D terrain and the topographic map, and the edge control that opens
-// and closes the details sheet, on every mountain page.
-const STAGE_VIEW_BUTTONS = ['3D', 'Topo', 'Mountain details'];
+// The stage's switch between the 3D terrain and the topographic map, and the edge controls that open
+// and close the details sheet and widen it, on every mountain page.
+const STAGE_VIEW_BUTTONS = ['3D', 'Topo', 'Mountain details', 'Wide panel'];
 
 const permalink: PageModel = { kind: 'mountain', mountain };
 const dailyModel: PageModel = { kind: 'daily', daily };
@@ -106,6 +106,7 @@ describe('AppFrame details toggle', () => {
 		expect(html).toContain('aria-controls="stage-details"');
 		expect(html).toContain('aria-expanded="true"');
 		expect(html).not.toContain('data-details');
+		expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*>(?:(?!<\/button>)[^])*Wide panel/);
 	});
 
 	it('offers nothing to close on a page without a stage', () => {

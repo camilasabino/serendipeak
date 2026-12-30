@@ -52,6 +52,9 @@ interface StageLayoutProps {
 	detailsCollapsed?: boolean;
 	/** Offers the edge control, for the sheet this page has beside the stage. */
 	onDetailsToggle?: () => void;
+	detailsExpanded?: boolean;
+	/** Offers to widen the sheet, where the sheet has a wider layout. */
+	onDetailsWidthToggle?: () => void;
 	children: ReactNode;
 }
 
@@ -77,6 +80,8 @@ export function StageLayout({
 	nearby = NO_NEARBY,
 	detailsCollapsed = false,
 	onDetailsToggle,
+	detailsExpanded = false,
+	onDetailsWidthToggle,
 	children
 }: StageLayoutProps) {
 	const coordinator = useTransitionCoordinator();
@@ -208,6 +213,8 @@ export function StageLayout({
 											context={onAtlas ? 'atlas' : 'mountain'}
 											collapsed={detailsCollapsed}
 											onToggle={onDetailsToggle}
+											expanded={detailsExpanded}
+											onWidthToggle={onDetailsWidthToggle}
 										/>
 									)
 								}

@@ -141,13 +141,17 @@
 		background-color var(--sp-duration-short);
 }
 
-.map .canvas :global(.maplibre-legend-control-toggle:not(:empty):hover),
+/* A plate of its own, so it answers as the stage's buttons do: a lighter fill under the pointer and,
+   while its panel is open, the ochre the control takes from its own variables. */
+.map .canvas :global(.maplibre-legend-control-toggle:not(:empty):hover) {
+	transform: none;
+}
+
 .map
 	.canvas
-	:global(.maplibre-legend-control-with-toggle:not(.maplibre-legend-control-collapsed))
-	:global(.maplibre-legend-control-toggle:not(:empty)) {
-	border-color: var(--sp-ochre);
-	transform: none;
+	:global(.maplibre-legend-control-with-toggle.maplibre-legend-control-collapsed)
+	:global(.maplibre-legend-control-toggle:not(:empty):hover) {
+	background: var(--sp-surface-raised-hover);
 }
 
 .map .canvas :global(.maplibre-legend-control-toggle button) {

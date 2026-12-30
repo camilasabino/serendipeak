@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixture, resetStub, serveMountain } from '../ssr/support';
+import { fixture, resetStub, serveMountain, useScenario } from '../ssr/support';
 
 const COMPLETE = fixture<Record<string, unknown> & { slug: string; name: string; summary: string }>(
 	'mountain-complete.json'
@@ -33,6 +33,7 @@ const explore = (page: Page) => page.getByRole('button', { name: /^Explore anoth
 const toggle = (page: Page, name: 'Read more' | 'Show less') =>
 	page.getByRole('button', { name, exact: true });
 const attribution = (page: Page) => page.getByText('About this photo');
+const nearby = (page: Page) => page.getByRole('region', { name: 'Nearby mountains' });
 
 async function top(locator: Locator) {
 	const box = await locator.boundingBox();
@@ -47,6 +48,18 @@ async function expectInOrder(...locators: Locator[]) {
 	}
 	expect(tops).toEqual([...tops].sort((a, b) => a - b));
 	expect(new Set(tops).size).toBe(tops.length);
+}
+
+/** Nearby mountains close the column of the geography, their distances against its right edge. */
+async function expectNearbyUnderFacts(page: Page) {
+	const column = (await facts(page).boundingBox())!;
+	const list = (await nearby(page).boundingBox())!;
+	const link = (await nearby(page).getByRole('link').first().boundingBox())!;
+
+	expect(list.x).toBeCloseTo(column.x, 0);
+	expect(list.width).toBeCloseTo(column.width, 0);
+	expect(list.y).toBeGreaterThanOrEqual(column.y + column.height);
+	expect(link.x + link.width).toBeCloseTo(column.x + column.width, 0);
 }
 
 /** Explore stays at the foot of the desktop sheet, so it is in its own place only at the end. */
@@ -92,6 +105,82 @@ test.describe('@nogl mountain description', () => {
 			facts(page),
 			explore(page)
 		);
+	});
+
+	test('grows each column on its own where the photograph stands beside the text', async ({
+		page,
+		request
+	}) => {
+		await useScenario(request, 'catalog');
+		await page.setViewportSize({ width: 768, height: 1024 });
+		await page.goto(PATH);
+		const below = async () => (await top(facts(page))) - (await top(photograph(page)));
+		const collapsed = await below();
+
+		await toggle(page, 'Read more').click();
+
+		const place = async (locator: Locator) => (await locator.boundingBox())!;
+		const photo = await place(photograph(page));
+		const lede = await place(summary(page));
+		const figures = await place(facts(page));
+		const last = await place(lastParagraph(page));
+		const onwards = await place(explore(page));
+		expect(await below()).toBeCloseTo(collapsed, 0);
+		expect(figures.x).toBeCloseTo(photo.x, 0);
+		expect(lede.x).toBeGreaterThanOrEqual(photo.x + photo.width);
+		expect(onwards.y).toBeGreaterThan(Math.max(figures.y + figures.height, last.y + last.height));
+		await expectNearbyUnderFacts(page);
+	});
+
+	test('widens the desktop sheet, hides it and restores it, keeping the reading place', async ({
+		page,
+		request
+	}) => {
+		await useScenario(request, 'catalog');
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.goto(PATH);
+		await toggle(page, 'Read more').click();
+		const sheet = page.locator('#stage-details');
+		const widen = page.getByRole('button', { name: 'Wide panel' });
+		const hide = page.getByRole('button', { name: 'Mountain details' });
+		const cover = () =>
+			sheet.evaluate((element) => getComputedStyle(element).getPropertyValue('--stage-cover'));
+		const widthOf = async (locator: Locator) => (await locator.boundingBox())!.width;
+		const read = page.getByText(/^word3x0 /);
+		await read.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+		const place = () =>
+			read.evaluate(
+				(element) =>
+					element.getBoundingClientRect().top -
+					element.closest('#stage-details')!.getBoundingClientRect().top
+			);
+		const before = await place();
+
+		await widen.click();
+
+		await expect(widen).toHaveAttribute('aria-pressed', 'true');
+		// Scripts that keep clear of the sheet parse this, so it has to resolve to a length.
+		await expect.poll(cover).toBe('720px');
+		await expect.poll(() => widthOf(sheet)).toBeCloseTo(700, 0);
+		const photo = (await photograph(page).boundingBox())!;
+		expect((await read.boundingBox())!.x).toBeGreaterThanOrEqual(photo.x + photo.width);
+		expect(Math.abs((await place()) - before)).toBeLessThan(2);
+		const column = (await sheet.locator('[data-story]').boundingBox())!;
+		const onwards = (await page.getByRole('button', { name: 'Explore another' }).boundingBox())!;
+		expect(onwards.x).toBeCloseTo(column.x, 0);
+		expect(onwards.width).toBeCloseTo(column.width, 0);
+		await expectNearbyUnderFacts(page);
+
+		await hide.click();
+		await expect(sheet).toBeHidden();
+		await expect.poll(cover).toBe('0px');
+		await hide.click();
+		await expect.poll(cover).toBe('720px');
+		expect(Math.abs((await place()) - before)).toBeLessThan(2);
+
+		await widen.click();
+		await expect.poll(cover).toBe('420px');
+		expect(Math.abs((await place()) - before)).toBeLessThan(2);
 	});
 
 	test('keeps the summary larger than the description', async ({ page }) => {

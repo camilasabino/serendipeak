@@ -25,11 +25,11 @@
 	border: 0;
 }
 
-/* As tall as every other control. The bearing the view faces never moves; the rest slides behind. */
+/* As tall as the mode switch. The bearing the view faces never moves; the rest slides behind. */
 .capsule {
 	position: relative;
 	width: 100%;
-	height: var(--sp-measure-control);
+	height: var(--sp-measure-instrument);
 	overflow: hidden;
 	border-radius: var(--sp-radius-full);
 	background: var(--sp-chip);
@@ -72,7 +72,7 @@
 	inset: 0;
 	display: grid;
 	place-content: center;
-	font-size: var(--sp-size-body);
+	font-size: var(--sp-size-ui);
 	font-weight: var(--sp-weight-heading);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
@@ -84,7 +84,7 @@
 	top: 0;
 	left: calc(50% - 6px);
 	width: 12px;
-	height: 7px;
+	height: 6px;
 	background: var(--sp-map-mark);
 	clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
@@ -94,8 +94,8 @@
 	display: none;
 	place-content: center;
 	justify-items: center;
-	width: var(--sp-measure-control);
-	height: var(--sp-measure-control);
+	width: var(--sp-measure-instrument);
+	height: var(--sp-measure-instrument);
 	border-radius: var(--sp-radius-full);
 	background: var(--sp-chip);
 	font-variant-numeric: tabular-nums;
@@ -140,12 +140,12 @@
 	}
 }
 
-/* A phone, upright or on its side, has no room for a tape: a dial as wide as a button. */
+/* A phone, upright or on its side, has no room for a tape: a dial no wider than a button. */
 @media (max-width: 40rem), (max-height: 32rem) and (max-width: 56rem) {
 	.compass {
 		right: auto;
 		left: calc((100% - var(--stage-cover, 0px)) / 2);
-		width: var(--sp-measure-control);
+		width: var(--sp-measure-instrument);
 		margin: 0;
 		transform: translateX(-50%);
 	}

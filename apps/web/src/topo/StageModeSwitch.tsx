@@ -27,13 +27,10 @@ export function StageModeSwitch({ mode, onChange, subject = 'mountain' }: StageM
 	const atlas = useCopy(ATLAS_MAP_COPY);
 	const slug = useStageMountain()?.slug;
 	const warm = () => warmMapDrawing(slug);
-	// The same two views everywhere; the atlas's three-dimensional one is a globe.
-	const terrain =
-		subject === 'atlas'
-			? { text: atlas.globeModeText, label: atlas.globeModeLabel }
-			: { text: copy.terrainModeText, label: copy.terrainModeLabel };
+	// The same two views, named alike everywhere; only the spoken name says the atlas's 3D is a globe.
+	const terrainLabel = subject === 'atlas' ? atlas.globeModeLabel : copy.terrainModeLabel;
 	const options: readonly { mode: StageMode; text: string; label: string }[] = [
-		{ mode: 'terrain', ...terrain },
+		{ mode: 'terrain', text: copy.terrainModeText, label: terrainLabel },
 		{ mode: 'topo', text: copy.topoModeText, label: copy.topoModeLabel }
 	];
 

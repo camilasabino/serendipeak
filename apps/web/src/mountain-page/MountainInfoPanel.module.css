@@ -70,6 +70,14 @@
 	color: var(--sp-text-muted);
 }
 
+/* Where the photograph stands beside the text, the story and the geography are laid out as two
+   columns, and the lede and the description as one of them; elsewhere their parts are rows of the
+   section itself. */
+.columns,
+.story {
+	display: contents;
+}
+
 .lede {
 	margin: var(--sp-space-5) 0 0;
 	color: var(--sp-text);
@@ -143,6 +151,15 @@
 	flex-direction: column;
 	gap: 0.6rem;
 	margin: 1.75rem 0 0;
+}
+
+/* Across a widened sheet the way onwards keeps the width it has on the usual one. */
+@media (min-width: 56rem) {
+	:global([data-details-width='expanded']) .action > * {
+		align-self: center;
+		width: 100%;
+		max-width: calc(var(--sp-measure-sheet-usual) - 2 * var(--action-inset, var(--sheet-gutter)));
+	}
 }
 
 /* The page turns from the mountain's story to its geography, which the profile measures. */
@@ -314,13 +331,17 @@
 	}
 
 	/* Without a photograph the day's page starts on its text, clear of the sharing buttons. */
-	:global(main[data-signed-stage]) .body:not(:has(> figure)) > :first-child {
+	:global(main[data-signed-stage]) .columns:not(:has(> figure)) > :first-child,
+	:global(main[data-signed-stage])
+		.columns:not(:has(> figure))
+		> .story:first-child
+		> :first-child {
 		margin-top: 4.25rem;
 	}
 
 	/* Where the note opens the day's sheet, it keeps to the row of the sharing buttons and out of
 	   their way: the two of them and the space between take 5.875rem. */
-	:global(main[data-signed-stage]) .body > .untranslated:first-child {
+	:global(main[data-signed-stage]) .columns > .untranslated:first-child {
 		display: grid;
 		align-content: center;
 		min-height: 2.75rem;
@@ -328,42 +349,129 @@
 		padding-right: 6.5rem;
 	}
 
-	.body > * {
+	.body > *,
+	.columns > *,
+	.story > * {
 		flex: none;
 	}
 }
 
-/* On a tablet the photograph stands beside the text, so a tall one does not take the whole screen. */
+/* On a tablet the photograph stands beside the text, so a tall one does not take the whole screen.
+   The geography follows the photograph, so each column is as long as what it holds. The keyboard
+   keeps the document's order: the story first, then the geography. */
 @media (min-width: 40rem) and (max-width: 55.99rem) {
-	.body {
+	.lede {
+		order: 0;
+		margin-top: var(--sp-space-4h);
+	}
+
+	.columns:has(> figure) {
 		display: grid;
+		grid-template-areas:
+			'note note'
+			'photo story'
+			'geography story'
+			'related story';
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		grid-template-rows: auto auto auto 1fr;
 		column-gap: 1.75rem;
 	}
 
-	.body > * {
-		grid-column: 2;
+	.columns:has(> figure) > * {
 		min-width: 0;
 	}
 
-	.body > figure {
-		grid-column: 1;
-		grid-row: 1 / span 4;
+	.columns:has(> figure) > .untranslated {
+		grid-area: note;
 	}
 
-	.body > .action,
-	.body > .related {
-		grid-column: 1 / -1;
+	.columns:has(> figure) > figure {
+		grid-area: photo;
 	}
 
-	.body > .lede {
-		order: 0;
+	.columns:has(> figure) > .story {
+		display: block;
+		grid-area: story;
+	}
+
+	.columns:has(> figure) > .geography {
+		grid-area: geography;
+		align-self: start;
+	}
+
+	.columns:has(> figure) > .related {
+		grid-area: related;
+		align-self: start;
+	}
+
+	.columns:has(> figure) .lede {
 		margin-top: var(--sp-space-4h);
 	}
+}
 
-	.body:not(:has(> figure)) > * {
-		grid-column: 1 / -1;
+/* A widened sheet lays itself out the same way, once it has room for two columns. Explore stays a
+   row of the sheet below them, where it can keep to the foot. The signed photograph gives up its
+   bleed to stand in a column, clear of the sharing buttons. */
+@media (min-width: 56rem) {
+	@container (min-width: 32rem) {
+		:global([data-details-width='expanded']) .columns:has(> figure) {
+			display: grid;
+			grid-template-areas:
+				'note note'
+				'photo story'
+				'geography story'
+				'related story';
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			grid-template-rows: auto auto auto 1fr;
+			column-gap: 1.75rem;
+		}
+
+		:global([data-details-width='expanded']) .columns:has(> figure) > * {
+			min-width: 0;
+		}
+
+		:global([data-details-width='expanded']) .columns:has(> figure) > .untranslated {
+			grid-area: note;
+		}
+
+		:global([data-details-width='expanded']) .columns:has(> figure) > figure {
+			grid-area: photo;
+		}
+
+		:global([data-details-width='expanded']) .columns:has(> figure) > .story {
+			display: block;
+			grid-area: story;
+		}
+
+		:global([data-details-width='expanded']) .columns:has(> figure) > .geography {
+			grid-area: geography;
+			align-self: start;
+		}
+
+		:global([data-details-width='expanded']) .columns:has(> figure) > .related {
+			grid-area: related;
+			align-self: start;
+		}
+
+		:global([data-details-width='expanded']) .columns:has(> figure) .lede {
+			margin-top: var(--sp-space-4h);
+		}
+
+		/* The way onwards stands under the reading column, as wide as it. */
+		:global([data-details-width='expanded']) .columns:has(> figure) ~ .action {
+			--action-inset: var(--sheet-gutter);
+		}
+
+		:global([data-details-width='expanded']) .columns:has(> figure) ~ .action > * {
+			align-self: flex-start;
+			width: calc(50% - 0.875rem);
+			max-width: none;
+			margin-left: calc(50% + 0.875rem);
+		}
+
+		:global([data-details-width='expanded'] main[data-signed-stage]) .columns:has(> figure) {
+			margin-top: 4.25rem;
+		}
 	}
 }
 
@@ -371,6 +479,8 @@
    there is more to read below. */
 @media (min-width: 56rem) and (min-height: 30rem) {
 	.action {
+		--action-inset: var(--sp-space-3h);
+
 		position: sticky;
 		z-index: 1;
 		bottom: 0;
@@ -378,7 +488,7 @@
 		flex-direction: column-reverse;
 		order: 1;
 		margin: auto calc(-1 * var(--sheet-gutter)) 0;
-		padding: var(--sp-space-3) var(--sp-space-3h) var(--sp-space-3h);
+		padding: var(--sp-space-3) var(--action-inset) var(--sp-space-3h);
 		background: var(--sp-basalt-1);
 	}
 
