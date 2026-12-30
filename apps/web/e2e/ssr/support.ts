@@ -61,6 +61,13 @@ export function titleOf(html: string): string | null {
 	return match?.[1] === undefined ? null : decode(match[1]);
 }
 
+/** The markup of the document's body, without its scripts: what is rendered, not what hydrates it. */
+export function bodyOf(html: string): string {
+	const body = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)?.[1] ?? '';
+
+	return body.replace(/<script[\s\S]*?<\/script>/g, '');
+}
+
 export function headingsOf(html: string): string[] {
 	return [...html.matchAll(/<h1[^>]*>([^<]*)<\/h1>/g)].map((match) => decode(match[1] ?? ''));
 }

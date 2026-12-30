@@ -2,10 +2,10 @@ import { expect, test } from '@playwright/test';
 import {
 	anchorsOf,
 	countOf,
-	hasEmptyElement,
+	emptyElementsOf,
 	textsOf
 } from '../../src/mountain-page/test-support/markup';
-import { fixture, headingsOf, resetStub } from './support';
+import { bodyOf, fixture, headingsOf, resetStub } from './support';
 
 interface Mountain {
 	slug: string;
@@ -25,6 +25,13 @@ const minimal = fixture<Mountain>('mountain-minimal.json');
 const daily = fixture<{ mountain: Mountain }>('daily-mountain.json');
 
 const STAGE_LOADER = 'role="status"';
+
+// The server renders these two empty by design: CSS draws the loader's bar, and the client mounts
+// the 3D scene into the terrain host.
+const EMPTY_BY_DESIGN = [
+	expect.stringMatching(/^<span class="[\w-]+_bar" aria-hidden="true"><\/span>$/),
+	expect.stringMatching(/^<div class="[\w-]+_terrain"><\/div>$/)
+];
 
 test.beforeEach(async ({ request }) => {
 	await resetStub(request);
@@ -56,9 +63,11 @@ for (const mountain of [complete, sparse, minimal]) {
 		});
 
 		test('leaves no empty element or placeholder for absent fields', () => {
-			const body = html.slice(html.indexOf('<body'), html.indexOf('<script'));
+			const body = bodyOf(html);
 
-			expect(hasEmptyElement(body)).toBe(false);
+			// Every check below passes on an empty string, so first prove the slice holds the page.
+			expect(headingsOf(body)).toEqual([mountain.name]);
+			expect(emptyElementsOf(body)).toEqual(EMPTY_BY_DESIGN);
 			expect(body).not.toMatch(/undefined|null|NaN|\bN\/A\b/);
 		});
 

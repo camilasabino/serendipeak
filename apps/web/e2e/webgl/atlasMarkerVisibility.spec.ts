@@ -111,16 +111,6 @@ test.describe('@webgl atlas marker visibility', () => {
 			expect(cursor).toBe('grab');
 		});
 
-		await test.step('the list keeps working while the globe is bare', async () => {
-			await continent(page, 'Europe').click();
-			await list(page)
-				.getByRole('link', { name: new RegExp(OLYMPUS.name) })
-				.hover();
-			await framesPass(page, 4);
-			expect((await layer(page)).preview).toBeUndefined();
-			expect(await seen(page)).toEqual([]);
-		});
-
 		await test.step('the keyboard brings them back, with no camera move or new viewer', async () => {
 			await show(page).focus();
 			await page.keyboard.press('Space');
@@ -140,6 +130,38 @@ test.describe('@webgl atlas marker visibility', () => {
 			await expect(chooser(page)).toBeVisible();
 			await page.keyboard.press('Escape');
 			await expect(chooser(page)).toHaveCount(0);
+		});
+
+		await test.step('the list keeps working while the globe is bare', async () => {
+			await hide(page).click();
+			await continent(page, 'Europe').click();
+			// Going into a continent takes the camera there, markers or not.
+			await expect
+				.poll(async () => (await globePosition(page))?.latitude)
+				.not.toBeCloseTo(camera!.latitude, 1);
+			await cameraAtRest(page);
+			await list(page)
+				.getByRole('link', { name: new RegExp(OLYMPUS.name) })
+				.hover();
+			await framesPass(page, 4);
+			expect((await layer(page)).preview).toBeUndefined();
+			expect(await seen(page)).toEqual([]);
+		});
+
+		await test.step('they come back on the framing the list chose', async () => {
+			const framed = await globePosition(page);
+			const listed = await list(page)
+				.getByRole('link')
+				.evaluateAll((links) => links.map((link) => link.getAttribute('href')!.split('/').pop()!));
+			expect(listed).toContain(OLYMPUS.slug);
+
+			await show(page).focus();
+			await page.keyboard.press('Space');
+
+			await expect.poll(() => seen(page)).toEqual(expect.arrayContaining(listed));
+			expect(await held(page)).toEqual(everything);
+			await expectCameraUnmoved(page, framed);
+			expect(await liveViewers(page)).toEqual({ canvases: 1, viewers: 1 });
 		});
 	});
 

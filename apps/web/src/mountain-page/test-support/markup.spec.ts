@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorsOf, countOf, hasEmptyElement, textsOf } from './markup';
+import { anchorsOf, countOf, emptyElementsOf, hasEmptyElement, textsOf } from './markup';
 
 describe('markup helpers', () => {
 	it('detects empty elements outside graphics only', () => {
@@ -19,6 +19,13 @@ describe('markup helpers', () => {
 		expect(
 			hasEmptyElement('<div>a<span aria-live="polite"></span><span class="x"></span></div>')
 		).toBe(true);
+	});
+
+	it('names every empty element, in document order', () => {
+		expect(emptyElementsOf('<div><p></p><b>x</b><span class="y"> </span></div>')).toEqual([
+			'<p></p>',
+			'<span class="y"> </span>'
+		]);
 	});
 
 	it('counts whole tag names only', () => {

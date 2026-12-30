@@ -310,9 +310,12 @@ export async function expectReadyStage(page: Page) {
 	await expect(page.locator('main [role="alert"]')).toHaveCount(0);
 }
 
-/** Opens the group a phone's stage folds its secondary controls into. */
-export async function unfoldControls(page: Page) {
-	await page.getByRole('button', { name: 'More controls', exact: true }).click();
+/**
+ * Opens the group a phone's stage folds its secondary controls into. A touch scenario taps: a click
+ * is a mouse's, and would leave its pointer, and a tooltip, over the button.
+ */
+export async function unfoldControls(page: Page, press: 'click' | 'tap' = 'click') {
+	await page.getByRole('button', { name: 'More controls', exact: true })[press]();
 	await expect(page.getByRole('button', { name: 'Fewer controls', exact: true })).toBeVisible();
 }
 
