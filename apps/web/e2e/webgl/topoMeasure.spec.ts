@@ -1584,7 +1584,7 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 	});
 });
 
-test.describe('@webgl @lifecycle topographic measurement on the published style', () => {
+test.describe('@webgl @lifecycle @live topographic measurement on the published style', () => {
 	test('measures over the real Hiking style, with its credit and legend intact', async ({
 		page,
 		probe,

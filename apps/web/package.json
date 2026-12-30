@@ -24,7 +24,8 @@
 		"test:ssr": "NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:${STUB_API_PORT:-8099} next build && playwright test --project=ssr",
 		"test:nogl": "NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:${STUB_API_PORT:-8099} next build && playwright test --project=nogl",
 		"test:webgl": "npm run cesium:assets && playwright test --config=playwright.webgl.config.ts",
-		"test:webgl:prod": "npm run cesium:assets && WEBGL_SERVER=production playwright test --config=playwright.webgl.config.ts"
+		"test:webgl:prod": "npm run cesium:assets && WEBGL_SERVER=production playwright test --config=playwright.webgl.config.ts",
+		"test:webgl:live": "npm run cesium:assets && WEBGL_SERVER=production WEBGL_LIVE=1 playwright test --config=playwright.webgl.config.ts --grep @live"
 	},
 	"dependencies": {
 		"@maptoolkit/maplibre-legend-control": "1.0.3",

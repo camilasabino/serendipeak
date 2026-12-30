@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 
 const workflow = read('../.github/workflows/ci.yml');
+const webgl = read('../.github/workflows/webgl.yml');
 const dependabot = read('../.github/dependabot.yml');
 const reference = read('../docs/engineering/developer-reference.md');
 
@@ -25,28 +26,35 @@ function jobBlock(name) {
 
 describe('action pins', () => {
 	test('every external action is pinned to the current release SHA', () => {
-		const uses = [...workflow.matchAll(/uses: (\S+) # (\S+)/g)];
-		const everyUse = [...workflow.matchAll(/uses: \S+/g)];
-		assert.equal(everyUse.length, uses.length);
-		assert.ok(uses.length > 0);
-		for (const [, ref, comment] of uses) {
-			const at = ref.lastIndexOf('@');
-			const action = ref.slice(0, at);
-			const pin = ref.slice(at + 1);
-			assert.ok(PINS[action], action);
-			assert.equal(pin, PINS[action][0], action);
-			assert.equal(comment, PINS[action][1], action);
+		for (const source of [workflow, webgl]) {
+			const uses = [...source.matchAll(/uses: (\S+) # (\S+)/g)];
+			const everyUse = [...source.matchAll(/uses: \S+/g)];
+			assert.equal(everyUse.length, uses.length);
+			assert.ok(uses.length > 0);
+			for (const [, ref, comment] of uses) {
+				const at = ref.lastIndexOf('@');
+				const action = ref.slice(0, at);
+				const pin = ref.slice(at + 1);
+				assert.ok(PINS[action], action);
+				assert.equal(pin, PINS[action][0], action);
+				assert.equal(comment, PINS[action][1], action);
+			}
+			assert.doesNotMatch(source, /uses: \S+@v\d/);
 		}
-		assert.doesNotMatch(workflow, /uses: \S+@v\d/);
 	});
 
 	test('every checkout refuses to persist credentials', () => {
-		const steps = workflow.split(/\n(?=      - )/);
-		const checkouts = steps.filter((step) => step.includes('actions/checkout@'));
-		assert.equal(checkouts.length, 8);
-		for (const step of checkouts) {
-			assert.match(step, /persist-credentials: false/);
-			assert.doesNotMatch(step, /persist-credentials: true/);
+		for (const [source, count] of [
+			[workflow, 8],
+			[webgl, 2],
+		]) {
+			const steps = source.split(/\n(?=      - )/);
+			const checkouts = steps.filter((step) => step.includes('actions/checkout@'));
+			assert.equal(checkouts.length, count);
+			for (const step of checkouts) {
+				assert.match(step, /persist-credentials: false/);
+				assert.doesNotMatch(step, /persist-credentials: true/);
+			}
 		}
 	});
 
@@ -75,6 +83,23 @@ describe('action pins', () => {
 		for (const job of ['contracts', 'api', 'web', 'scripts']) {
 			assert.match(jobBlock(job), new RegExp(`needs\\.changes\\.outputs\\.${job} == 'true'`));
 		}
+	});
+});
+
+describe('webgl workflow', () => {
+	test('runs only by hand, with read-only access and no secrets', () => {
+		assert.match(webgl, /^on:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n/m);
+		assert.doesNotMatch(webgl, /contents: write/);
+		assert.doesNotMatch(webgl, /secrets\./);
+	});
+
+	test('splits the production suite in six bounded shards', () => {
+		assert.match(webgl, /shard: \[1, 2, 3, 4, 5, 6\]/);
+		assert.match(webgl, /--shard=\$\{\{ matrix\.shard \}\}\/6/);
+		assert.match(webgl, /fail-fast: false/);
+		assert.equal(webgl.match(/timeout-minutes: \d+/g).length, 2);
+		assert.equal(webgl.match(/--global-timeout=\d+/g).length, 2);
+		assert.doesNotMatch(webgl, /--retries|WEBGL_LIVE|test:webgl:live/);
 	});
 });
 

@@ -1,6 +1,6 @@
 import { expect, test as base, type Page, type Route } from '@playwright/test';
 import { clearFramingY } from '../../../src/stage/globe/terrainCamera';
-import { fixture } from '../../ssr/support';
+import { fixture, resetStub } from '../../ssr/support';
 import { FLAT_TERRAIN_TILE, MAPTERHORN_TILES } from './mapterhornTile';
 import { TERRAIN_LAYER, flatTerrainTile } from './terrain';
 
@@ -279,9 +279,18 @@ async function describePage(page: Page, record: PageRecord): Promise<string> {
 	].join('\n');
 }
 
-type Fixtures = { probe: StageProbe };
+type Fixtures = { cleanStub: void; probe: StageProbe };
 
 export const test = base.extend<Fixtures>({
+	// The stub API outlives each test and a shard starts wherever the suite was cut, so no test may
+	// inherit the scenario or the mountains the previous one left behind.
+	cleanStub: [
+		async ({ request }, use) => {
+			await resetStub(request);
+			await use();
+		},
+		{ auto: true }
+	],
 	probe: [
 		async ({ page }, use, testInfo) => {
 			const probe = await isolateStage(page);
