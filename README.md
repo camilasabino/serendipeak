@@ -33,7 +33,7 @@
   <a href="https://app.codecov.io/gh/camilasabino/serendipeak/flags"><img alt="Web coverage" src="https://img.shields.io/codecov/c/github/camilasabino/serendipeak/main?flag=web&label=Web" /></a>
 </p>
 
-![The SerendiPeak Atlas: a 3D globe with mountain markers and the Globe / Topo switch, beside a panel with filter and sort controls and the list of continents](docs/media/atlas.webp)
+![The SerendiPeak Atlas: a 3D globe with mountain markers and the 3D / Topo switch, beside a panel with filter and sort controls and the list of continents](docs/media/atlas.webp)
 
 ## What it does
 
@@ -42,14 +42,14 @@ Every day the site features one mountain from a curated catalog, inviting visito
 - **Discover today's mountain.** A daily selection, chosen per UTC date, shared by every visitor and kept across restarts.
 - **Revisit past discoveries.** Every mountain of the day is kept for good in a chronological archive at [/discoveries](https://serendipeak.com/discoveries), grouped by month and linked to each mountain's page.
 - **Explore another.** One button on today's page and every mountain page travels to a randomly chosen mountain. Search, the Atlas and nearby mountains lead to specific ones.
-- **Browse the Atlas.** Every published mountain at [/atlas](https://serendipeak.com/atlas), on a 3D globe or, with the **Globe / Topo** switch, on a topographic map that counts together mountains too close to tell apart. Browse by continent, mountain range and subrange, filter by country, elevation band or range, and sort by name or elevation. The list, globe and map show the same set; choosing a continent, country or range also frames it, and the map keeps your view while you visit a mountain and come back.
+- **Browse the Atlas.** Every published mountain at [/atlas](https://serendipeak.com/atlas), on a 3D globe or, with the **3D / Topo** switch, on a topographic map that counts together mountains too close to tell apart. Browse by continent, mountain range and subrange, filter by country, elevation band or range, and sort by name or elevation. The list, globe and map show the same set; choosing a continent, country or range also frames it, and the map keeps your view while you visit a mountain and come back.
 - **Search by name.** Find a mountain from any page, ignoring case and accents. Search is keyboard operable and announces its results.
 - **Explore the terrain in 3D.** A CesiumJS scene opens on a viewpoint curated for each mountain, with zoom, reset, fullscreen, compass, scale bar and a 360° orbit around the summit. Markers can be hidden, **How to navigate** explains mouse, touch and the controls, and visitors who prefer reduced motion get direct moves instead of animated flights.
-- **Read the topography.** The **3D / Topo** switch swaps the terrain for an interactive map centred on the summit, with contour lines, shaded relief, glaciers, mapped features and a legend. **View surroundings** frames the summit with the nearby peaks that usefully fit, when there are any. The choice follows you between mountains and the Atlas, where 3D corresponds to Globe; a fresh visit starts in 3D.
+- **Read the topography.** The **3D / Topo** switch swaps the terrain for an interactive map centred on the summit, with contour lines, shaded relief, glaciers, mapped features and a legend. **View surroundings** frames the summit with the nearby peaks that usefully fit, when there are any. The choice follows you between mountains and the Atlas, where the 3D view is a globe; a fresh visit starts in 3D.
 - **Inspect a point.** **Point info**, on a mountain's terrain or map, gives the WGS 84 coordinates of a place, with a copy button, and an approximate terrain elevation from Mapterhorn, which is an estimate and not the mountain's published elevation. A right-click offers **Point info here** and **Copy coordinates**.
 - **Measure distance.** On a mountain's topographic map, **Measure distance** adds up the straight lines between the points you place. It is for geographic orientation only: the total is not a walking or trail distance, nothing snaps to paths, and SerendiPeak offers no routes, navigation, GPX files or saved tracks. Do not rely on it to find your way in the field.
 - **Follow nearby mountains.** A mountain page ends with up to three other mountains within 1,000 km of the summit, nearest first, with approximate straight-line distances. The same neighbours are marked on the 3D scene and the topographic map, pointed to when they are out of view, so one mountain leads to the next.
-- **Make room for the view.** On wide screens the mountain details or the Atlas panel can be collapsed, and the stage also goes fullscreen.
+- **Make room for the view.** On wide screens the mountain details or the Atlas panel can be collapsed, the mountain details can also be widened for reading, and the stage goes fullscreen.
 - **Choose your units.** Switch between metric and imperial from the header; elevations, markers, scale bars and the Atlas elevation bands follow, and the choice is remembered in the browser.
 - **Understand the geography.** See elevation, coordinates, continent, countries, and the mountain's region hierarchy, with a short summary and, where one is written, a longer description that expands in place.
 - **See the mountain beyond the map.** View a real photograph with its author, license, and source.
@@ -57,13 +57,15 @@ Every day the site features one mountain from a curated catalog, inviting visito
 
 ![SerendiPeak page for K2: a 3D terrain scene of the mountain with markers for neighbouring peaks and the 3D / Topo switch, beside a panel with its elevation, region, photograph and profile](docs/media/mountain-view.webp)
 
+![SerendiPeak page for Aconcagua with the details panel widened: the 3D terrain of the summit beside its photograph, profile, summary and description](docs/media/mountain-view-details.webp)
+
 The public experience is open without an account and adapts to small screens:
 
 <p align="center">
   <img src="docs/media/mountain-view-mobile.webp" alt="SerendiPeak on a 390 px wide viewport: the 3D scene of Fitz Roy with its controls and 3D / Topo switch, above the mountain's name, elevation and place" width="260" />
 </p>
 
-<sub>Screenshot credits. Terrain: Cesium World Terrain (data available from the U.S. Geological Survey, © CGIAR-CSI, produced using Copernicus data and information funded by the European Union - EU-DEM layers, data available from Land Information New Zealand, data available from data.gov.uk, data courtesy Geoscience Australia). Imagery: Cesium World Imagery (© 2026 Microsoft Corporation, © Mapbox, © Maxar, ©CNES (2026) Distribution Airbus DS, Earthstar Geographics SIO), both streamed through Cesium ion. Photograph: K2 by Zacharie Grossen, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0). Relief drawings and profile: [Mapterhorn](https://mapterhorn.com/attribution). Credits and terms in [docs/media/README.md](docs/media/README.md#credits-and-rights).</sub>
+<sub>Screenshot credits. Terrain: Cesium World Terrain (data available from the U.S. Geological Survey, © CGIAR-CSI, produced using Copernicus data and information funded by the European Union - EU-DEM layers, data available from Land Information New Zealand, data available from data.gov.uk, data courtesy Geoscience Australia). Imagery: Cesium World Imagery (© 2026 Microsoft Corporation, © Mapbox, © Maxar, ©CNES (2026) Distribution Airbus DS, Earthstar Geographics SIO), both streamed through Cesium ion. Photographs: K2 by Zacharie Grossen, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0); Aconcagua by Jorge Díaz, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0). Relief drawings and profile: [Mapterhorn](https://mapterhorn.com/attribution). Credits and terms in [docs/media/README.md](docs/media/README.md#credits-and-rights).</sub>
 
 ## Editorial workflow
 
