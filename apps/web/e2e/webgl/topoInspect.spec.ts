@@ -97,14 +97,15 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 	}) => {
 		await openTopo(page, probe, MONT_BLANC);
 		const middle = await middleOf(page);
-		const at = { x: middle.x + 60, y: middle.y + 40 };
+		// Below the card, which reaches past the middle of a map this short, before and after the pan.
+		const at = { x: middle.x + 60, y: middle.y + 100 };
 		await inspect(page).click();
 		await page.mouse.click(at.x, at.y);
 		await markerShownAt(page, at, true);
 		const result = await inspectionCard(page).locator('dd').allTextContents();
 
 		await test.step('panning carries it, and is not a click', async () => {
-			await drag(page, { x: middle.x, y: middle.y + 120 }, { x: middle.x - 70, y: middle.y + 100 });
+			await drag(page, { x: middle.x, y: middle.y + 160 }, { x: middle.x - 70, y: middle.y + 140 });
 
 			await expect(inspectionCard(page).locator('dd')).toHaveText(result);
 			await markerShownAt(page, { x: at.x - 70, y: at.y - 20 }, true);
@@ -177,7 +178,10 @@ test.describe('@webgl @lifecycle topographic location inspection', () => {
 		const { longitude } = await shownCoordinates(page);
 		expect(longitude).toBeLessThan(-179);
 		expect(longitude).toBeGreaterThanOrEqual(-180);
-		await markerShownAt(page, middle, true);
+		// The card reaches past the middle of a map this short, so the ground is pulled down from
+		// under it.
+		await drag(page, { x: middle.x, y: middle.y + 90 }, { x: middle.x, y: middle.y + 190 });
+		await markerShownAt(page, { x: middle.x, y: middle.y + 100 }, true);
 	});
 
 	test('copies the coordinates as latitude, longitude', async ({ page, probe, context }) => {

@@ -78,14 +78,17 @@ test.describe('@webgl atlas filters on the globe', () => {
 
 		await test.step('a second filter narrows the globe further, and a reset brings every marker back', async () => {
 			const elevation = list(page).getByRole('button', { name: /^Elevation/ });
-			if ((await elevation.getAttribute('aria-expanded')) !== 'true') {
-				await elevation.click();
-			}
+			// Nepal holds one summit here, so there is no band left to choose between.
+			await expect(elevation).toHaveAttribute('aria-disabled', 'true');
+
+			await chooseCountry(page, 'Chile');
+			await expect.poll(() => drawn(page)).toHaveLength(3);
+			await elevation.click();
 			await list(page)
-				.getByRole('checkbox', { name: /^8,000–/ })
+				.getByRole('checkbox', { name: /^6,000–/ })
 				.check();
 			await page.keyboard.press('Escape');
-			await expect.poll(() => drawn(page)).toEqual(['mount-everest']);
+			await expect.poll(() => drawn(page)).toEqual(['six-thousand']);
 			expect(await atlasLayer(page)).toMatchObject({ shown: true, layers: 1, entities: 1 });
 
 			await list(page).getByRole('button', { name: 'Reset filters and sort' }).click();

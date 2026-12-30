@@ -107,7 +107,10 @@ async function zoomUntil(
 	attempts = 14
 ) {
 	const box = (await page.locator('main canvas').boundingBox())!;
-	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	// The wheel zooms toward the cursor, so the cursor rests on the middle of what the sheet leaves
+	// free: the middle of the canvas would walk the view sideways.
+	const cover = (await cameraReading(page))?.stage.coverRight ?? 0;
+	await page.mouse.move(box.x + (box.width - cover) / 2, box.y + box.height / 2);
 	for (let attempt = 0; attempt < attempts; attempt += 1) {
 		if ((await link.getAttribute('data-mode')) === mode) {
 			return;
@@ -245,8 +248,8 @@ test.describe('@webgl nearby mountains on the stage', () => {
 			await link.focus();
 			await expect(link).toBeFocused();
 
-			// El Plata is in view and clear of Aconcagua's own marker only between about 80 and 150 km of
-			// range, and a wheel step of 600 multiplies the range by almost 4, which steps over it.
+			// El Plata first stands in view, clear of Aconcagua's own marker, between about 180 and 270 km
+			// of range, and a wheel step of 600 multiplies the range by almost 4, which can step over it.
 			await zoomUntil(page, link, 'summit', 150);
 
 			await expect(link).toBeFocused();
@@ -323,6 +326,8 @@ test.describe('@webgl nearby mountains on the stage', () => {
 	test('name summits beyond the horizon on Aneto by their bearing, then on the summit once zooming out clears it', async ({
 		page
 	}) => {
+		// A software renderer answers each call on this stage in seconds, past the default budget.
+		test.setTimeout(150_000);
 		const names = ['Mont Blanc', 'Matterhorn', 'Eiger'];
 		// Tall enough for the three chips to stand in the sky under the compass, and wide enough for the
 		// three bearings once the sheet is closed.

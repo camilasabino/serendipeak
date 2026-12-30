@@ -242,9 +242,11 @@ test.describe('@webgl @lifecycle one-finger map interaction on touch screens', (
 		});
 
 		await test.step('fullscreen keeps one finger on the map without the control', async () => {
-			await region(page)
-				.getByRole('button', { name: /fullscreen/i })
-				.click();
+			await unfoldControls(page);
+			await region(page).getByRole('button', { name: 'Enter fullscreen' }).click();
+			// Folded controls are hidden from role queries, so they are opened before looking.
+			await unfoldControls(page);
+			await expect(region(page).getByRole('button', { name: 'Exit fullscreen' })).toBeVisible();
 			await expect(region(page).getByRole('button', { name: /one finger/ })).toHaveCount(0);
 		});
 	});
