@@ -63,6 +63,30 @@ test.describe('@nogl Atlas list', () => {
 		await expect(list(page).getByRole('link')).toHaveCount(0);
 	});
 
+	// The floating sheet is at its narrowest from 56rem to 80rem of window, and larger text makes it
+	// tighter still.
+	test('keeps every word of a continent name whole on a narrow sheet', async ({ page }) => {
+		await page.setViewportSize({ width: 1024, height: 768 });
+		await openAtlas(page);
+		await page.addStyleTag({ content: 'html { font-size: 150% }' });
+
+		const split = await continent(page, 'South America')
+			.getByText('South America', { exact: true })
+			.evaluate((name) =>
+				[...name.textContent!.matchAll(/\S+/g)]
+					.filter(({ 0: word, index }) => {
+						const range = document.createRange();
+						range.setStart(name.firstChild!, index);
+						range.setEnd(name.firstChild!, index + word.length);
+
+						return range.getClientRects().length > 1;
+					})
+					.map(([word]) => word)
+			);
+
+		expect(split).toEqual([]);
+	});
+
 	test('goes into one continent, hiding the others, and back to all continents', async ({
 		page
 	}) => {

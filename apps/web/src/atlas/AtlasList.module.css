@@ -74,9 +74,20 @@
 	outline-offset: -2px;
 }
 
-.continentName {
+/* On a narrow sheet or with large text the count drops under the name, so that a word of the name is
+   only split when it is wider than the row by itself. */
+.continentLabel {
 	flex: 1;
 	min-width: 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--sp-space-3);
+}
+
+.continentName {
+	flex: 1 1 0;
+	max-width: 100%;
 	overflow-wrap: break-word;
 }
 
