@@ -61,11 +61,20 @@ export function titleOf(html: string): string | null {
 	return match?.[1] === undefined ? null : decode(match[1]);
 }
 
+const SCRIPT_ELEMENT = /<script\b[\s\S]*?<\/script[^>]*>/gi;
+
 /** The markup of the document's body, without its scripts: what is rendered, not what hydrates it. */
 export function bodyOf(html: string): string {
-	const body = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)?.[1] ?? '';
+	let body = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)?.[1] ?? '';
+	let previous: string;
 
-	return body.replace(/<script[\s\S]*?<\/script>/g, '');
+	// Removing one match can join the text around it into another.
+	do {
+		previous = body;
+		body = body.replace(SCRIPT_ELEMENT, '');
+	} while (body !== previous);
+
+	return body;
 }
 
 export function headingsOf(html: string): string[] {
