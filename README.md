@@ -225,14 +225,15 @@ While working, run the focused specs for the code you touch. When you change a s
 
 The `ssr` and `nogl` Playwright projects assume a production build: `npm run test:ssr` and `npm run test:nogl` build first, and the build inlines `NEXT_PUBLIC_*` values, so a local `.env.local` with an ion token also breaks the `stageFailure` scenarios, which expect none. Pointing them at `next dev` reports failures that production does not have, because styles and route changes settle later there.
 
-**WebGL smoke tests (optional, local).** A Playwright suite drives the real Cesium Viewer in Chromium. It covers the Viewer boot on the canonical camera, reuse and teardown across routes, atlas marker click versus drag, atlas filters and geographic framing, the atlas topographic map, nearby-mountain markers, marker visibility, zoom and Reset, control tooltips and the navigation guide, metric and imperial units, the topographic map and its tools, Point info and its context menu in 3D, the Camera Editor round trip and the summit marker layout. It never runs in CI and gates neither merging nor deployment.
+**WebGL smoke tests (optional).** A Playwright suite drives the real Cesium Viewer in Chromium. It covers the Viewer boot on the canonical camera, reuse and teardown across routes, atlas marker click versus drag, atlas filters and geographic framing, the atlas topographic map, nearby-mountain markers, marker visibility, zoom and Reset, control tooltips and the navigation guide, metric and imperial units, the topographic map and its tools, Point info and its context menu in 3D, the Camera Editor round trip and the summit marker layout. CI does not run it. The manual `WebGL` workflow (`.github/workflows/webgl.yml`) runs it on GitHub-hosted runners with software rendering, and gates neither merging nor deployment.
 
 ```bash
 npm run test:webgl        # development server: only the @lifecycle scenarios, under React Strict Mode
 npm run test:webgl:prod   # production build: the whole smoke suite
+npm run test:webgl:live   # only the @live scenarios, against the real map providers
 ```
 
-Both commands copy the Cesium assets, start the stub API and a dedicated web server, and use one worker with a 90-second limit per test. Failed tests keep a Playwright trace under `apps/web/test-results`. Set `STUB_API_PORT` if port 8099 is taken. Because rendering is real, run them on a machine that stays awake. For substantial changes to Cesium, camera interaction, terrain, imagery or summit markers, also check the result by hand on a real device.
+All three commands copy the Cesium assets, start the stub API and a dedicated web server, and use one worker with a 90-second limit per test. Failed tests keep a Playwright trace under `apps/web/test-results`. Set `STUB_API_PORT` if port 8099 is taken. Every external provider is mocked and no other host resolves; `@live` scenarios are the exception and run only through `test:webgl:live`, never in CI. Because rendering is real, run them on a machine that stays awake. For substantial changes to Cesium, camera interaction, terrain, imagery or summit markers, also check the result by hand on a real device.
 
 API checks, from `services/api` with local PostGIS running:
 
@@ -259,7 +260,7 @@ npm ci
 npm run contracts:verify
 ```
 
-API tests run against a real PostGIS database rather than mocks. **CI** (GitHub Actions, on pull requests and pushes to `main`) runs commit-message, frozen-contract, API, web (lint, type check, unit tests with coverage, production build and gate, SSR and no-WebGL browser tests) and script checks. Coverage is collected in those existing API and web jobs, summarized on the job and kept for 7 days, including after a failed assertion when the report was written; a passing suite with no report fails the job. A successful report is also uploaded to [Codecov](https://app.codecov.io/gh/camilasabino/serendipeak) for history and the pull request comment. No percentage is required, path routing is unchanged, and Codecov does not gate merging. Real-WebGL coverage is limited to the optional local smoke tests above. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) through Husky and commitlint.
+API tests run against a real PostGIS database rather than mocks. **CI** (GitHub Actions, on pull requests and pushes to `main`) runs commit-message, frozen-contract, API, web (lint, type check, unit tests with coverage, production build and gate, SSR and no-WebGL browser tests) and script checks. Coverage is collected in those existing API and web jobs, summarized on the job and kept for 7 days, including after a failed assertion when the report was written; a passing suite with no report fails the job. A successful report is also uploaded to [Codecov](https://app.codecov.io/gh/camilasabino/serendipeak) for history and the pull request comment. No percentage is required, path routing is unchanged, and Codecov does not gate merging. Real-WebGL coverage is limited to the optional smoke tests above. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) through Husky and commitlint.
 
 ## Deployment
 
