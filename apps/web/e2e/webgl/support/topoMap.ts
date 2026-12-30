@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { summitZoom } from '../../../src/topo/summitView';
-import { ACONCAGUA, expect, expectReadyStage, type StageProbe } from './stage';
+import { ACONCAGUA, expect, expectReadyStage, framesPass, type StageProbe } from './stage';
 
 export const STYLE_URL = 'https://styles.maptoolkit.org/hiking-en.json';
 export const FLAT_STYLE = {
@@ -171,6 +171,14 @@ const isInk = ([r, g, b]: Rgb) => r < 45 && g < 45 && b < 45;
 
 /** Whether the marker's dark disc is on screen at a point; polled, as software GL paints slowly. */
 export async function markerShownAt(page: Page, point: Point, shown: boolean) {
+	// A panel over the map is as dark as the marker, and would answer for it.
+	expect(
+		await page.evaluate(
+			({ x, y }) => document.elementFromPoint(x, y)?.closest('.maplibregl-map') !== null,
+			point
+		),
+		'the point is on the map'
+	).toBe(true);
 	await expect
 		.poll(async () => (await patch(page, point, 1)).filter(isInk).length >= 5, {
 			message: 'the inspection marker'
@@ -182,6 +190,15 @@ export async function drag(page: Page, from: Point, to: Point) {
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
 	await page.mouse.move(to.x, to.y, { steps: 8 });
+	await releaseAtRest(page);
+}
+
+// MapLibre flings the map by the moves of the last 160 ms, timed by the frame that applied each one,
+// so the pointer is held that long past the frames of its last move. The wait is part of the gesture,
+// not a readiness signal.
+export async function releaseAtRest(page: Page) {
+	await framesPass(page, 2);
+	await page.waitForTimeout(200);
 	await page.mouse.up();
 }
 
@@ -190,6 +207,8 @@ export async function summitSettled(page: Page) {
 	let last = '';
 	await expect
 		.poll(async () => {
+			// Two reads with no frame between them agree however fast the map is moving.
+			await framesPass(page, 3);
 			const box = await region(page)
 				.getByRole('img', { name: /summit/ })
 				.boundingBox();

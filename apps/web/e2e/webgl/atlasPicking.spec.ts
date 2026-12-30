@@ -125,8 +125,13 @@ test.describe('@webgl atlas marker gestures', () => {
 			await expect(page).toHaveURL(new RegExp(`/mountains/${OLYMPUS.slug}$`));
 			await expectCanonicalPose(page, OLYMPUS.camera);
 
+			// Nearby chips stand over the stage, so the click has to be checked to reach the globe.
 			const box = (await canvas(page).boundingBox())!;
-			await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+			const globe = { x: box.x + box.width * 0.25, y: box.y + box.height * 0.75 };
+			expect(
+				await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, globe)
+			).toBe('CANVAS');
+			await page.mouse.click(globe.x, globe.y);
 			await framesPass(page, 6);
 
 			await expect(page).toHaveURL(new RegExp(`/mountains/${OLYMPUS.slug}$`));

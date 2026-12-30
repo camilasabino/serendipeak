@@ -6,11 +6,13 @@ import {
 	expect,
 	expectCanonicalPose,
 	expectReadyStage,
+	framesPass,
 	liveViewers,
 	test,
 	unfoldControls,
 	type StageProbe
 } from './support/stage';
+import { releaseAtRest } from './support/topoMap';
 
 const STYLE_URL = 'https://styles.maptoolkit.org/hiking-en.json';
 const FLAT_STYLE = {
@@ -89,6 +91,8 @@ async function settled(page: Page) {
 	let last = await summitCentre(page);
 	await expect
 		.poll(async () => {
+			// Two reads with no frame between them agree however fast the map is moving.
+			await framesPass(page, 3);
 			const now = await summitCentre(page);
 			const still = now.x === last.x && now.y === last.y;
 			last = now;
@@ -186,7 +190,7 @@ test.describe('@webgl @lifecycle topographic orientation and scale', () => {
 			await page.mouse.move(x, y);
 			await page.mouse.down();
 			await page.mouse.move(x + 120, y + 10, { steps: 8 });
-			await page.mouse.up();
+			await releaseAtRest(page);
 			await page.keyboard.up('Control');
 			const panned = await settled(page);
 			expectSamePlace(panned, { x: offCentre.x + 120, y: offCentre.y + 10 });

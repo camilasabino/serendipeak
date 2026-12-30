@@ -13,7 +13,7 @@ export interface CanonicalCamera {
 
 export interface CameraReading extends CanonicalCamera {
 	displayRangeMeters: number;
-	stage: { width: number; height: number; controlsBottom?: number };
+	stage: { width: number; height: number; coverRight?: number; controlsBottom?: number };
 }
 
 export interface ContractMountain {

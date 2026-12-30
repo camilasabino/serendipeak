@@ -384,6 +384,8 @@ test.describe('@webgl @lifecycle Point info on the 3D stage', () => {
 			await mapToggle.click();
 
 			await stage(page).getByRole('button', { name: '3D terrain' }).click();
+			// The leaving map is inert but still in the page while it fades, with a toggle of its own.
+			await expect(page.locator('[data-topo-layer]')).toHaveCount(0);
 			await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
 			await expect(card(page)).toHaveCount(0);
 		});

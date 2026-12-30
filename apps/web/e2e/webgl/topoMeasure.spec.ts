@@ -11,6 +11,7 @@ import {
 	unfoldControls,
 	type StageProbe
 } from './support/stage';
+import { drag } from './support/topoMap';
 
 const STYLE_URL = 'https://styles.maptoolkit.org/hiking-en.json';
 const FLAT_STYLE = {
@@ -231,13 +232,6 @@ async function summitSettled(page: Page) {
 			return same;
 		})
 		.toBe(true);
-}
-
-async function drag(page: Page, from: Point, to: Point) {
-	await page.mouse.move(from.x, from.y);
-	await page.mouse.down();
-	await page.mouse.move(to.x, to.y, { steps: 8 });
-	await page.mouse.up();
 }
 
 test.beforeEach(async ({ request, page }) => {
@@ -1374,7 +1368,8 @@ test.describe('@webgl @lifecycle topographic measurement layout', () => {
 				: [
 						{ x: middle.x - 40, y: below },
 						{ x: middle.x + 40, y: below },
-						{ x: middle.x + 40, y: below + 24 }
+						// Far from the second, or a quick pair reads as a double tap and places one point.
+						{ x: middle.x - 40, y: below + 24 }
 					];
 			await page.touchscreen.tap(first!.x, first!.y);
 			await check('with one point');
@@ -1568,14 +1563,21 @@ test.describe('@webgl @lifecycle topographic measurement on touch screens', () =
 		const at = { x: frame.x + frame.width * 0.3, y: frame.y + frame.height * 0.7 };
 		const opening = await summitX(page);
 
-		// Two taps with no pause between them: the browser reads one double tap.
+		// Two taps a tenth of a second apart: the browser reads one double tap. The events carry their
+		// own times, as a slow runner can take longer than a double tap allows to answer each one.
 		const cdp = await page.context().newCDPSession(page);
+		const start = Date.now() / 1000;
 		for (let tap = 0; tap < 2; tap += 1) {
 			await cdp.send('Input.dispatchTouchEvent', {
 				type: 'touchStart',
-				touchPoints: [{ x: at.x, y: at.y, id: 1 }]
+				touchPoints: [{ x: at.x, y: at.y, id: 1 }],
+				timestamp: start + tap * 0.1
 			});
-			await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+			await cdp.send('Input.dispatchTouchEvent', {
+				type: 'touchEnd',
+				touchPoints: [],
+				timestamp: start + tap * 0.1 + 0.05
+			});
 		}
 		await cdp.detach();
 
