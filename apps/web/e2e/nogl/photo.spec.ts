@@ -424,6 +424,8 @@ test.describe('@nogl Photograph viewer', () => {
 		await expect(openButton(page)).toBeEnabled();
 		const stage = page.locator('main > :last-child');
 		await expect(stage.getByRole('alert')).toBeVisible();
+		// The loader stays mounted while it fades out, with the failure notice already visible.
+		await expect(stage.getByRole('status')).toBeEmpty();
 		await stage.evaluate((node) => node.setAttribute('data-probe', 'untouched'));
 		const stageBefore = await stage.innerHTML();
 
