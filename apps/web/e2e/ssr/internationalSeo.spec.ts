@@ -137,7 +137,7 @@ test.describe('Spanish while public', () => {
 
 				expect(metaOf(html, 'og:url')).toBe(urlOf(path, spanish));
 				expect(metaOf(html, 'og:locale')).toBe(spanish ? 'es_LA' : 'en_US');
-				expect(metaOf(html, 'og:image')).toBe(`${SITE_ORIGIN}/brand/serendipeak-mark-v2.png`);
+				expect(metaOf(html, 'og:image')).toBe(`${SITE_ORIGIN}/brand/serendipeak-mark-v3.png`);
 				expect(metaOf(html, 'twitter:card')).toBe('summary');
 			});
 		}

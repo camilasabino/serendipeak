@@ -58,10 +58,16 @@ describe('pass-app-icon-180.png', () => {
 	});
 });
 
-describe('brand/serendipeak-mark-v2.png', () => {
-	it('is the approved mark, unaltered, at a new address', () => {
-		expect(
-			publicFile('brand/serendipeak-mark-v2.png').equals(publicFile('brand/serendipeak-mark.png'))
-		).toBe(true);
+describe('brand/serendipeak-mark-v3.png', () => {
+	const png = publicFile('brand/serendipeak-mark-v3.png');
+
+	it('is an opaque square of the size the metadata declares', () => {
+		expect(pngHeader(png)).toMatchObject({ width: 1200, height: 1200 });
+		expect(png.includes('tRNS')).toBe(false);
+	});
+
+	// The deployment health check and older links ask for the unversioned address.
+	it('is the same file at the unversioned address', () => {
+		expect(png.equals(publicFile('brand/serendipeak-mark.png'))).toBe(true);
 	});
 });
