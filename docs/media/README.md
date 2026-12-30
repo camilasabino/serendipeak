@@ -1,6 +1,6 @@
 # SerendiPeak media
 
-Screenshots for the root [README](../../README.md) and technical reference. The README masthead and the social preview card live in [`docs/brand/`](../brand/) and are described at the end of this file.
+Screenshots for the root [README](../../README.md) and technical reference. The logo files for documents and the repository's social preview live in [`docs/brand/`](../brand/); [Brand images](#brand-images) covers them and the site's link preview images.
 
 ```text
 docs/media/
@@ -22,6 +22,7 @@ No image shows a **Topo** map. The two mountain-page captures are the 3D view an
 - Open the mountain's route directly and capture without touching the camera: no `setView`, `flyTo` or `lookAt`, no Camera Editor query and no manual orbit or zoom.
 - Use the production imagery configuration, `NEXT_PUBLIC_CESIUM_IMAGERY_MODE=world`. Sentinel-2, the development default, renders snow nearly white and does not look like the deployed site.
 - Serve a production build (`next build` with `NEXT_PUBLIC_CESIUM_IMAGERY_MODE=world`, then `next start`) so the Next.js development indicator never appears in the scene. Set `NEXT_DIST_DIR` to keep the build away from the `.next` that a running development server uses.
+- World Imagery uses up the ion account's imagery sessions, so load each page once: wait for it to settle, take every frame needed from that load, and check the script against a page without a scene first.
 - Capture one page at a time. Several browsers loading terrain at once leave tiles at a low level of detail, and a scene can fail to load entirely.
 - Wait for the real scene before capturing: no status message left in the stage, no `role="alert"`, the photograph decoded, the fonts loaded, and a few seconds for terrain and imagery tiles to settle. A loading or failure state is never acceptable.
 - Use public pages only. The Camera Editor reads everything from its query and writes nothing; use only data the public API already serves for a published mountain, and never click **Save camera…**.
@@ -32,6 +33,8 @@ No image shows a **Topo** map. The two mountain-page captures are the 3D view an
 - For the phone capture use a touch-enabled mobile emulation at 390x844 with a device scale factor of 1.
 
 ## Regenerating a screenshot
+
+When the deployed site already shows the interface to capture, open it there and skip step 1: it has the production imagery and catalog. Otherwise start from a local build.
 
 1. Build and serve the production build on a spare port, away from a running development server, against a local API with a published catalog (the page is rendered on the server, so the API's CORS origin does not matter for these routes):
 
@@ -62,21 +65,30 @@ Separately, the Community License eligibility of an independent developer has no
 
 ## Brand images
 
-Both images carry the product's previous symbol and wordmark; the current ones are `apps/web/public/brand/pass.svg` and `BrandLogo` in the web app. Those artworks are snow-colored, so they would disappear on GitHub's light theme; the images therefore set them on the product's basalt surface, which reads the same in both themes.
+The identity is the Pass mark, the Archivo wordmark and the hachure engravings. The mark's outlines are never edited. In two colours (snow and ochre) it needs a dark ground, because the snow half vanishes on a light one; on a light ground it is set in a single ink.
 
-- **`docs/brand/readme-masthead.png`** is 2560x300. It is the symbol and wordmark on a dark ground (`#110f0e`) and nothing else. The root READMEs no longer show it; they place the official symbol at 120 px with an HTML title. `docs/brand/serendipeak-symbol-on-light.svg` is that same symbol with the contour fill set to `#211D19` so it stays visible on GitHub's light theme. The dark theme uses `apps/web/public/brand/serendipeak-symbol.svg` unchanged.
-- **`docs/brand/social-preview.png`** is 1280x640 (the size GitHub recommends) and about 600 KB (an RGB PNG: quantizing it to a palette bands the sky and washes out the Cesium ion logo colors). It lays out the symbol, the wordmark, the tagline and a short description in Marcellus and Archivo on the palette of that time. On the right is a crop of the real Half Dome scene without any scene controls, the imagery and terrain credits as visible text and, unmodified, the scene's own Cesium ion attribution strip at the bottom right. It does not introduce a new logo.
+| File | What it is | Used by |
+| --- | --- | --- |
+| `apps/web/public/brand/pass.svg` | The mark in two colours | The READMEs on GitHub's dark theme; the source of the copy in `BrandLogo` and of the one in the Studio |
+| `docs/brand/pass-ink.svg` | The mark in one dark ink | The READMEs on GitHub's light theme |
+| `docs/brand/pass-horizontal.svg` | Mark and name, outlined | `scripts/brand/draw.mjs` |
+| `apps/web/public/brand/serendipeak-mark-v3.png` | 1200x1200, the mark on `--sp-basalt` | Open Graph image of every page that is not about one mountain |
+| `apps/web/public/brand/serendipeak-mark.png` | The same file | The web service's health check, and older links |
+| `apps/web/public/brand/serendipeak-mountain-social-v3.png` | 1200x630, the logo beside Fuji's engraving | Open Graph image of a mountain without a photograph that can be shared |
+| `docs/brand/social-preview.png` | 1280x640, the logo and tagline beside the engraved globe | GitHub's social preview, uploaded by hand under Settings → General → Social preview; GitHub does not read it from the repository and no page serves it |
 
-To recreate the social preview, lay out a 1280x640 HTML page with those elements, render it in Chromium with the fonts loaded (the product's own are in `apps/web/public/fonts/`), and save a PNG screenshot. The strip and the terrain crop come from one capture of the Half Dome page at 1920x1080: the terrain from the scene area clear of the controls, and the strip copied pixel for pixel from the scene's bottom-left corner.
+`apps/web/scripts/brand/draw.mjs` draws the four PNG files from the logo, the engravings in `public/relief/`, the fonts and `tokens.css`. From `apps/web`:
 
-GitHub does not read the card from the repository: upload it under Settings → General → Social preview.
+```bash
+node scripts/brand/draw.mjs /tmp/brand   # a trial, to look at
+node scripts/brand/draw.mjs              # replaces the published files
+```
 
-### Two different social images
-
-- **`docs/brand/social-preview.png`** is the *GitHub repository* social preview. It is not referenced by any page and is never served by the web app; it only exists to be uploaded by hand. Its right half is a real Half Dome capture in World Imagery, with the imagery and terrain credits printed as text.
-- **`apps/web/public/brand/serendipeak-mountain-social-v2.png`** is the *mountain page* Open Graph card, below.
-
-The Open Graph card for mountain pages is a separate, static asset: `apps/web/public/brand/serendipeak-mountain-social-v2.png` (1200x630), original artwork of contour lines on `--sp-basalt` with no photograph, satellite imagery or Cesium capture, so it needs no credits. It is an 8-bit palette PNG kept under 300 KB, because WhatsApp ignores `og:image` files over roughly 600 KB and falls back to a text-only preview; a unit test enforces the limit. It is served as-is and never regenerated; to change it, add a new `-vN` file and point `MOUNTAIN_CARD_PATH` at it.
+- **A changed Open Graph image needs a new name.** Social platforms cache a preview by its URL. Rename the output to the next `-vN` in the script, `BRAND_IMAGE_PATH` or `MOUNTAIN_CARD_PATH` in `socialMetadata.tsx` and the redirects of the former names in `next.config.ts`, and review the alt text in `metadataCopy.ts`. `serendipeak-mark.png` keeps its name.
+- **Size.** They are palette PNGs under 300 KB, because WhatsApp ignores `og:image` files over roughly 600 KB and falls back to a text-only preview; a unit test enforces the limit for the mountain card.
+- **One card for every mountain.** The mountain card is a single static image with Fuji's engraving, whichever mountain is shared; no card is drawn per mountain.
+- **No providers' imagery.** None of them contains a photograph, satellite imagery, a Cesium capture or a Topo map. The engravings are drawn from Mapterhorn's terrain model, so the images that show one print its credit.
+- **The Studio** serves its own copies of `pass.svg`, `pass-favicon.svg` and `pass-favicon.ico` from `services/api/serendipeak/studio/static/studio/brand/`, and a test compares them with the web app's.
 
 ## Credits and rights
 
@@ -84,14 +96,14 @@ The repository license ("All rights reserved") does not cover the third-party ma
 
 - **Photographs**: the captures show them resized inside the product page, where the product itself credits the author and license under **About this photo**.
   - `mountain-view.webp` (K2): "Chogori.jpg" by Zacharie Grossen, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0), from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Chogori.jpg).
-  - `mountain-view-mobile.webp` (Fitz Roy): "Vue du Fitz Roy.jpg" by Sebgigon, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0), from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Vue_du_Fitz_Roy.jpg).
-  - `atlas.webp`, `camera-editor.webp` and the social preview show no photograph.
-- **3D terrain** (all images): Cesium World Terrain, streamed through Cesium ion. Cesium's terms allow images of its services in promotional material provided its attribution stays intact, and its [content usage and attribution guide](https://cesium.com/learn/ion/content-usage-and-attribution-guide/) requires the Cesium ion logo to be prominent and the data attribution details to be visible in static images (the "Data attribution" link alone is not enough). The social preview therefore shows the logo and the credits as text, and the root README prints the terrain, imagery and photograph credits as visible text directly under its screenshots, which is the guide's "caption" approach. The README images are deliberately not links to the standalone files, so none is offered without that caption; the files are still reachable by their repository path, and they keep the scene's own logo and **Data attribution** link unaltered. Anyone reusing an image elsewhere must carry the credits with it.
+  - The other captures show no photograph.
+- **Relief drawings** (K2's engraving and profile, Fitz Roy's engraving, the mountain card and the social preview): drawn by `apps/web/scripts/relief/` from [Mapterhorn](https://mapterhorn.com/attribution)'s terrain model.
+- **3D terrain** (the four captures): Cesium World Terrain, streamed through Cesium ion. Cesium's terms allow images of its services in promotional material provided its attribution stays intact, and its [content usage and attribution guide](https://cesium.com/learn/ion/content-usage-and-attribution-guide/) requires the Cesium ion logo to be prominent and the data attribution details to be visible in static images (the "Data attribution" link alone is not enough). The root README therefore prints the terrain, imagery and photograph credits as visible text directly under its screenshots, which is the guide's "caption" approach. The README images are deliberately not links to the standalone files, so none is offered without that caption; the files are still reachable by their repository path, and they keep the scene's own logo and **Data attribution** link unaltered. Anyone reusing an image elsewhere must carry the credits with it.
 
 Review of the terms (guide, [Appendix B](https://cesium.com/legal/third-party-terms/) and [Appendix B-1, Bing Maps Content](https://cesium.com/legal/terms-for-bing/), read 2026-11-24): the guide requires visible attribution details in static content made with Cesium ion Asset Depot assets, says screenshots nowhere by name, and warns that some providers limit renderings that include their data. Appendix B forbids removing, obscuring or blocking attribution. The Bing terms allow content only "to access and display maps and related information", forbid copying or archiving the content and obscuring Microsoft's notices, and say nothing about screenshots, static images or published material. Not read: the Bing Maps end-user terms and Microsoft's brand guidelines that Appendix B-1 links. The guide also says Cesium ion's Bing access runs "at least through September 2026", a date that has passed; nothing here checks what the service serves now. **Unresolved:** no document reviewed expressly permits republishing screenshots of World Imagery, so the right to reproduce the imagery in these images is not confirmed. The credits and the unmodified attribution are kept as the conservative course, and the images are kept because they show the product as a portfolio project, not because clearance was established. The terrain credits, as the scene's own **Data attribution** panel lists them: data available from the U.S. Geological Survey, © CGIAR-CSI, produced using Copernicus data and information funded by the European Union - EU-DEM layers, data available from Land Information New Zealand, data available from data.gov.uk, data courtesy Geoscience Australia.
-- **Satellite imagery** (every image here, the Camera Editor reference and the social preview included): Cesium World Imagery from Cesium ion, the imagery the deployed site uses (`world` mode). Credits as the scene's **Data attribution** panel lists them, and as the social preview reproduces them: © 2026 Microsoft Corporation, © Mapbox, © Maxar, ©CNES (2026) Distribution Airbus DS, Earthstar Geographics SIO. These images show the product as a portfolio project; Cesium World Imagery stays subject to its providers' terms, which the repository license does not cover. The attribution strip in each capture is the scene's own.
+- **Satellite imagery** (the four captures): Cesium World Imagery from Cesium ion, the imagery the deployed site uses (`world` mode). Credits as the scene's **Data attribution** panel lists them: © 2026 Microsoft Corporation, © Mapbox, © Maxar, ©CNES (2026) Distribution Airbus DS, Earthstar Geographics SIO. These images show the product as a portfolio project; Cesium World Imagery stays subject to its providers' terms, which the repository license does not cover. The attribution strip in each capture is the scene's own.
 - **Camera Editor reference** (`camera-editor.webp`): the same Cesium World Terrain and World Imagery as the other captures, so it carries the same credits. It shows no photograph and no scene beyond the Kilimanjaro scene and the editor's own panel. (An earlier version used Sentinel-2 imagery from Cesium ion, EOxCloudless under CC BY-NC-SA; no current image does.)
 - **Starfield**: the Atlas capture shows CesiumJS's built-in sky box, whose star images come from NASA (see the [CesiumJS license notices](https://github.com/CesiumGS/cesium/blob/main/LICENSE.md), "Sky box images from NASA", and [NASA's media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/)).
-- **Brand artwork and typefaces**: the SerendiPeak symbol and wordmark; Archivo and Source Serif 4, open-licensed (SIL Open Font License) fonts self-hosted by the product; and Marcellus, under the same license, in the social preview.
+- **Brand artwork and typefaces**: the SerendiPeak mark and wordmark; Archivo and Source Serif 4 (served as SP Serif), open-licensed (SIL Open Font License) fonts self-hosted by the product.
 
-The Atlas, K2 and Fitz Roy captures were retaken on 2026-12-02 from a local production build with `NEXT_PUBLIC_CESIUM_IMAGERY_MODE=world`, against the local catalog and its saved cameras, in headless Chromium with GPU rendering. No camera was touched. The Atlas is on **Globe** and the two mountain pages are in 3D, all with their stage controls, including **Point info** on the mountain pages; the desktop captures show the tab that collapses the side panel. The K2 capture shows the nearby-peak markers of Mount Kailash, Nanga Parbat and Khan Tengri. Each image shows the Cesium ion logo and the scene's **Data attribution** link, and the credits above apply to it. The scene's attribution panel was read the same day: the mountain scenes listed the imagery credits above and the Atlas a subset of them. The Camera Editor reference (2026-11-28) was not retaken and predates later changes to the interface.
+The four captures were taken on 2026-12-29 from the deployed site, one load each, with its production imagery, catalog and saved cameras, in headless Chromium with GPU rendering. No camera was touched. The Atlas is on **Globe** and the mountain pages are in 3D. K2 shows the nearby-peak signs of Mount Kailash, Nanga Parbat and Khan Tengri, and Fitz Roy the mark of Cerro Torre. Each image shows the Cesium ion logo and the scene's **Data attribution** link, and the credits above apply to it. The attribution panel was read in the same sessions: the three mountain scenes listed every imagery credit above and the Atlas a subset of them.
