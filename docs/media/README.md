@@ -4,23 +4,26 @@ Screenshots for the root [README](../../README.md) and technical reference. The 
 
 ```text
 docs/media/
-├── atlas.webp                 # Atlas, desktop 1920x1080
-├── mountain-view.webp         # K2 mountain page in 3D, desktop 1920x1080
-├── mountain-view-details.webp # Aconcagua with the details panel widened, desktop 1920x1080
-├── mountain-view-mobile.webp  # Fitz Roy mountain page in 3D, mobile 390x844
-└── camera-editor.webp         # Camera Editor on the saved camera of Kilimanjaro, desktop 1440x900 (technical reference, not used in the README)
+├── atlas.*.webp                 # Atlas, desktop
+├── today.*.webp                 # Cerro El Plata as mountain of the day, desktop
+├── mountain-view.*.webp         # K2 mountain page in 3D, desktop
+├── point-info.*.webp            # Point info on the K2 terrain, desktop
+├── mountain-view-details.*.webp # Aconcagua with the details panel widened, desktop
+├── mountain-view-mobile.*.webp  # Matterhorn mountain page in 3D, phone
+├── atlas-mobile.*.webp          # Atlas, phone
+└── camera-editor.webp           # Camera Editor on the saved camera of Kilimanjaro, desktop 1440x900 (technical reference, not used in the README)
 ```
 
-The README images show different mountains on purpose. See [Credits and rights](#credits-and-rights).
+Each product screenshot exists in English (`*.en.webp`, used by `README.md`) and in Spanish (`*.es.webp`, used by `README.es.md`). The README images show several mountains on purpose. See [Credits and rights](#credits-and-rights).
 
 No image shows a **Topo** map. The mountain-page and Atlas captures show the 3D view (a globe in the Atlas) and include the **3D / Topo** switch, which is part of the stage. See [Topographic map screenshots](#topographic-map-screenshots).
 
 ## Conventions
 
 - Capture real product pages, never mockups, in a Chromium with working WebGL. Headless Chromium with software WebGL (`--use-angle=swiftshader --enable-unsafe-swiftshader`) is enough.
-- Capture at 1920x1080 (desktop) or 390x844 (mobile), in English, without browser chrome. The saved camera of a mountain adapts to the stage size, so the desktop size matters: at 1440x900 Half Dome is partly hidden behind a ridge that the 1920x1080 framing clears.
+- Desktop images are 1896x1090 crops of the browser window; phone images come from a phone emulation at 384x854 CSS pixels. Neither includes browser or emulator chrome. The saved camera of a mountain adapts to the stage size, so keep one window size across a set.
 - The Atlas opens in **3D** on a fresh visit; capture it that way.
-- Capture each mountain on its saved camera, without touching it: no `setView`, `flyTo` or `lookAt`, no Camera Editor query and no manual orbit or zoom.
+- Prefer each mountain's saved camera: no `setView`, `flyTo` or `lookAt`, and no Camera Editor query.
 - Use the production imagery configuration, `NEXT_PUBLIC_CESIUM_IMAGERY_MODE=world`. Sentinel-2, the development default, renders snow nearly white and does not look like the deployed site.
 - Serve a production build (`next build` with `NEXT_PUBLIC_CESIUM_IMAGERY_MODE=world`, then `next start`) so the Next.js development indicator never appears in the scene. Set `NEXT_DIST_DIR` to keep the build away from the `.next` that a running development server uses.
 - World Imagery uses up the ion account's imagery sessions, so use one load per viewport: open the first route directly, take every frame needed, and reach the other routes and the other language by client-side navigation, which keeps the same viewer and applies each saved camera. Check the script against a page without a scene first.
@@ -28,11 +31,11 @@ No image shows a **Topo** map. The mountain-page and Atlas captures show the 3D 
 - Wait for the real scene before capturing: no status message left in the stage, no `role="alert"`, the photograph decoded, the fonts loaded, and a few seconds for terrain and imagery tiles to settle. A loading or failure state is never acceptable.
 - Use public pages only. The Camera Editor reads everything from its query and writes nothing; use only data the public API already serves for a published mountain, and never click **Save camera…**.
 - Never crop, cover or retouch the Cesium ion logo or the **Data attribution** link in the scene; they must stay visible in every capture and in anything derived from it.
-- Keep each file under about 300 KB. Terrain imagery compresses poorly, so the set is roughly 0.8 MB at these sizes (about 0.68 MB for the four README images).
+- Aim for under about 300 KB per file. Terrain imagery compresses poorly: the expanded-panel captures are close to 400 KB and are kept as delivered.
 - The Atlas globe turns slowly (about 1.2° per second), so its framing depends on when the frame is taken. Capture it about 12 seconds after the stage is ready, which frames Europe and Africa as the earlier captures did; never pause or drag the globe to compose it.
 - A mountain page opened directly has no **Back to atlas** link, which only appears for a visitor who arrived from the Atlas. Do not navigate through the Atlas just to show it.
 - For the expanded-panel capture press **Widen the panel** once the mountain has settled, then wait again before taking the frame.
-- For the phone capture use a touch-enabled mobile emulation at 390x844 with a device scale factor of 1.
+- For phone captures use a touch-enabled mobile emulation and the highest device scale factor available, so the text stays sharp.
 
 ## Regenerating a screenshot
 
@@ -54,16 +57,16 @@ When the deployed site already shows the interface to capture, open it there and
 4. Convert it with `cwebp` (`brew install webp`):
 
 ```bash
-cwebp -q 82 -m 6 screenshot.png -o docs/media/mountain-view.webp
+cwebp -q 82 -m 6 screenshot.png -o docs/media/mountain-view.en.webp
 ```
 
-   `mountain-view-details.webp` uses `-q 76`: at 82 it is well over the size limit.
+   `mountain-view-details.*.webp` uses `-q 76`: at 82 it is well over the size limit.
 
 ## Topographic map screenshots
 
 The Topo views, on mountain pages and in the Atlas, draw Maptoolkit cartography, and the [Maptoolkit terms](https://www.maptoolkit.org/tos) bar the map from static documents and other fixed media. A screenshot of either in the README or in this folder is therefore **pending**: do not capture, commit or publish one unless Maptoolkit has given written permission for that use. Do not substitute an artificial or redrawn map.
 
-If permission is granted, the proposed addition is one capture of a mountain page already shown here (K2, 1920x1080, canonical camera, Topo active, the Maptoolkit logo and the full `© Maptoolkit © OpenStreetMap © Mapterhorn` line visible and uncropped), taken with the conventions above and credited next to the image.
+If permission is granted, the proposed addition is one capture of a mountain page already shown here (K2, 1896x1090, canonical camera, Topo active, the Maptoolkit logo and the full `© Maptoolkit © OpenStreetMap © Mapterhorn` line visible and uncropped), taken with the conventions above and credited next to the image.
 
 Separately, the Community License eligibility of an independent developer has not been confirmed with Maptoolkit. The Topo view is already deployed, so this remains an open question (see [docs/deployment.md](../deployment.md#4-deploying-changes)).
 
@@ -99,16 +102,17 @@ node scripts/brand/draw.mjs              # replaces the published files
 The repository license ("All rights reserved") does not cover the third-party material shown in these images.
 
 - **Photographs**: the captures show them resized inside the product page, where the product itself credits the author and license under **About this photo**.
-  - `mountain-view.webp` (K2): "Chogori.jpg" by Zacharie Grossen, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0), from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Chogori.jpg).
-  - `mountain-view-details.webp` (Aconcagua): photograph by Jorge Díaz, licensed [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0), from [Flickr](https://flic.kr/p/aXmBqz).
+  - `mountain-view.*.webp` and `point-info.*.webp` (K2): "Chogori.jpg" by Zacharie Grossen, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0), from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Chogori.jpg).
+  - `mountain-view-details.*.webp` (Aconcagua): photograph by Jorge Díaz, licensed [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0), from [Flickr](https://flic.kr/p/aXmBqz).
+  - `today.*.webp` (Cerro El Plata): "The Andes from Mendoza" by Steve Peck, licensed [CC BY 2.0](https://creativecommons.org/licenses/by/2.0), from [Flickr](https://www.flickr.com/photos/willetlunch/52678000012). The catalog records the author and source but no license; the license was read from the source page on 2026-12-31.
   - The other captures show no photograph.
-- **Relief drawings** (K2's and Aconcagua's engravings and profiles, Fitz Roy's engraving, the mountain card and the social preview): drawn by `apps/web/scripts/relief/` from [Mapterhorn](https://mapterhorn.com/attribution)'s terrain model.
-- **3D terrain** (the five captures): Cesium World Terrain, streamed through Cesium ion. Cesium's terms allow images of its services in promotional material provided its attribution stays intact, and its [content usage and attribution guide](https://cesium.com/learn/ion/content-usage-and-attribution-guide/) requires the Cesium ion logo to be prominent and the data attribution details to be visible in static images (the "Data attribution" link alone is not enough). The root README therefore prints the terrain, imagery and photograph credits as visible text directly under its screenshots, which is the guide's "caption" approach. The README images are deliberately not links to the standalone files, so none is offered without that caption; the files are still reachable by their repository path, and they keep the scene's own logo and **Data attribution** link unaltered. Anyone reusing an image elsewhere must carry the credits with it.
+- **Relief drawings** (the engravings and profiles beside K2, Aconcagua and Cerro El Plata, the mountain card and the social preview): drawn by `apps/web/scripts/relief/` from [Mapterhorn](https://mapterhorn.com/attribution)'s terrain model, which also supplies the elevation in the Point info captures.
+- **3D terrain** (every capture): Cesium World Terrain, streamed through Cesium ion. Cesium's terms allow images of its services in promotional material provided its attribution stays intact, and its [content usage and attribution guide](https://cesium.com/learn/ion/content-usage-and-attribution-guide/) requires the Cesium ion logo to be prominent and the data attribution details to be visible in static images (the "Data attribution" link alone is not enough). The root README therefore prints the terrain, imagery and photograph credits as visible text directly under its screenshots, which is the guide's "caption" approach. The README images are deliberately not links to the standalone files, so none is offered without that caption; the files are still reachable by their repository path, and they keep the scene's own logo and **Data attribution** link unaltered. Anyone reusing an image elsewhere must carry the credits with it.
 
 Review of the terms (guide, [Appendix B](https://cesium.com/legal/third-party-terms/) and [Appendix B-1, Bing Maps Content](https://cesium.com/legal/terms-for-bing/), read 2026-11-24): the guide requires visible attribution details in static content made with Cesium ion Asset Depot assets, says screenshots nowhere by name, and warns that some providers limit renderings that include their data. Appendix B forbids removing, obscuring or blocking attribution. The Bing terms allow content only "to access and display maps and related information", forbid copying or archiving the content and obscuring Microsoft's notices, and say nothing about screenshots, static images or published material. Not read: the Bing Maps end-user terms and Microsoft's brand guidelines that Appendix B-1 links. The guide also says Cesium ion's Bing access runs "at least through September 2026", a date that has passed; nothing here checks what the service serves now. **Unresolved:** no document reviewed expressly permits republishing screenshots of World Imagery, so the right to reproduce the imagery in these images is not confirmed. The credits and the unmodified attribution are kept as the conservative course, and the images are kept because they show the product as a portfolio project, not because clearance was established. The terrain credits, as the scene's own **Data attribution** panel lists them: data available from the U.S. Geological Survey, © CGIAR-CSI, produced using Copernicus data and information funded by the European Union - EU-DEM layers, data available from Land Information New Zealand, data available from data.gov.uk, data courtesy Geoscience Australia.
-- **Satellite imagery** (the five captures): Cesium World Imagery from Cesium ion, the imagery the deployed site uses (`world` mode). Credits as the scene's **Data attribution** panel lists them: © 2026 Microsoft Corporation, © Mapbox, © Maxar, ©CNES (2026) Distribution Airbus DS, Earthstar Geographics SIO. These images show the product as a portfolio project; Cesium World Imagery stays subject to its providers' terms, which the repository license does not cover. The attribution strip in each capture is the scene's own.
+- **Satellite imagery** (every capture): Cesium World Imagery from Cesium ion, the imagery the deployed site uses (`world` mode). Credits as the scene's **Data attribution** panel lists them: © 2026 Microsoft Corporation, © Mapbox, © Maxar, ©CNES (2026) Distribution Airbus DS, Earthstar Geographics SIO. These images show the product as a portfolio project; Cesium World Imagery stays subject to its providers' terms, which the repository license does not cover. The attribution strip in each capture is the scene's own.
 - **Camera Editor reference** (`camera-editor.webp`): the same Cesium World Terrain and World Imagery as the other captures, so it carries the same credits. It shows no photograph and no scene beyond the Kilimanjaro scene and the editor's own panel. (An earlier version used Sentinel-2 imagery from Cesium ion, EOxCloudless under CC BY-NC-SA; no current image does.)
-- **Starfield**: the Atlas capture shows CesiumJS's built-in sky box, whose star images come from NASA (see the [CesiumJS license notices](https://github.com/CesiumGS/cesium/blob/main/LICENSE.md), "Sky box images from NASA", and [NASA's media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/)).
+- **Starfield**: the Atlas captures show CesiumJS's built-in sky box, whose star images come from NASA (see the [CesiumJS license notices](https://github.com/CesiumGS/cesium/blob/main/LICENSE.md), "Sky box images from NASA", and [NASA's media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/)).
 - **Brand artwork and typefaces**: the SerendiPeak mark and wordmark; Archivo and Source Serif 4 (served as SP Serif), open-licensed (SIL Open Font License) fonts self-hosted by the product.
 
-The four product captures were taken on 2026-12-30 from the deployed site, with its production imagery, catalog and saved cameras, in headless Chromium with GPU rendering. The three desktop images come from one load, in the order K2, Aconcagua and Atlas, and the phone image from another; the Camera Editor reference is from 2026-12-29. No camera was touched. The Atlas and the mountain pages are in 3D. K2 shows the nearby-peak signs of Mount Kailash, Nanga Parbat and Khan Tengri, Aconcagua those of Ojos del Salado and Cerro El Plata, and Fitz Roy the mark of Cerro Torre. Each image shows the Cesium ion logo and the scene's **Data attribution** link, and the credits above apply to it. The attribution panel was read the same day: the K2, Aconcagua and Fitz Roy scenes listed every imagery credit above and the Atlas a subset of them.
+The product captures were taken by hand on 2026-12-31 from the deployed site, with its production imagery and catalog, in English and Spanish; only the browser chrome, the emulator frame and the surrounding margins were removed. The Camera Editor reference is from 2026-12-29. K2 and Point info show the signs of Mount Kailash, Nanga Parbat and Khan Tengri; Aconcagua differs between languages in compass heading, and the Spanish capture has the summit markers hidden. Each image shows the Cesium ion logo and the scene's **Data attribution** link, and the credits above apply to it. The terrain and imagery credit lists above were read from the attribution panel on 2026-12-30 and were not read again for these captures.
