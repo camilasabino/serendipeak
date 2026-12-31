@@ -13,8 +13,8 @@ describe('route', () => {
 			route([
 				'README.md',
 				'docs/media/README.md',
-				'docs/media/atlas.webp',
-				'docs/media/mountain-view.webp',
+				'docs/media/atlas.en.webp',
+				'docs/media/mountain-view.en.webp',
 			]),
 			NONE,
 		);

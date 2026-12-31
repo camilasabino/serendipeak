@@ -37,7 +37,7 @@
   <a href="https://app.codecov.io/gh/camilasabino/serendipeak/flags"><img alt="Cobertura web" src="https://img.shields.io/codecov/c/github/camilasabino/serendipeak/main?flag=web&label=Web" /></a>
 </p>
 
-![El Atlas de SerendiPeak: un globo 3D con marcadores de montañas y el selector 3D / Topo, junto a un panel con los controles de filtro y orden y la lista de continentes](docs/media/atlas.webp)
+![El Atlas de SerendiPeak: un globo 3D con marcadores de montañas y el selector 3D / Topo, junto a un panel con los controles de filtro y orden y la lista de continentes](docs/media/atlas.es.webp)
 
 ## Qué ofrece
 
@@ -54,22 +54,27 @@ Cada día el sitio destaca una montaña de un catálogo curado, como invitación
 - **Mide distancias.** En el mapa topográfico de una montaña, **Medir distancia** suma las líneas rectas entre los puntos marcados. Sirve únicamente para la orientación geográfica: el total no es una distancia a pie ni por sendero, nada se ajusta a los caminos, y SerendiPeak no ofrece rutas, navegación, archivos GPX ni recorridos guardados. No debe usarse para orientarse en el terreno.
 - **Sigue las montañas cercanas.** La página de una montaña termina con hasta tres otras montañas a menos de 1000 km de la cumbre, de la más cercana a la más lejana, con distancias aproximadas en línea recta. Las mismas vecinas se marcan en la escena 3D y en el mapa topográfico, y se señala su dirección cuando quedan fuera de la vista, de modo que una montaña lleva a la siguiente.
 - **Deja espacio para la vista.** En pantallas anchas, los detalles de la montaña o el panel del Atlas se pueden contraer, los detalles de la montaña también se pueden ampliar para leer, y el escenario se puede ver en pantalla completa.
-- **Elige las unidades.** Cambia entre sistema métrico e imperial desde el encabezado; las altitudes, los marcadores, las barras de escala y los rangos de altitud del Atlas se ajustan, y la elección se recuerda en el navegador.
+- **Elige las unidades.** En inglés se puede cambiar entre sistema métrico e imperial desde el encabezado; las altitudes, los marcadores, las barras de escala y los rangos de altitud del Atlas se ajustan, y la elección se recuerda en el navegador. En español se usa siempre el sistema métrico.
 - **Comprende la geografía.** Consulta la altitud, las coordenadas, el continente, los países y la jerarquía de regiones de la montaña, con un resumen breve y, cuando existe, una descripción más extensa que se despliega en el mismo lugar.
 - **Mira la montaña más allá del mapa.** Observa una fotografía real con su autor, licencia y fuente.
 - **Comparte un lugar.** Cada montaña tiene una URL permanente, como la de [Aconcagua](https://serendipeak.com/mountains/aconcagua). Si el slug de una montaña cambia, su dirección anterior redirige de forma permanente a la nueva. Las páginas incluyen URL canónicas y metadatos de vista previa para redes sociales, y un control para compartir usa el menú nativo o copia el enlace.
 
-![Página de SerendiPeak sobre el K2: una escena de terreno 3D de la montaña con marcadores de picos vecinos y el selector 3D / Topo, junto a un panel con su altitud, región, fotografía y perfil](docs/media/mountain-view.webp)
+![La página de la montaña del día en SerendiPeak, con el Cerro El Plata: su terreno 3D con el nombre y la altitud encima, junto a un panel con una fotografía, un resumen y un perfil a escala real](docs/media/today.es.webp)
 
-![Página de SerendiPeak sobre el Aconcagua con el panel de detalles ampliado: el terreno 3D de la cumbre junto a su fotografía, su perfil, el resumen y la descripción](docs/media/mountain-view-details.webp)
+![Página de SerendiPeak sobre el K2: una escena de terreno 3D de la montaña con marcadores de otras montañas y el selector 3D / Topo, junto a un panel con su altitud, cordillera, países y fotografía](docs/media/mountain-view.es.webp)
+
+![Información del punto sobre el terreno del K2: las coordenadas WGS 84 y la altitud aproximada del terreno de un punto elegido, con un botón para copiarlas](docs/media/point-info.es.webp)
+
+![Página de SerendiPeak sobre el Aconcagua con el panel de detalles ampliado: el terreno 3D de la cumbre junto a su fotografía, su perfil, el resumen y la descripción](docs/media/mountain-view-details.es.webp)
 
 La experiencia pública está abierta sin necesidad de una cuenta y se adapta a pantallas pequeñas:
 
 <p align="center">
-  <img src="docs/media/mountain-view-mobile.webp" alt="SerendiPeak en una ventana de 390 px de ancho: la escena 3D del Fitz Roy con sus controles y el selector 3D / Topo, sobre el nombre, la altitud y la ubicación de la montaña" width="260" />
+  <img src="docs/media/mountain-view-mobile.es.webp" alt="SerendiPeak en un teléfono: la escena 3D del Cervino con sus controles y el selector 3D / Topo, sobre el nombre, la altitud y los países de la montaña" width="260" />
+  <img src="docs/media/atlas-mobile.es.webp" alt="El Atlas de SerendiPeak en un teléfono: el globo con marcadores de montañas sobre la presentación del Atlas" width="260" />
 </p>
 
-<sub>Créditos de las capturas de pantalla. Terreno: Cesium World Terrain (data available from the U.S. Geological Survey, © CGIAR-CSI, produced using Copernicus data and information funded by the European Union - EU-DEM layers, data available from Land Information New Zealand, data available from data.gov.uk, data courtesy Geoscience Australia). Imágenes: Cesium World Imagery (© 2026 Microsoft Corporation, © Mapbox, © Maxar, ©CNES (2026) Distribution Airbus DS, Earthstar Geographics SIO), ambos transmitidos a través de Cesium ion. Fotografías: K2 de Zacharie Grossen, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0); Aconcagua de Jorge Díaz, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0). Dibujos del relieve y perfil: [Mapterhorn](https://mapterhorn.com/attribution). Créditos y condiciones en [docs/media/README.md](docs/media/README.md#credits-and-rights).</sub>
+<sub>Créditos de las capturas de pantalla. Terreno: Cesium World Terrain (data available from the U.S. Geological Survey, © CGIAR-CSI, produced using Copernicus data and information funded by the European Union - EU-DEM layers, data available from Land Information New Zealand, data available from data.gov.uk, data courtesy Geoscience Australia). Imágenes: Cesium World Imagery (© 2026 Microsoft Corporation, © Mapbox, © Maxar, ©CNES (2026) Distribution Airbus DS, Earthstar Geographics SIO), ambos transmitidos a través de Cesium ion. Fotografías: K2 de Zacharie Grossen, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0); Aconcagua de Jorge Díaz, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0); Cerro El Plata, "The Andes from Mendoza" de Steve Peck, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0). Dibujos del relieve, perfiles y altitud de Información del punto: [Mapterhorn](https://mapterhorn.com/attribution). Créditos y condiciones en [docs/media/README.md](docs/media/README.md#credits-and-rights).</sub>
 
 ## Flujo de trabajo editorial
 
